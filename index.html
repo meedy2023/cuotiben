@@ -27,6 +27,7 @@
             padding:9px 2px; min-height:42px; border-radius:11px; cursor:pointer; white-space:nowrap;
             display:inline-flex; align-items:center; justify-content:center; transition:all .15s; }
   .tab-bar .tab-btn.active { background:var(--grad); color:#fff; box-shadow:0 3px 10px rgba(108,99,255,.42); transform:translateY(-1px); }
+  .tab-bar .tab-btn .ico { font-size:14px; line-height:1; }
   /* ---------- 卡片 ---------- */
   .card { background:#fff; border:none; border-radius:16px; padding:16px; margin-bottom:12px;
           box-shadow:0 2px 8px rgba(0,0,0,.06); }
@@ -120,7 +121,8 @@
   }
   body.sheetmode .topbar { display:none; }
   @media (max-width:400px) {
-    .tab-bar .tab-btn { font-size:11px; padding:8px 1px; }
+    .tab-bar .tab-btn { font-size:10.5px; padding:6px 1px; flex-direction:column; gap:3px; line-height:1.2; }
+    .tab-bar .tab-btn { min-height:48px; }
     .due-char { flex-wrap:wrap; }
     .btns { width:100%; }
     .btns button { flex:1; }
@@ -138,11 +140,11 @@
   <div class="sub">艾宾浩斯六轮复习：次日 → 隔2天 → 隔4天 → 隔7天 → 隔15天 → 隔30天 · 错 1 次回到第 1 轮 · 撑满 6 轮进长期记忆（🎓）</div>
 
   <div class="tab-bar">
-    <button class="tab-btn active" data-t="today">📝 今日练习</button>
-    <button class="tab-btn" data-t="manage">✏️ 错字管理</button>
-    <button class="tab-btn" data-t="scan">📷 拍照识错</button>
-    <button class="tab-btn" data-t="stats">📊 统计</button>
-    <button class="tab-btn" data-t="about">❓ 说明</button>
+    <button class="tab-btn active" data-t="today"><span class="ico">📝</span><span>今日练习</span></button>
+    <button class="tab-btn" data-t="manage"><span class="ico">✏️</span><span>错字管理</span></button>
+    <button class="tab-btn" data-t="scan"><span class="ico">📷</span><span>拍照识错</span></button>
+    <button class="tab-btn" data-t="stats"><span class="ico">📊</span><span>统计</span></button>
+    <button class="tab-btn" data-t="about"><span class="ico">❓</span><span>说明</span></button>
   </div>
   <div id="today"></div>
   <div id="manage" style="display:none"></div>
