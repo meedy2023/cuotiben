@@ -11,12 +11,16 @@
     --pri: #6c63ff;
     --pri-soft: #f0f0f8;
   }
+  html, body { max-width:100%; overflow-x:hidden; }
   body { font-family:-apple-system,'PingFang SC','Microsoft YaHei',sans-serif; background:#f0f4ff; color:#333; min-height:100vh; }
+  /* 全局兜底：任何图片/长串都不允许撑破容器造成横向滚动 */
+  img { max-width:100%; }
+  .container { max-width:100%; }
   /* ---------- 顶栏 ---------- */
   .topbar { background:var(--grad); color:#fff; padding:18px 20px; display:flex; align-items:center; justify-content:space-between;
             box-shadow:0 2px 12px rgba(79,159,255,.35); position:sticky; top:0; z-index:100; }
   .topbar h1 { font-size:19px; font-weight:700; }
-  .topbar-right { font-size:13px; opacity:.9; white-space:nowrap; text-align:right; }
+  .topbar-right { font-size:13px; opacity:.9; white-space:nowrap; text-align:right; max-width:52vw; overflow:hidden; text-overflow:ellipsis; }
   .topbar-right b { font-size:15px; }
   .topbar-actions { display:flex; align-items:center; gap:14px; }
   .help-btn { border:1px solid rgba(255,255,255,.45); background:rgba(255,255,255,.16); color:#fff;
@@ -63,6 +67,7 @@
                  background:var(--grad); color:#fff; transition:all .15s; }
   .btn-primary:disabled { opacity:.45; cursor:not-allowed; }
   .btn-primary:not(:disabled):active { transform:scale(.97); }
+  .table-wrap { width:100%; max-width:100%; overflow-x:auto; -webkit-overflow-scrolling:touch; }
   table { width:100%; border-collapse:collapse; font-size:13px; }
   th,td { padding:7px 4px; border-bottom:1px solid #eef0f8; text-align:left; }
   th { color:#8a8fa8; font-size:12px; font-weight:600; }
@@ -98,18 +103,20 @@
   .cell .trace { color:#cbcbcb; }
   .noprint-tip { margin-top:8px; font-size:12px; color:#999; }
   /* ---------- 拍照识错 ---------- */
-  #phprev img { max-width:180px; max-height:140px; border:1px solid #dfe3f5; border-radius:10px; margin-top:8px; }
+  #phprev { display:flex; flex-wrap:wrap; gap:8px; max-width:100%; }
+  #phprev > div { max-width:100%; }
+  #phprev img { display:block; width:auto; max-width:180px; max-width:min(180px,100%); max-height:140px; height:auto; border:1px solid #dfe3f5; border-radius:10px; margin-top:0; }
   #scanstatus { font-size:13px; margin-top:12px; min-height:18px; display:block; line-height:1.7; }
   #scanstatus.err { color:#c93a3a; }
   #scanstatus.ok { color:#0d8a55; }
   .scanrow { display:flex; align-items:center; gap:8px; padding:10px 2px; border-bottom:1px dashed #e8e8f2; flex-wrap:wrap; }
   .scanrow:last-child { border-bottom:none; }
   .scanrow .sc-ck { width:22px; height:22px; accent-color:#6c63ff; flex-shrink:0; cursor:pointer; }
-  .scanrow .ro-field { display:inline-block; padding:5px 10px; border-radius:9px; background:#f5f6fb; line-height:1.5; }
+  .scanrow .ro-field { display:inline-block; padding:5px 10px; border-radius:9px; background:#f5f6fb; line-height:1.5; max-width:100%; overflow-wrap:anywhere; word-break:break-word; }
   .scanrow .ro-char { min-width:42px; text-align:center; font-family:KaiTi,楷体; font-size:20px; }
   .scanrow .ro-py { min-width:58px; color:#4f9fff; }
   .scanrow .ro-word { min-width:78px; }
-  .scanrow .ro-comp { flex:1; min-width:150px; color:#666; }
+  .scanrow .ro-comp { flex:1; min-width:150px; max-width:100%; color:#666; }
   .scanrow .ro-etype { font-size:12px; color:#8a6d3b; background:#fcf6e8; }
   .scanrow .src-tag { font-size:11px; color:#0F6E56; background:#E1F5EE; border-radius:8px; padding:2px 8px; }
   .scanrow.row-on { background:linear-gradient(90deg,#efedff 0%,#faf9ff 100%); box-shadow:inset 4px 0 0 #6c63ff; border-radius:10px; padding-left:12px; padding-right:8px; }
@@ -532,8 +539,8 @@ function onPhoto(inp){
 }
 function renderPhotoPreviews(){
   document.getElementById('phprev').innerHTML = ORIGINALS.map((p,i)=>
-    '<div style="position:relative;display:inline-block;margin:4px 6px 0 0">'
-    + '<img class="ph-thumb" src="'+p.src+'" onclick="showBig('+i+')" style="max-width:180px;max-height:140px;border:1px solid #ccc;border-radius:8px">'
+    '<div style="position:relative;flex:0 1 180px;max-width:100%">'
+    + '<img class="ph-thumb" src="'+p.src+'" onclick="showBig('+i+')" style="display:block;width:100%;max-width:180px;max-height:140px;object-fit:cover;border:1px solid #ccc;border-radius:8px">'
     + '<span style="position:absolute;top:2px;left:4px;background:#0F6E56;color:#fff;font-size:11px;border-radius:8px;padding:1px 7px">'+p.label+'</span>'
     + '<button onclick="delPhoto('+i+')" style="position:absolute;top:2px;right:4px;background:#fff;border:1px solid #ccc;border-radius:50%;width:22px;height:22px;line-height:1;cursor:pointer;font-size:12px">✕</button>'
     + '</div>').join('')
@@ -896,7 +903,7 @@ function renderDataOnly(){ renderToday(); renderManageList(); renderStats(); }
 /* 管理页拆两块：表单只渲染一次；列表单独刷新，避免频繁重建输入框 */
 function renderManageList(){
   const box = document.getElementById('managelist'); if(!box) return;
-  let h = '<div class="card"><b>全部错字（'+DATA.length+'）</b><table style="margin-top:6px"><tr>'
+  let h = '<div class="card"><b>全部错字（'+DATA.length+'）</b><div class="table-wrap"><table style="margin-top:6px"><tr>'
     + '<th>字</th><th>拼音/词</th><th>错因</th><th>支架级</th><th>记忆进度</th><th>到期</th><th>对/错史</th><th></th></tr>';
   DATA.forEach(it=>{
     h += '<tr><td style="font-family:KaiTi,楷体;font-size:20px">'+it.char+'</td>'
@@ -910,7 +917,7 @@ function renderManageList(){
       + '<td style="font-size:11px">'+(it.hist||[]).map(r=>r.ok?'对':'<span style="color:#c0392b">错</span>').join(' ').slice(0,30)+'</td>'
       + '<td><button class="b-sm ghost btns" onclick="delChar('+it.id+')">删除</button></td></tr>';
   });
-  h += '</table></div>';
+  h += '</table></div></div>';
   box.innerHTML = h;
 }
 </script>
