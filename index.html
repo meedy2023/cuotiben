@@ -591,8 +591,49 @@ function isBlankTile(canvas){
     return (sum/cnt) < 6;   // 平均亮度<6 ≈ 纯黑
   }catch(e){ return false; }
 }
-/* 读取照片：按长宽比智能切分——横版切左右、竖版切上下，每片多取12%重叠防切字；
-   近方形照片不切。每片缩放到长边≤1700px + JPEG0.75，减小上传体积（视觉模型内部会降采样，传太大是浪费）。 */
+/* 找最佳切分点：在均分目标附近搜索"文字最少"的行/列（即行间空白），把切分线放在空白处，避免切断字。
+   做法：缩到240px宽做投影统计深色像素比例；横版左右切→按列投影，竖版上下切→按行投影。
+   返回 n-1 个切分位置的比例（0~1）；分析失败时退回均分。 */
+function findCutRatios(img, W, H, landscape, n){
+  if(n<=1) return [];
+  try{
+    const SW = 240, SH = Math.max(1, Math.round(SW*H/W));
+    const c = document.createElement('canvas');
+    c.width = SW; c.height = SH;
+    const ctx = c.getContext('2d');
+    ctx.drawImage(img, 0, 0, SW, SH);
+    const d = ctx.getImageData(0,0,SW,SH).data;
+    c.width = 0;
+    const len = landscape ? SW : SH;        // 横版按列、竖版按行找空白
+    const outer = landscape ? SH : SW;
+    const proj = new Float32Array(len);
+    for(let a=0;a<len;a++){
+      let dark = 0;
+      for(let b=0;b<outer;b++){
+        const i = landscape ? (b*SW+a)*4 : (a*SW+b)*4;
+        if(d[i]<195 && d[i+1]<195 && d[i+2]<195) dark++;   // 深色像素≈笔画（含浅铅笔字）
+      }
+      proj[a] = dark/outer;
+    }
+    const ratios = [];
+    for(let j=1;j<n;j++){
+      const target = j/n;
+      const a0 = Math.max(0, Math.round((target-0.1)*len));
+      const a1 = Math.min(len-1, Math.round((target+0.1)*len));
+      let best = Math.round(target*len), bestVal = Infinity;
+      for(let a=a0;a<=a1;a++){
+        if(proj[a] < bestVal){ bestVal = proj[a]; best = a; }   // 最暗像素占比最低=最可能是行间空白
+      }
+      ratios.push(best/len);
+    }
+    return ratios;
+  }catch(e){
+    return Array.from({length:n-1},(_,j)=>j/n);   // 分析失败退回均分
+  }
+}
+/* 读取照片：按长宽比智能切分——横版切左右、竖版切上下；
+   切分点自动落在行间/列间空白处（不切断字），每侧再留8%重叠双保险；
+   近方形不切。每片缩放到长边≤1700px + JPEG0.75，减小上传体积。 */
 function processPhoto(src, split){
   return new Promise((res,rej)=>{
     const img = new Image();
@@ -608,20 +649,29 @@ function processPhoto(src, split){
         const n = split && ratio > 1.3 ? Math.min(3, Math.max(2, Math.round(ratio/1.2))) : 1;
         const fullLong  = landscape ? W : H;               // 长边像素
         const shortSide = landscape ? H : W;               // 短边像素
-        const base = fullLong/n;
-        const cropLong = Math.min(fullLong, Math.round(base*1.12));   // 12%重叠，防止把字切成两半
-        const k = Math.min(1, 1700/Math.max(cropLong, shortSide));    // 每片长边≤1700px，不放大
+        // 切分点落在行间/列间空白（n=1 时为 []），并留 8% 重叠双保险，确保不切断字
+        const cutRatios = findCutRatios(img, W, H, landscape, n);
+        const cuts = cutRatios.map(r=>Math.round(r*fullLong));
+        const ov = Math.round(fullLong/n*0.08);
+        const bounds = [];
+        for(let i=0;i<n;i++){
+          const lo = i===0 ? 0 : Math.max(0, cuts[i-1]-ov);
+          const hi = i===n-1 ? fullLong : Math.min(fullLong, cuts[i]+ov);
+          bounds.push([lo,hi]);
+        }
         const tiles = [];
         for(let i=0;i<n;i++){
-          // n=1 时 pos=0（务必避免 0/0=NaN 导致 drawImage 整体失效变黑图）
-          const pos = n>1 ? Math.max(0, Math.min(fullLong-cropLong, Math.round((fullLong-cropLong)*i/(n-1)))) : 0;
+          const [lo,hi] = bounds[i];
+          const span = hi-lo;                                    // 本片在长边方向的跨度
+          const k = Math.min(1, 1700/Math.max(span, shortSide)); // 每片长边≤1700px，不放大
+          const pos = lo;                                        // 从 lo 开始截取
           const c = document.createElement('canvas');
           const ctx = c.getContext('2d');
           if(landscape){
-            c.width = Math.round(cropLong*k); c.height = Math.round(H*k);
+            c.width = Math.round(span*k); c.height = Math.round(H*k);
             ctx.drawImage(img, -Math.round(pos*k), 0, Math.round(W*k), Math.round(H*k));
           }else{
-            c.width = Math.round(W*k); c.height = Math.round(cropLong*k);
+            c.width = Math.round(W*k); c.height = Math.round(span*k);
             ctx.drawImage(img, 0, -Math.round(pos*k), Math.round(W*k), Math.round(H*k));
           }
           if(isBlankTile(c)){ c.width = 0; rej(new Error('DECODE_BLANK')); return; }   // 解码失败的黑图，直接报错不让它混进识别
