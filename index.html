@@ -18,11 +18,17 @@
   .topbar h1 { font-size:19px; font-weight:700; }
   .topbar-right { font-size:13px; opacity:.9; white-space:nowrap; text-align:right; }
   .topbar-right b { font-size:15px; }
+  .topbar-actions { display:flex; align-items:center; gap:14px; }
+  .help-btn { border:1px solid rgba(255,255,255,.45); background:rgba(255,255,255,.16); color:#fff;
+              font-size:13px; font-weight:600; padding:7px 16px; border-radius:20px; cursor:pointer;
+              white-space:nowrap; transition:all .15s; }
+  .help-btn:active { transform:scale(.95); }
+  .help-btn.on { background:#fff; color:var(--pri); border-color:#fff; }
   /* ---------- 容器 ---------- */
   .container { max-width:480px; margin:0 auto; padding:0 16px 90px; }
   .sub { font-size:12px; color:#8a8fa8; line-height:1.7; margin:14px 2px 12px; }
   /* ---------- 标签栏 ---------- */
-  .tab-bar { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:6px; margin-bottom:14px; }
+  .tab-bar { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:6px; margin-bottom:14px; }
   .tab-bar .tab-btn { border:none; background:var(--pri-soft); color:var(--pri); font-weight:600; font-size:12px;
             padding:9px 2px; min-height:42px; border-radius:11px; cursor:pointer; white-space:nowrap;
             display:inline-flex; align-items:center; justify-content:center; transition:all .15s; }
@@ -134,6 +140,8 @@
     .topbar h1 { font-size:23px; }
     .topbar-right { font-size:15px; }
     .topbar-right b { font-size:18px; }
+    .help-btn { font-size:15px; padding:9px 22px; }
+    .topbar-actions { gap:18px; }
     .container { max-width:780px; padding:0 32px 110px; }
     .sub { font-size:14px; margin:18px 2px 16px; }
     .tab-bar { gap:10px; margin-bottom:18px; }
@@ -180,6 +188,8 @@
   @media (hover:hover) {
     .tab-bar .tab-btn:hover { background:#e2e0ff; }
     .tab-bar .tab-btn.active:hover { background:var(--grad); }
+    .help-btn:hover { background:rgba(255,255,255,.3); }
+    .help-btn.on:hover { background:#fff; }
     .btns button:hover { filter:brightness(.96); }
     .btn-primary:not(:disabled):hover { filter:brightness(1.06); }
   }
@@ -189,7 +199,10 @@
 
 <div class="topbar noprint">
   <h1>错题本</h1>
-  <div class="topbar-right" id="topbar_due"></div>
+  <div class="topbar-actions">
+    <div class="topbar-right" id="topbar_due"></div>
+    <button class="help-btn" id="helpbtn" onclick="activateTab('about')">❓ 说明</button>
+  </div>
 </div>
 
 <div class="container app noprint">
@@ -200,7 +213,6 @@
     <button class="tab-btn" data-t="manage"><span class="ico">✏️</span><span>错字管理</span></button>
     <button class="tab-btn" data-t="scan"><span class="ico">📷</span><span>拍照识错</span></button>
     <button class="tab-btn" data-t="stats"><span class="ico">📊</span><span>统计</span></button>
-    <button class="tab-btn" data-t="about"><span class="ico">❓</span><span>说明</span></button>
   </div>
   <div id="today"></div>
   <div id="manage" style="display:none"></div>
@@ -682,20 +694,23 @@ if(new URLSearchParams(location.search).has('sheet')){
   document.body.classList.add('sheetmode');
   buildSheet();
 }else{
-  document.querySelectorAll('.tab-bar .tab-btn').forEach(b=>{
-    b.onclick = ()=>{
-      document.querySelectorAll('.tab-bar .tab-btn').forEach(x=>x.classList.remove('active'));
-      b.classList.add('active');
-      ['today','manage','scan','stats','about'].forEach(t=>{
-        document.getElementById(t).style.display = (t===b.dataset.t)?'':'none';
-      });
-    };
+  const btns = document.querySelectorAll('.tab-bar .tab-btn');
+  btns.forEach(b=>{
+    b.onclick = ()=>activateTab(b.dataset.t);
   });
   renderAll();
   renderScan();   // 拍照识错页只渲染一次，避免批改操作时重置识别状态
-  const wantTab = new URLSearchParams(location.search).get('tab');   // 支持 ?tab=scan 直达
-  const target = wantTab && document.querySelector('.tab-btn[data-t="'+wantTab+'"]');
-  if(target) target.click();
+  const wantTab = new URLSearchParams(location.search).get('tab');   // 支持 ?tab=scan / ?tab=about 直达
+  if(wantTab) activateTab(wantTab);
+}
+function activateTab(t){
+  document.querySelectorAll('.tab-bar .tab-btn').forEach(x=>x.classList.toggle('active', x.dataset.t===t));
+  const hb = document.getElementById('helpbtn');
+  if(hb) hb.classList.toggle('on', t==='about');
+  ['today','manage','scan','stats','about'].forEach(v=>{
+    document.getElementById(v).style.display = (v===t)?'':'none';
+  });
+  window.scrollTo({top:0});
 }
 function renderAll(){ renderToday(); renderManage(); renderStats(); }
 </script>
