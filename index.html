@@ -3,39 +3,69 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>错题本 MVP · 脚手架 + 间隔复习</title>
+<title>错题本 · 每日一练</title>
 <style>
   * { margin:0; padding:0; box-sizing:border-box; }
-  body { font-family:"Microsoft YaHei",sans-serif; background:#f5f4f0; color:#222; padding:14px; max-width:860px; margin:0 auto; }
-  h1 { font-size:20px; margin-bottom:4px; }
-  .sub { font-size:12px; color:#777; margin-bottom:12px; }
-  .tabs { display:flex; gap:8px; margin-bottom:14px; }
-  .tabs button { padding:7px 16px; border:1px solid #bbb; background:#fff; border-radius:8px; cursor:pointer; font-size:14px; }
-  .tabs button.on { background:#0F6E56; color:#fff; border-color:#0F6E56; }
-  .card { background:#fff; border:1px solid #ddd; border-radius:10px; padding:12px 14px; margin-bottom:12px; }
-  .due-char { display:flex; align-items:center; gap:12px; padding:10px 4px; border-bottom:1px dashed #e2e2e2; }
+  :root {
+    --grad: linear-gradient(135deg, #4f9fff, #6c63ff);
+    --pri: #6c63ff;
+    --pri-soft: #f0f0f8;
+  }
+  body { font-family:-apple-system,'PingFang SC','Microsoft YaHei',sans-serif; background:#f0f4ff; color:#333; min-height:100vh; }
+  /* ---------- 顶栏 ---------- */
+  .topbar { background:var(--grad); color:#fff; padding:18px 20px; display:flex; align-items:center; justify-content:space-between;
+            box-shadow:0 2px 12px rgba(79,159,255,.35); position:sticky; top:0; z-index:100; }
+  .topbar h1 { font-size:19px; font-weight:700; }
+  .topbar-right { font-size:13px; opacity:.9; white-space:nowrap; text-align:right; }
+  .topbar-right b { font-size:15px; }
+  /* ---------- 容器 ---------- */
+  .container { max-width:480px; margin:0 auto; padding:0 16px 90px; }
+  .sub { font-size:12px; color:#8a8fa8; line-height:1.7; margin:14px 2px 12px; }
+  /* ---------- 标签栏 ---------- */
+  .tab-bar { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:6px; margin-bottom:14px; }
+  .tab-bar .tab-btn { border:none; background:var(--pri-soft); color:var(--pri); font-weight:600; font-size:12px;
+            padding:9px 2px; min-height:42px; border-radius:11px; cursor:pointer; white-space:nowrap;
+            display:inline-flex; align-items:center; justify-content:center; transition:all .15s; }
+  .tab-bar .tab-btn.active { background:var(--grad); color:#fff; box-shadow:0 3px 10px rgba(108,99,255,.42); transform:translateY(-1px); }
+  /* ---------- 卡片 ---------- */
+  .card { background:#fff; border:none; border-radius:16px; padding:16px; margin-bottom:12px;
+          box-shadow:0 2px 8px rgba(0,0,0,.06); }
+  .card > b, .card .card-title { color:#333; }
+  .section-title { font-size:15px; color:var(--pri); font-weight:600; margin:18px 2px 10px; }
+  /* ---------- 今日练习 ---------- */
+  .due-char { display:flex; align-items:center; gap:12px; padding:12px 2px; border-bottom:1px dashed #e8e8f2; }
   .due-char:last-child { border-bottom:none; }
-  .bigchar { font-family:"KaiTi","楷体",serif; font-size:34px; width:56px; text-align:center; line-height:1.15;
-             background:#faf8f2; border:1px solid #ccc; border-radius:8px; padding:4px 0; }
-  .meta { flex:1; }
-  .meta .py { font-size:15px; color:#185FA5; }
-  .meta .info { font-size:12px; color:#666; margin-top:2px; }
-  .lv { display:inline-block; font-size:11px; padding:2px 8px; border-radius:10px; margin-right:6px; }
-  .lv0{background:#E1F5EE;color:#0F6E56} .lv1{background:#9FE1CB;color:#04342C}
-  .lv2{background:#5DCAA5;color:#fff} .lv3{background:#1D9E75;color:#fff}
-  .btns button { margin-left:6px; padding:6px 14px; border-radius:8px; border:1px solid #bbb; cursor:pointer; font-size:13px; }
-  .b-ok { background:#EAF3DE; border-color:#639922 !important; color:#27500A; }
-  .b-no { background:#FCEBEB; border-color:#E24B4A !important; color:#791F1F; }
-  .b-sm { padding:3px 10px; font-size:12px; }
-  .ghost { background:#fff; color:#555; }
+  .bigchar { font-family:"KaiTi","楷体",serif; font-size:34px; width:58px; text-align:center; line-height:1.15;
+             background:#f6f7ff; border:2px solid #dfe3ff; border-radius:12px; padding:4px 0; color:#4a4ae0; }
+  .meta { flex:1; min-width:0; }
+  .meta .py { font-size:15px; color:#4f9fff; font-weight:600; }
+  .meta .info { font-size:11.5px; color:#777; margin-top:3px; line-height:1.6; }
+  .lv { display:inline-block; font-size:11px; padding:2px 8px; border-radius:10px; margin-right:6px; font-weight:600; }
+  .lv0{background:#EDEBFF;color:#5a4fd8} .lv1{background:#D8E5FF;color:#2d6bd8}
+  .lv2{background:#8fa8ff;color:#fff} .lv3{background:#6c63ff;color:#fff}
+  /* ---------- 按钮 ---------- */
+  .btns { display:flex; gap:8px; flex-shrink:0; }
+  .btns button { padding:8px 14px; border-radius:11px; border:none; cursor:pointer; font-size:13px; font-weight:600; transition:all .15s; }
+  .b-ok { background:#e5f7ee; color:#0d8a55; }
+  .b-ok:active { transform:scale(.96); }
+  .b-no { background:#fdeaea; color:#c93a3a; }
+  .b-no:active { transform:scale(.96); }
+  .b-sm { padding:5px 12px; font-size:12px; }
+  .ghost { background:var(--pri-soft); color:var(--pri); }
+  .btn-primary { border:none; border-radius:12px; padding:12px 24px; font-size:15px; font-weight:600; cursor:pointer;
+                 background:var(--grad); color:#fff; transition:all .15s; }
+  .btn-primary:disabled { opacity:.45; cursor:not-allowed; }
+  .btn-primary:not(:disabled):active { transform:scale(.97); }
   table { width:100%; border-collapse:collapse; font-size:13px; }
-  th,td { padding:6px 4px; border-bottom:1px solid #eee; text-align:left; }
-  form.addf { display:grid; grid-template-columns:repeat(4,1fr); gap:8px; }
-  form.addf label { font-size:11px; color:#777; display:block; }
-  form.addf input, form.addf select { width:100%; padding:5px; border:1px solid #ccc; border-radius:6px; font-size:13px; }
-  .pri { grid-column:span 4; } 
-  .stat { display:inline-block; background:#faf8f2; border:1px solid #e0ddd2; border-radius:8px; padding:8px 14px; margin:4px 6px 4px 0; font-size:13px; }
-  .stat b { font-size:17px; }
+  th,td { padding:7px 4px; border-bottom:1px solid #eef0f8; text-align:left; }
+  th { color:#8a8fa8; font-size:12px; font-weight:600; }
+  form.addf { display:grid; grid-template-columns:repeat(2,1fr); gap:8px; }
+  form.addf label { font-size:11px; color:#8a8fa8; display:block; }
+  form.addf input, form.addf select { width:100%; padding:8px; border:1px solid #dfe3f5; border-radius:9px; font-size:14px; background:#fafbff; }
+  form.addf input:focus, form.addf select:focus { outline:2px solid #c9c6ff; border-color:var(--pri); }
+  .pri { grid-column:span 2; }
+  .stat { display:inline-block; background:#f6f7ff; border:none; border-radius:12px; padding:10px 14px; margin:4px 6px 4px 0; font-size:13px; color:#555; }
+  .stat b { font-size:18px; color:var(--pri); }
   /* ---------- 练习纸 ---------- */
   #sheet { display:none; }
   body.sheetmode #sheet { display:block; }
@@ -55,19 +85,23 @@
   .cell span { position:absolute; inset:0; display:flex; align-items:center; justify-content:center;
                font-size:14.5mm; line-height:1; }
   .cell .trace { color:#cbcbcb; }
-  .noprint-tip { margin-top:8px; font-size:12px; color:#888; }
+  .noprint-tip { margin-top:8px; font-size:12px; color:#999; }
   /* ---------- 拍照识错 ---------- */
-  #phprev img { max-width:100%; max-height:320px; border:1px solid #ccc; border-radius:8px; margin-top:8px; }
+  #phprev img { max-width:180px; max-height:140px; border:1px solid #dfe3f5; border-radius:10px; margin-top:8px; }
   #scanstatus { font-size:13px; margin-top:8px; min-height:18px; }
-  #scanstatus.err { color:#A32D2D; }
-  #scanstatus.ok { color:#3B6D11; }
-  .scanrow { display:flex; align-items:center; gap:10px; padding:8px 2px; border-bottom:1px dashed #e2e2e2; flex-wrap:wrap; }
+  #scanstatus.err { color:#c93a3a; }
+  #scanstatus.ok { color:#0d8a55; }
+  .scanrow { display:flex; align-items:center; gap:8px; padding:10px 2px; border-bottom:1px dashed #e8e8f2; flex-wrap:wrap; }
   .scanrow:last-child { border-bottom:none; }
-  .scanrow input[type="text"] { padding:4px 6px; border:1px solid #ccc; border-radius:6px; font-size:13px; }
+  .scanrow input[type="text"] { padding:6px 8px; border:1px solid #dfe3f5; border-radius:9px; font-size:13px; background:#fafbff; }
   .scanrow .sc-char { width:52px; font-family:KaiTi,楷体; font-size:19px; text-align:center; }
-  .scanrow .sc-py { width:90px; color:#185FA5; }
-  .scanrow .sc-word { width:110px; }
-  .scanrow .sc-comp { flex:1; min-width:180px; font-size:12px; }
+  .scanrow .sc-py { width:86px; color:#4f9fff; }
+  .scanrow .sc-word { width:104px; }
+  .scanrow .sc-comp { flex:1; min-width:170px; font-size:12px; }
+  .scanrow select { padding:6px; border:1px solid #dfe3f5; border-radius:9px; font-size:12px; background:#fafbff; }
+  .srcline { display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-top:10px; }
+  .srcline button { display:inline-flex; align-items:center; gap:6px; }
+  .badge { font-size:11px; color:#5a4fd8; background:#EDEBFF; border-radius:8px; padding:2px 8px; }
   .scanrow .sc-note { width:100%; font-size:12px; color:#A65B00; padding-left:38px; }
   .scanrow .dup { font-size:11px; color:#A32D2D; }
   @media print {
@@ -75,20 +109,31 @@
     body { background:#fff; padding:0; }
     .noprint { display:none !important; }
   }
+  body.sheetmode .topbar { display:none; }
+  @media (max-width:400px) {
+    .tab-bar .tab-btn { font-size:11px; padding:8px 1px; }
+    .due-char { flex-wrap:wrap; }
+    .btns { width:100%; }
+    .btns button { flex:1; }
+  }
 </style>
 </head>
 <body>
 
-<div class="app noprint">
-  <h1>错题本 · 每日一练</h1>
+<div class="topbar noprint">
+  <h1>错题本</h1>
+  <div class="topbar-right" id="topbar_due"></div>
+</div>
+
+<div class="container app noprint">
   <div class="sub">艾宾浩斯六轮复习：次日 → 隔2天 → 隔4天 → 隔7天 → 隔15天 → 隔30天 · 错 1 次回到第 1 轮 · 撑满 6 轮进长期记忆（🎓）</div>
 
-  <div class="tabs">
-    <button data-t="today" class="on">今日练习</button>
-    <button data-t="manage">错字管理</button>
-    <button data-t="scan">📷 拍照识错</button>
-    <button data-t="stats">统计</button>
-    <button data-t="about">说明</button>
+  <div class="tab-bar">
+    <button class="tab-btn active" data-t="today">📝 今日练习</button>
+    <button class="tab-btn" data-t="manage">✏️ 错字管理</button>
+    <button class="tab-btn" data-t="scan">📷 拍照识错</button>
+    <button class="tab-btn" data-t="stats">📊 统计</button>
+    <button class="tab-btn" data-t="about">❓ 说明</button>
   </div>
   <div id="today"></div>
   <div id="manage" style="display:none"></div>
@@ -187,16 +232,18 @@ function markResult(id, ok){
 function dueList(){ return DATA.filter(x=>x.due<=todayStr()); }
 function renderToday(){
   const due = dueList().sort((a,b)=>a.level-b.level);
-  let h = '<div class="card"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">'
+  const tb = document.getElementById('topbar_due');
+  if(tb) tb.innerHTML = due.length ? '今日待练 <b>'+due.length+'</b> 字' : '今日 ☺ 无到期';
+  let h = '<div class="card"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;gap:8px;flex-wrap:wrap">'
     + '<b>今天要练的字（'+due.length+' 个）</b>'
-    + '<div><button class="btns b-sm ghost" onclick="openSheet()">🖨 生成今日练习纸</button></div></div>';
+    + '<div><button class="btn-primary" style="padding:9px 18px;font-size:13px" onclick="openSheet()">🖨 生成今日练习纸</button></div></div>';
   if(!due.length) h += '<p style="font-size:13px;color:#888;padding:10px 0">今天没有到期的字，休息一天 ☺</p>';
   due.forEach(it=>{
     h += '<div class="due-char">'
       + '<div class="bigchar">'+it.char+'</div>'
       + '<div class="meta"><div class="py">'+it.pinyin+'　<span style="color:#444">'+it.word+'</span></div>'
       + '<div class="info"><span class="lv lv'+it.level+'">'+LV[it.level]+'</span>'
-      + '错因：'+it.etype+'　·　艾宾浩斯 '+(ROUND_LABEL[Math.min(it.streak||0, GRAD_AFTER-1)])+'　'+dots(it.streak||0)+'　·　到期 '+it.due+'</div></div>'
+      + '错因：'+it.etype+'　·　艾宾浩斯 '+(ROUND_LABEL[Math.min(it.streak||0, GRAD_AFTER-1)])+'　'+dots(it.streak||0)+'　·　到期 '+it.due.slice(5)+'</div></div>'
       + '<div class="btns"><button class="b-ok" onclick="markResult('+it.id+',true)">✔ 写对了</button>'
       + '<button class="b-no" onclick="markResult('+it.id+',false)">✘ 写错了</button></div>'
       + '</div>';
@@ -210,7 +257,7 @@ function renderManage(){
   let h = '<div class="card"><b>新增错字</b><form class="addf" onsubmit="return addChar(event)" style="margin-top:8px">'
     + f('字','char',4,'ch') + f('拼音','pinyin',6,'py') + f('词语','word',8,'wd') + sel('错因','etype')
     + f('部件提示(如:矛 + 木)','comp',14,'cp') + f('结构','struct',6,'st') + f('笔画数','strokes',2,'sk','number')
-    + '<div class="pri" style="text-align:right"><button class="b-ok" style="padding:7px 20px">＋ 添加</button></div>'
+    + '<div class="pri" style="text-align:right"><button class="btn-primary" style="padding:10px 24px;font-size:14px">＋ 添加</button></div>'
     + '</form></div>';
   h += '<div class="card"><b>全部错字（'+DATA.length+'）</b><table style="margin-top:6px"><tr>'
     + '<th>字</th><th>拼音/词</th><th>错因</th><th>支架级</th><th>记忆进度</th><th>到期</th><th>对/错史</th><th></th></tr>';
@@ -349,18 +396,18 @@ function renderScan(){
     + '<p style="font-size:12px;color:#888;margin:4px 0 8px">可拍多张或从相册一次多选（如整周听写纸一起识别），对准整张听写纸、光线充足、字迹清晰效果最好</p>'
     + '<input type="file" id="phfile_cam" accept="image/*" capture="environment" style="display:none" onchange="onPhoto(this)">'
     + '<input type="file" id="phfile_alb" accept="image/*" multiple style="display:none" onchange="onPhoto(this)">'
-    + '<div style="display:flex;gap:8px;flex-wrap:wrap">'
+    + '<div class="srcline">'
     + '<button class="btns b-sm ghost" onclick="document.getElementById(\'phfile_cam\').click()">📷 拍照</button>'
     + '<button class="btns b-sm ghost" onclick="document.getElementById(\'phfile_alb\').click()">🖼 从相册选择（可多选）</button>'
     + '</div>'
     + '<div id="phprev"></div>'
     + '<div style="margin-top:10px">'
-    + '<button id="btnscan" class="b-ok" style="padding:8px 22px;border-radius:8px;border:1px solid #639922;cursor:pointer" onclick="scanPhoto()" disabled>② 开始 AI 识别</button>'
+    + '<button id="btnscan" class="btn-primary" style="padding:11px 26px" onclick="scanPhoto()" disabled>② 开始 AI 识别</button>'
     + '<span id="scanstatus"></span></div></div>'
     + '<div class="card" id="scanres" style="display:none"><b>③ 核对识别结果</b>'
     + '<p style="font-size:12px;color:#888;margin:4px 0 8px">AI 可能认错字，请逐条核对，勾选要加入的错字</p>'
     + '<div id="scanlist"></div>'
-    + '<div style="margin-top:10px;text-align:right"><button class="b-ok" style="padding:7px 20px;border-radius:8px;border:1px solid #639922;cursor:pointer" onclick="confirmAdd()">✔ 加入错题本</button></div>'
+    + '<div style="margin-top:10px;text-align:right"><button class="btn-primary" style="padding:11px 26px" onclick="confirmAdd()">✔ 加入错题本</button></div>'
     + '</div>';
 }
 function setStatus(msg, cls){
@@ -527,7 +574,7 @@ function confirmAdd(){
   document.getElementById('scanres').style.display = 'none';
   PHOTO_RESET();
   setStatus(added?('已加入 '+added+' 个错字'+(skipped?('，跳过 '+skipped+' 个（重复或为空）'):'')):'没有加入任何错字','ok');
-  if(added) document.querySelector('.tabs button[data-t="today"]').click();
+  if(added) document.querySelector('.tab-btn[data-t="today"]').click();
 }
 function PHOTO_RESET(){
   PHOTOS = []; PENDING = [];
@@ -543,10 +590,10 @@ if(new URLSearchParams(location.search).has('sheet')){
   document.body.classList.add('sheetmode');
   buildSheet();
 }else{
-  document.querySelectorAll('.tabs button').forEach(b=>{
+  document.querySelectorAll('.tab-bar .tab-btn').forEach(b=>{
     b.onclick = ()=>{
-      document.querySelectorAll('.tabs button').forEach(x=>x.classList.remove('on'));
-      b.classList.add('on');
+      document.querySelectorAll('.tab-bar .tab-btn').forEach(x=>x.classList.remove('active'));
+      b.classList.add('active');
       ['today','manage','scan','stats','about'].forEach(t=>{
         document.getElementById(t).style.display = (t===b.dataset.t)?'':'none';
       });
@@ -554,6 +601,9 @@ if(new URLSearchParams(location.search).has('sheet')){
   });
   renderAll();
   renderScan();   // 拍照识错页只渲染一次，避免批改操作时重置识别状态
+  const wantTab = new URLSearchParams(location.search).get('tab');   // 支持 ?tab=scan 直达
+  const target = wantTab && document.querySelector('.tab-btn[data-t="'+wantTab+'"]');
+  if(target) target.click();
 }
 function renderAll(){ renderToday(); renderManage(); renderStats(); }
 </script>
