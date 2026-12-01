@@ -56,6 +56,20 @@
                font-size:14.5mm; line-height:1; }
   .cell .trace { color:#cbcbcb; }
   .noprint-tip { margin-top:8px; font-size:12px; color:#888; }
+  /* ---------- 拍照识错 ---------- */
+  #phprev img { max-width:100%; max-height:320px; border:1px solid #ccc; border-radius:8px; margin-top:8px; }
+  #scanstatus { font-size:13px; margin-top:8px; min-height:18px; }
+  #scanstatus.err { color:#A32D2D; }
+  #scanstatus.ok { color:#3B6D11; }
+  .scanrow { display:flex; align-items:center; gap:10px; padding:8px 2px; border-bottom:1px dashed #e2e2e2; flex-wrap:wrap; }
+  .scanrow:last-child { border-bottom:none; }
+  .scanrow input[type="text"] { padding:4px 6px; border:1px solid #ccc; border-radius:6px; font-size:13px; }
+  .scanrow .sc-char { width:52px; font-family:KaiTi,楷体; font-size:19px; text-align:center; }
+  .scanrow .sc-py { width:90px; color:#185FA5; }
+  .scanrow .sc-word { width:110px; }
+  .scanrow .sc-comp { flex:1; min-width:180px; font-size:12px; }
+  .scanrow .sc-note { width:100%; font-size:12px; color:#A65B00; padding-left:38px; }
+  .scanrow .dup { font-size:11px; color:#A32D2D; }
   @media print {
     @page { size:A4 portrait; margin:14mm 16mm; }
     body { background:#fff; padding:0; }
@@ -72,17 +86,19 @@
   <div class="tabs">
     <button data-t="today" class="on">今日练习</button>
     <button data-t="manage">错字管理</button>
+    <button data-t="scan">📷 拍照识错</button>
     <button data-t="stats">统计</button>
     <button data-t="about">说明</button>
   </div>
   <div id="today"></div>
   <div id="manage" style="display:none"></div>
+  <div id="scan" style="display:none"></div>
   <div id="stats" style="display:none"></div>
   <div id="about" style="display:none">
     <div class="card">
       <b>使用流程</b>
       <p style="font-size:13px;line-height:1.9;margin-top:6px">
-      ① 孩子听写或作业批改后，家长在「错字管理」录入错字（字、拼音、词语、错的部件）；<br>
+      ① 孩子听写或作业批改后，家长在「错字管理」手动录入，或用「📷 拍照识错」拍下听写照片，AI 自动识别错字、确认后一键录入；<br>
       ② 点「生成今日练习纸」，打印 A4，孩子照各字的支架提示书写；<br>
       ③ 写完回来逐字点「写对了 / 写错了」——连对 2 次自动撤一级支架，错 1 次升回一级、明天重现；<br>
       ④ 每天只出现到期的字，一般 3~5 个，5 分钟内完成。
@@ -98,12 +114,19 @@
         <button class="btns b-sm ghost" onclick="document.getElementById('impfile').click()">导入数据</button>
         <span style="color:#999">　数据保存在本机浏览器中，换电脑/清缓存前请先导出。</span>
       </p>
+      <b style="display:block;margin-top:10px">拍照识错</b>
+      <p style="font-size:13px;line-height:1.9;margin-top:6px">
+      拍下孩子的听写纸/作业，AI 视觉模型会找出写错的字，并给出拼音、词语、错因和部件提示。
+      识别结果会先列出来让你核对、修改，确认无误才加入错题本——AI 可能认错字，家长把关很重要。
+      识别需要联网，照片只在识别时使用，不会被保存。
+      </p>
     </div>
   </div>
 </div>
 
 <div id="sheet"></div>
 
+<script src="https://cdn.jsdelivr.net/npm/@tencent-ai/workbuddy-cloud-sdk@dev/lib/index.global.js"></script>
 <script>
 'use strict';
 const LV = ['L0 描红','L1 部件填空','L2 结构提示','L3 独立默写'];
@@ -273,7 +296,187 @@ function importData(inp){
   r.readAsText(f);
 }
 
-/* ---------- 纯练习纸模式（?sheet=1，供导出 PDF） ---------- */
+/* ---------- 拍照识错（AI 视觉识别） ---------- */
+const CLOUD_CONFIG = {
+  endpoint: 'https://cuotiben-62421.app.workbuddy.host',
+  publishableKey: 'wbpk_lRLUsp3zRaa2koLXfaPk2g_1pDFw17IZoqEpL4Bg42WMPFlKgqTSxHm'
+};
+let _cloud = null;
+function getCloud(){
+  if(!_cloud && window.WorkBuddyCloud){
+    _cloud = WorkBuddyCloud.createWorkBuddyCloud({
+      endpoint: CLOUD_CONFIG.endpoint,
+      publishableKey: CLOUD_CONFIG.publishableKey
+    });
+  }
+  return _cloud;
+}
+const SCAN_SYS_PROMPT = '你是小学语文听写批改助手。用户上传一张小学生听写或作业的照片，'
+  + '请逐个仔细观察照片中手写的汉字，找出写错的字（缺部件、多笔少笔、笔顺或结构错误、形近写错、同音别字等）。'
+  + '结合旁边的词语或拼音上下文，判断孩子本来想写的正确汉字。'
+  + '只输出 JSON，不要输出任何其他文字，格式：'
+  + '{"errors":[{"char":"正确的汉字","pinyin":"带声调拼音","word":"对应的词语","etype":"部件缺失|形近混淆|同音别字|笔顺/结构|其他",'
+  + '"comp":"部件组成提示，如:矛 + 木","struct":"上下结构/左右结构/半包围结构等","note":"错在哪里，一句话"}]}。'
+  + '如果照片里没有发现错字，输出 {"errors":[]}。照片模糊看不清时也要如实输出 {"errors":[]}。';
+
+let PHOTO = null;      // 压缩后的 dataURL
+let PENDING = [];      // 待确认的识别结果
+
+function renderScan(){
+  document.getElementById('scan').innerHTML =
+    '<div class="card"><b>① 拍照或选择照片</b>'
+    + '<p style="font-size:12px;color:#888;margin:4px 0 8px">对准整张听写纸，光线充足、字迹清晰效果最好</p>'
+    + '<input type="file" id="phfile" accept="image/*" capture="environment" onchange="onPhoto(this)">'
+    + '<div id="phprev"></div>'
+    + '<div style="margin-top:10px">'
+    + '<button id="btnscan" class="b-ok" style="padding:8px 22px;border-radius:8px;border:1px solid #639922;cursor:pointer" onclick="scanPhoto()" disabled>② 开始 AI 识别</button>'
+    + '<span id="scanstatus"></span></div></div>'
+    + '<div class="card" id="scanres" style="display:none"><b>③ 核对识别结果</b>'
+    + '<p style="font-size:12px;color:#888;margin:4px 0 8px">AI 可能认错字，请逐条核对，勾选要加入的错字</p>'
+    + '<div id="scanlist"></div>'
+    + '<div style="margin-top:10px;text-align:right"><button class="b-ok" style="padding:7px 20px;border-radius:8px;border:1px solid #639922;cursor:pointer" onclick="confirmAdd()">✔ 加入错题本</button></div>'
+    + '</div>';
+}
+function setStatus(msg, cls){
+  const el = document.getElementById('scanstatus');
+  if(el){ el.textContent = msg?'　'+msg:''; el.className = cls||''; }
+}
+function onPhoto(inp){
+  const f = inp.files && inp.files[0]; if(!f) return;
+  const r = new FileReader();
+  r.onload = async ()=>{
+    try{
+      PHOTO = await compressImage(r.result);
+      document.getElementById('phprev').innerHTML = '<img src="'+PHOTO+'" alt="照片预览">';
+      document.getElementById('btnscan').disabled = false;
+      document.getElementById('scanres').style.display = 'none';
+      setStatus('');
+    }catch(e){ setStatus('照片读取失败，换一张试试','err'); }
+  };
+  r.readAsDataURL(f);
+}
+function compressImage(src){
+  return new Promise((res,rej)=>{
+    const img = new Image();
+    img.onload = ()=>{
+      const MAX = 1400; let w = img.width, h = img.height;
+      if(Math.max(w,h) > MAX){ const k = MAX/Math.max(w,h); w = Math.round(w*k); h = Math.round(h*k); }
+      const c = document.createElement('canvas'); c.width = w; c.height = h;
+      c.getContext('2d').drawImage(img,0,0,w,h);
+      res(c.toDataURL('image/jpeg',0.85));
+    };
+    img.onerror = rej;
+    img.src = src;
+  });
+}
+function extractJSON(text){
+  const s = text.indexOf('{'), e = text.lastIndexOf('}');
+  if(s<0 || e<=s) return null;
+  try{ return JSON.parse(text.slice(s,e+1)); }catch(err){ return null; }
+}
+function fmtScanError(e){
+  const code = e && e.error && e.error.code || '';
+  if(code.indexOf('auth_')===0) return '识别服务拒绝了本次请求（发布域名不匹配）。请在正式发布的在线版中使用拍照识错。';
+  if(code.indexOf('quota_')===0) return 'AI 识别额度已用完或限流中，请稍后再试。';
+  if(code.indexOf('gateway_')===0 || code.indexOf('model_')===0) return 'AI 服务暂时不可用，请稍后点「开始识别」重试。';
+  return '识别失败：' + ((e && e.message) || '未知错误') + '，请重试。';
+}
+async function scanPhoto(){
+  if(!PHOTO) return;
+  const btn = document.getElementById('btnscan');
+  btn.disabled = true; setStatus('正在识别，一般 10~30 秒…');
+  try{
+    const cloud = getCloud();
+    if(!cloud) throw new Error('云服务组件未加载，请检查网络后刷新页面');
+    const models = await cloud.llm.models.list();
+    const vision = models.find(m=>m.disabled!==true && m.supportsImages===true);
+    if(!vision) throw new Error('当前环境没有可用的视觉模型');
+    let answer = '';
+    for await (const chunk of cloud.llm.chat.completions.create({
+      model: vision.id,
+      messages: [
+        { role:'system', content: SCAN_SYS_PROMPT },
+        { role:'user', content: [
+          { type:'image_url', image_url:{ url: PHOTO } },
+          { type:'text', text:'请识别这张听写照片中的错字，按约定格式输出 JSON。' }
+        ]}
+      ],
+      stream: true,
+      response_format: { type:'json_object' }
+    })){
+      const d = chunk.choices[0] && chunk.choices[0].delta;
+      if(d && d.content) answer += d.content;
+    }
+    const data = extractJSON(answer);
+    if(!data || !Array.isArray(data.errors)) throw new Error('识别结果解析失败');
+    renderScanResults(data.errors);
+  }catch(e){
+    setStatus(fmtScanError(e),'err');
+  }finally{
+    btn.disabled = !PHOTO;
+  }
+}
+function renderScanResults(errors){
+  const box = document.getElementById('scanres');
+  const list = document.getElementById('scanlist');
+  if(!errors.length){
+    PENDING = [];
+    box.style.display = 'block';
+    list.innerHTML = '<p style="font-size:13px;color:#888;padding:8px 0">AI 没有发现错字。如果确定有错字，可以换张更清晰的照片重试，或在「错字管理」手动录入。</p>';
+    return;
+  }
+  PENDING = errors.map(x=>({
+    char:(x.char||'').slice(0,1), pinyin:x.pinyin||'', word:x.word||'',
+    etype:['部件缺失','形近混淆','同音别字','笔顺/结构','其他'].includes(x.etype)?x.etype:'其他',
+    comp:x.comp||'', struct:x.struct||'', note:x.note||'', checked:true
+  }));
+  box.style.display = 'block';
+  list.innerHTML = PENDING.map((it,i)=>{
+    const dup = DATA.some(x=>x.char===it.char);
+    return '<div class="scanrow">'
+      + '<input type="checkbox" id="ck_'+i+'"'+(dup||!it.char?'':' checked')+(it.char?'':' disabled')+'>'
+      + '<input type="text" class="sc-char" id="sc_c_'+i+'" value="'+esc(it.char)+'" placeholder="字">'
+      + '<input type="text" class="sc-py" id="sc_p_'+i+'" value="'+esc(it.pinyin)+'" placeholder="拼音">'
+      + '<input type="text" class="sc-word" id="sc_w_'+i+'" value="'+esc(it.word)+'" placeholder="词语">'
+      + '<select id="sc_e_'+i+'">'
+      + ['部件缺失','形近混淆','同音别字','笔顺/结构','其他'].map(x=>'<option'+(x===it.etype?' selected':'')+'>'+x+'</option>').join('')
+      + '</select>'
+      + '<input type="text" class="sc-comp" id="sc_o_'+i+'" value="'+esc(it.comp)+'" placeholder="部件提示">'
+      + (dup?'<span class="dup">已在错题本，默认不加入</span>':'')
+      + (it.note?'<div class="sc-note">AI 判断：'+esc(it.note)+'</div>':'')
+      + '</div>';
+  }).join('');
+}
+function esc(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;'); }
+function confirmAdd(){
+  let added = 0, skipped = 0;
+  PENDING.forEach((it,i)=>{
+    if(!document.getElementById('ck_'+i) || !document.getElementById('ck_'+i).checked) return;
+    const ch = document.getElementById('sc_c_'+i).value.trim().slice(0,1);
+    if(!ch){ skipped++; return; }
+    if(DATA.some(x=>x.char===ch)){ skipped++; return; }
+    DATA.push({
+      id:Date.now()+i, char:ch,
+      pinyin:document.getElementById('sc_p_'+i).value.trim(),
+      word:document.getElementById('sc_w_'+i).value.trim(),
+      comp:document.getElementById('sc_o_'+i).value.trim(),
+      struct:it.struct||'', strokes:0,
+      etype:document.getElementById('sc_e_'+i).value,
+      level:0, streak:0, due:todayStr(), hist:[]
+    });
+    added++;
+  });
+  if(added){ save(DATA); renderAll(); }
+  document.getElementById('scanres').style.display = 'none';
+  PHOTO = null; PENDING = [];
+  document.getElementById('phprev').innerHTML = '';
+  document.getElementById('phfile').value = '';
+  document.getElementById('btnscan').disabled = true;
+  setStatus(added?('已加入 '+added+' 个错字'+(skipped?('，跳过 '+skipped+' 个（重复或为空）'):'')):'没有加入任何错字','ok');
+  if(added) document.querySelector('.tabs button[data-t="today"]').click();
+}
+
+
 if(new URLSearchParams(location.search).has('sheet')){
   document.body.classList.add('sheetmode');
   buildSheet();
@@ -282,12 +485,13 @@ if(new URLSearchParams(location.search).has('sheet')){
     b.onclick = ()=>{
       document.querySelectorAll('.tabs button').forEach(x=>x.classList.remove('on'));
       b.classList.add('on');
-      ['today','manage','stats','about'].forEach(t=>{
+      ['today','manage','scan','stats','about'].forEach(t=>{
         document.getElementById(t).style.display = (t===b.dataset.t)?'':'none';
       });
     };
   });
   renderAll();
+  renderScan();   // 拍照识错页只渲染一次，避免批改操作时重置识别状态
 }
 function renderAll(){ renderToday(); renderManage(); renderStats(); }
 </script>
