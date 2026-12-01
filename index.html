@@ -422,14 +422,15 @@ function onPhoto(inp){
     const r = new FileReader();
     r.onload = async ()=>{
       try{
-        PHOTOS.push(await compressImage(r.result));
-      }catch(e){ setStatus('有一张照片读取失败，已跳过','err'); }
+        const tiles = await processPhoto(r.result);
+        PHOTOS.push(...tiles);
+      }catch(e){ setStatus('有一张照片读取失败（iPhone 相册原图建议先截图再选，或直接用「拍照」）','err'); }
       done++;
       if(done === files.length){
         renderPhotoPreviews();
         document.getElementById('btnscan').disabled = !PHOTOS.length;
         document.getElementById('scanres').style.display = 'none';
-        setStatus(PHOTOS.length?('已选 '+PHOTOS.length+' 张照片'):'');
+        setStatus(PHOTOS.length?('已选 '+PHOTOS.length+' 张照片'+(PHOTOS.length>files.length?'（横版照片已自动切分）':'')):'');
       }
     };
     r.readAsDataURL(f);
@@ -446,15 +447,25 @@ function renderPhotoPreviews(){
     + (PHOTOS.length?'<div style="font-size:11px;color:#999;margin-top:2px">点 ✕ 可移除某张，可继续追加照片</div>':'');
 }
 function delPhoto(i){ PHOTOS.splice(i,1); renderPhotoPreviews(); document.getElementById('btnscan').disabled = !PHOTOS.length; }
-function compressImage(src){
+/* 读取照片：横版(W>H)自动切成 n 片（每片多取12%宽防切字），每片独立缩放到长边≤2000px */
+function processPhoto(src){
   return new Promise((res,rej)=>{
     const img = new Image();
     img.onload = ()=>{
-      const MAX = 1400; let w = img.width, h = img.height;
-      if(Math.max(w,h) > MAX){ const k = MAX/Math.max(w,h); w = Math.round(w*k); h = Math.round(h*k); }
-      const c = document.createElement('canvas'); c.width = w; c.height = h;
-      c.getContext('2d').drawImage(img,0,0,w,h);
-      res(c.toDataURL('image/jpeg',0.85));
+      const W = img.width, H = img.height;
+      const n = W > H ? Math.min(4, Math.max(2, Math.round(W/H/1.2))) : 1;   // 横版至少切 2 片
+      const base = W/n;
+      const cropW = Math.min(W, Math.round(base*1.12));
+      const k = Math.min(1, 2000/Math.max(cropW,H));                          // 每片独立缩放
+      const tiles = [];
+      for(let i=0;i<n;i++){
+        const x = Math.max(0, Math.min(W-cropW, Math.round((W-cropW)*i/(n-1))));
+        const c = document.createElement('canvas');
+        c.width = Math.round(cropW*k); c.height = Math.round(H*k);
+        c.getContext('2d').drawImage(img, -Math.round(x*k), 0, Math.round(W*k), Math.round(H*k));
+        tiles.push(c.toDataURL('image/jpeg',0.85));
+      }
+      res(tiles);
     };
     img.onerror = rej;
     img.src = src;
@@ -521,7 +532,7 @@ function renderScanResults(errors){
   if(!errors.length){
     PENDING = [];
     box.style.display = 'block';
-    list.innerHTML = '<p style="font-size:13px;color:#888;padding:8px 0">AI 没有发现错字。如果确定有错字，可以换张更清晰的照片重试，或在「错字管理」手动录入。</p>';
+    list.innerHTML = '<p style="font-size:13px;color:#888;padding:8px 0">AI 没有发现错字。如果确定有错字：横版长图会自动切分，请确认切分后的每张预览都清晰；也可以拍近一点只拍写字的区域重试，或在「错字管理」手动录入。</p>';
     return;
   }
   const seen = {};
