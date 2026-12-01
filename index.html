@@ -112,7 +112,8 @@
   .scanrow .ro-comp { flex:1; min-width:150px; color:#666; }
   .scanrow .ro-etype { font-size:12px; color:#8a6d3b; background:#fcf6e8; }
   .scanrow .src-tag { font-size:11px; color:#0F6E56; background:#E1F5EE; border-radius:8px; padding:2px 8px; }
-  .scanrow.row-off { opacity:0.42; }
+  .scanrow.row-on { background:linear-gradient(90deg,#efedff 0%,#faf9ff 100%); box-shadow:inset 4px 0 0 #6c63ff; border-radius:10px; padding-left:12px; padding-right:8px; }
+  .scanrow.row-off { opacity:0.62; }
   .srcline { display:flex; gap:12px; align-items:stretch; flex-wrap:wrap; margin-top:16px; }
   .srcline button { display:inline-flex; align-items:center; justify-content:center; gap:6px; border:none; background:var(--pri-soft); color:var(--pri); font-weight:600; cursor:pointer; border-radius:12px; padding:13px 18px; font-size:15px; flex:1; min-height:48px; transition:all .15s; }
   .srcline button:active { transform:scale(.97); }
@@ -812,7 +813,7 @@ function renderScanResults(errors){
     const dupInBatch = seen[it.char]; seen[it.char] = true;
     const defaultOn = !!(it.char && !dup && !dupInBatch);
     it.checked = defaultOn;   // 默认勾选状态与勾选框保持一致
-    return '<div class="scanrow'+(defaultOn?'':' row-off')+'" id="row_'+i+'">'
+    return '<div class="scanrow '+(defaultOn?'row-on':'row-off')+'" id="row_'+i+'">'
       + '<input type="checkbox" class="sc-ck" id="ck_'+i+'"'+(defaultOn?' checked':'')+(it.char?'':' disabled')+' onchange="toggleRow('+i+',this.checked)" aria-label="加入 '+esc(it.char||'该字')+'">'
       + '<span class="ro-field ro-char">'+(it.char?esc(it.char):'<span style="color:#bbb;font-size:13px">未识别</span>')+'</span>'
       + '<span class="ro-field ro-py">'+(it.pinyin?esc(it.pinyin):'—')+'</span>'
@@ -830,7 +831,7 @@ function renderScanResults(errors){
 function toggleRow(i, on){
   PENDING[i].checked = on;
   const row = document.getElementById('row_'+i);
-  if(row) row.classList.toggle('row-off', !on);
+  if(row){ row.classList.toggle('row-on', on); row.classList.toggle('row-off', !on); }
 }
 function esc(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;'); }
 function confirmAdd(){
