@@ -337,7 +337,14 @@ let PHOTOS = [];       // 压缩后的 dataURL 列表（支持多张）
 let PENDING = [];      // 待确认的识别结果
 
 function renderScan(){
-  document.getElementById('scan').innerHTML =
+  const officialHost = (()=>{ try{ return new URL(CLOUD_CONFIG.endpoint).host; }catch(e){ return ''; } })();
+  const isOfficial = location.host === officialHost;
+  const banner = isOfficial ? '' :
+    '<div class="card" style="border-color:#E24B4A;background:#FDF3F3">'
+    + '<b style="color:#A32D2D">⚠️ 当前是备份版（GitHub Pages），AI 拍照识错在这里不可用</b>'
+    + '<p style="font-size:13px;line-height:1.9;margin-top:6px">AI 识别只允许在正式版域名调用。请用正式版链接打开：'
+    + '<a href="'+CLOUD_CONFIG.endpoint+'" style="color:#185FA5;word-break:break-all">'+CLOUD_CONFIG.endpoint+'</a></p></div>';
+  document.getElementById('scan').innerHTML = banner +
     '<div class="card"><b>① 拍照或选择照片</b>'
     + '<p style="font-size:12px;color:#888;margin:4px 0 8px">可拍多张或从相册一次多选（如整周听写纸一起识别），对准整张听写纸、光线充足、字迹清晰效果最好</p>'
     + '<input type="file" id="phfile_cam" accept="image/*" capture="environment" style="display:none" onchange="onPhoto(this)">'
@@ -412,7 +419,9 @@ function extractJSON(text){
   try{ return JSON.parse(text.slice(s,e+1)); }catch(err){ return null; }
 }
 function fmtScanError(e){
+  const officialHost = (()=>{ try{ return new URL(CLOUD_CONFIG.endpoint).host; }catch(err){ return ''; } })();
   const code = e && e.error && e.error.code || '';
+  if(location.host !== officialHost) return '当前是备份版（GitHub Pages），AI 识别仅限正式版使用。请打开正式版链接：'+CLOUD_CONFIG.endpoint;
   if(code.indexOf('auth_')===0) return '识别服务拒绝了本次请求（发布域名不匹配）。请在正式发布的在线版中使用拍照识错。';
   if(code.indexOf('quota_')===0) return 'AI 识别额度已用完或限流中，请稍后再试。';
   if(code.indexOf('gateway_')===0 || code.indexOf('model_')===0) return 'AI 服务暂时不可用，请稍后点「开始识别」重试。';
