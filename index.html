@@ -578,14 +578,14 @@ function processPhoto(src, split){
       const n = split && W > H ? Math.min(4, Math.max(2, Math.round(W/H/1.2))) : 1;   // 横版至少切 2 片
       const base = W/n;
       const cropW = Math.min(W, Math.round(base*1.12));
-      const k = Math.min(1, 2000/Math.max(cropW,H));                          // 每片独立缩放
+      const k = Math.min(1, 1800/Math.max(cropW,H));                          // 每片独立缩放（1800px 平衡清晰度与速度）
       const tiles = [];
       for(let i=0;i<n;i++){
         const x = Math.max(0, Math.min(W-cropW, Math.round((W-cropW)*i/(n-1))));
         const c = document.createElement('canvas');
         c.width = Math.round(cropW*k); c.height = Math.round(H*k);
         c.getContext('2d').drawImage(img, -Math.round(x*k), 0, Math.round(W*k), Math.round(H*k));
-        tiles.push(c.toDataURL('image/jpeg',0.85));
+        tiles.push(c.toDataURL('image/jpeg',0.8));
       }
       res(tiles);
     };
@@ -607,41 +607,67 @@ function fmtScanError(e){
   if(code.indexOf('gateway_')===0 || code.indexOf('model_')===0) return 'AI 服务暂时不可用，请稍后点「开始识别」重试。';
   return '识别失败：' + ((e && e.message) || '未知错误') + '，请重试。';
 }
+let _visionCache = null;   // 模型列表缓存：避免每次识别都重新查询
+async function getVisionModel(cloud){
+  if(_visionCache) return _visionCache;
+  const models = await cloud.llm.models.list();
+  _visionCache = models.find(m=>m.disabled!==true && m.supportsImages===true);
+  return _visionCache;
+}
 async function scanPhoto(){
   if(!PHOTOS.length) return;
   const btn = document.getElementById('btnscan');
   btn.disabled = true;
+  const t0 = Date.now();
   try{
     const cloud = getCloud();
     if(!cloud) throw new Error('云服务组件未加载，请检查网络后刷新页面');
-    const models = await cloud.llm.models.list();
-    const vision = models.find(m=>m.disabled!==true && m.supportsImages===true);
+    const vision = await getVisionModel(cloud);
     if(!vision) throw new Error('当前环境没有可用的视觉模型');
-    let allErrors = [];
-    for(let i=0;i<PHOTOS.length;i++){
-      setStatus('正在识别 '+PHOTOS[i].label+'（第 '+(i+1)+'/'+PHOTOS.length+' 片），一般每张 10~30 秒…');
-      let answer = '';
-      for await (const chunk of cloud.llm.chat.completions.create({
-        model: vision.id,
-        messages: [
-          { role:'system', content: SCAN_SYS_PROMPT },
-          { role:'user', content: [
-            { type:'image_url', image_url:{ url: PHOTOS[i].src } },
-            { type:'text', text:'请识别这张听写照片中的错字，按约定格式输出 JSON。' }
-          ]}
-        ],
-        stream: true,
-        response_format: { type:'json_object' }
-      })){
-        const d = chunk.choices[0] && chunk.choices[0].delta;
-        if(d && d.content) answer += d.content;
+    /* 并发识别：同时 2 片，速度约提升一倍；单片失败不影响其余 */
+    const CONC = 2;
+    const results = new Array(PHOTOS.length).fill(null);
+    const fails = new Array(PHOTOS.length).fill(null);
+    let next = 0, doneN = 0;
+    setStatus(PHOTOS.length>1?('正在识别 0/'+PHOTOS.length+' 片，已并行加速…'):'正在识别，一般 10~30 秒…');
+    const worker = async ()=>{
+      while(next < PHOTOS.length){
+        const i = next++;
+        try{
+          let answer = '';
+          for await (const chunk of cloud.llm.chat.completions.create({
+            model: vision.id,
+            messages: [
+              { role:'system', content: SCAN_SYS_PROMPT },
+              { role:'user', content: [
+                { type:'image_url', image_url:{ url: PHOTOS[i].src } },
+                { type:'text', text:'请识别这张听写照片中的错字，按约定格式输出 JSON。' }
+              ]}
+            ],
+            stream: true,
+            response_format: { type:'json_object' }
+          })){
+            const d = chunk.choices[0] && chunk.choices[0].delta;
+            if(d && d.content) answer += d.content;
+          }
+          const data = extractJSON(answer);
+          if(!data || !Array.isArray(data.errors)) throw new Error('结果解析失败');
+          data.errors.forEach(x=>{ x._src = PHOTOS[i].label; });
+          results[i] = data.errors;
+        }catch(err){
+          fails[i] = err;
+        }
+        doneN++;
+        setStatus('正在识别 '+doneN+'/'+PHOTOS.length+' 片…');
       }
-      const data = extractJSON(answer);
-      if(!data || !Array.isArray(data.errors)) throw new Error(PHOTOS[i].label+'的识别结果解析失败');
-      data.errors.forEach(x=>{ x._src = PHOTOS[i].label; });
-      allErrors = allErrors.concat(data.errors);
-    }
+    };
+    await Promise.all(Array.from({length:Math.min(CONC,PHOTOS.length)}, worker));
+    const allErrors = results.filter(Boolean).flat();
+    if(!allErrors.length && fails.every(f=>f)) throw (fails.find(f=>f) || new Error('识别失败'));
     renderScanResults(allErrors);
+    if(fails.some(f=>f)){
+      setStatus(PHOTOS.length-fails.filter(Boolean).length+' 片识别成功，'+fails.filter(Boolean).length+' 片失败；成功部分已列出，可单独重试失败的照片','err');
+    }
   }catch(e){
     setStatus(fmtScanError(e),'err');
   }finally{
@@ -654,7 +680,7 @@ function renderScanResults(errors){
   if(!errors.length){
     PENDING = [];
     box.style.display = 'block';
-    list.innerHTML = '<p style="font-size:13px;color:#888;padding:8px 0">AI 没有发现错字。如果确定有错字：横版长图会自动切分，请确认切分后的每张预览都清晰；也可以拍近一点只拍写字的区域重试，或在「错字管理」手动录入。</p>';
+    list.innerHTML = '<p style="font-size:13px;color:#888;padding:8px 0">AI 没有发现错字。如果确定有错字：可以拍近一点只拍写字的区域重试；横版照片较多字小时，勾选「横版照片自动切分」再重新选择照片识别；或在「错字管理」手动录入。</p>';
     return;
   }
   const seen = {};
