@@ -104,12 +104,15 @@
   #scanstatus.ok { color:#0d8a55; }
   .scanrow { display:flex; align-items:center; gap:8px; padding:10px 2px; border-bottom:1px dashed #e8e8f2; flex-wrap:wrap; }
   .scanrow:last-child { border-bottom:none; }
-  .scanrow input[type="text"] { padding:6px 8px; border:1px solid #dfe3f5; border-radius:9px; font-size:16px; background:#fafbff; }
-  .scanrow .sc-char { width:52px; font-family:KaiTi,楷体; font-size:19px; text-align:center; }
-  .scanrow .sc-py { width:86px; color:#4f9fff; }
-  .scanrow .sc-word { width:104px; }
-  .scanrow .sc-comp { flex:1; min-width:170px; font-size:16px; }
-  .scanrow select { padding:6px; border:1px solid #dfe3f5; border-radius:9px; font-size:16px; background:#fafbff; }
+  .scanrow .sc-ck { width:22px; height:22px; accent-color:#6c63ff; flex-shrink:0; cursor:pointer; }
+  .scanrow .ro-field { display:inline-block; padding:5px 10px; border-radius:9px; background:#f5f6fb; line-height:1.5; }
+  .scanrow .ro-char { min-width:42px; text-align:center; font-family:KaiTi,楷体; font-size:20px; }
+  .scanrow .ro-py { min-width:58px; color:#4f9fff; }
+  .scanrow .ro-word { min-width:78px; }
+  .scanrow .ro-comp { flex:1; min-width:150px; color:#666; }
+  .scanrow .ro-etype { font-size:12px; color:#8a6d3b; background:#fcf6e8; }
+  .scanrow .src-tag { font-size:11px; color:#0F6E56; background:#E1F5EE; border-radius:8px; padding:2px 8px; }
+  .scanrow.row-off { opacity:0.42; }
   .srcline { display:flex; gap:12px; align-items:stretch; flex-wrap:wrap; margin-top:16px; }
   .srcline button { display:inline-flex; align-items:center; justify-content:center; gap:6px; border:none; background:var(--pri-soft); color:var(--pri); font-weight:600; cursor:pointer; border-radius:12px; padding:13px 18px; font-size:15px; flex:1; min-height:48px; transition:all .15s; }
   .srcline button:active { transform:scale(.97); }
@@ -185,12 +188,10 @@
     .srcline { gap:16px; margin-top:18px; }
     .srcline button { flex:none; padding:14px 32px; font-size:16px; min-height:52px; border-radius:13px; }
     .scanrow { gap:14px; padding:14px 4px; }
-    .scanrow input[type="text"] { padding:9px 11px; font-size:16px; border-radius:10px; }
-    .scanrow .sc-char { width:64px; font-size:24px; }
-    .scanrow .sc-py { width:110px; }
-    .scanrow .sc-word { width:140px; }
-    .scanrow .sc-comp { min-width:240px; font-size:16px; }
-    .scanrow select { padding:9px; font-size:16px; }
+    .scanrow .sc-ck { width:26px; height:26px; }
+    .scanrow .ro-field { padding:8px 12px; }
+    .scanrow .ro-char { font-size:24px; min-width:52px; }
+    .scanrow .ro-comp { min-width:180px; }
     .scanrow .sc-note { font-size:14px; }
     .badge { font-size:13px; padding:3px 11px; }
     #lightbox img { max-height:88vh; }
@@ -485,7 +486,7 @@ function renderScan(){
     + '<button id="btnscan" class="btn-primary" style="width:100%;padding:14px;font-size:16px;border-radius:13px" onclick="scanPhoto()" disabled>② 开始 AI 识别</button>'
     + '<span id="scanstatus"></span></div></div>'
     + '<div class="card" id="scanres" style="display:none"><b>③ 核对识别结果</b>'
-    + '<p style="font-size:12px;color:#888;margin:4px 0 8px">AI 可能认错字，请逐条核对，勾选要加入的错字</p>'
+    + '<p style="font-size:12px;color:#888;margin:4px 0 8px">AI 可能认错字，请逐条核对：勾选要加入的错字，取消勾选则跳过。识别内容不可修改，避免误操作</p>'
     + '<div id="scanlist"></div>'
     + '<div style="margin-top:10px;text-align:right"><button class="btn-primary" style="padding:11px 26px" onclick="confirmAdd()">✔ 加入错题本</button></div>'
     + '</div>';
@@ -809,38 +810,43 @@ function renderScanResults(errors){
   list.innerHTML = PENDING.map((it,i)=>{
     const dup = DATA.some(x=>x.char===it.char);
     const dupInBatch = seen[it.char]; seen[it.char] = true;
-    const defaultOn = it.char && !dup && !dupInBatch;
-    return '<div class="scanrow">'
-      + '<input type="checkbox" id="ck_'+i+'"'+(defaultOn?' checked':'')+(it.char?'':' disabled')+'>'
-      + '<input type="text" class="sc-char" id="sc_c_'+i+'" value="'+esc(it.char)+'" placeholder="字">'
-      + '<input type="text" class="sc-py" id="sc_p_'+i+'" value="'+esc(it.pinyin)+'" placeholder="拼音">'
-      + '<input type="text" class="sc-word" id="sc_w_'+i+'" value="'+esc(it.word)+'" placeholder="词语">'
-      + '<select id="sc_e_'+i+'">'
-      + ['部件缺失','形近混淆','同音别字','笔顺/结构','其他'].map(x=>'<option'+(x===it.etype?' selected':'')+'>'+x+'</option>').join('')
-      + '</select>'
-      + '<input type="text" class="sc-comp" id="sc_o_'+i+'" value="'+esc(it.comp)+'" placeholder="部件提示">'
-      + (it.src?'<span style="font-size:11px;color:#0F6E56;background:#E1F5EE;border-radius:8px;padding:1px 7px">'+it.src+'</span>':'')
+    const defaultOn = !!(it.char && !dup && !dupInBatch);
+    it.checked = defaultOn;   // 默认勾选状态与勾选框保持一致
+    return '<div class="scanrow'+(defaultOn?'':' row-off')+'" id="row_'+i+'">'
+      + '<input type="checkbox" class="sc-ck" id="ck_'+i+'"'+(defaultOn?' checked':'')+(it.char?'':' disabled')+' onchange="toggleRow('+i+',this.checked)" aria-label="加入 '+esc(it.char||'该字')+'">'
+      + '<span class="ro-field ro-char">'+(it.char?esc(it.char):'<span style="color:#bbb;font-size:13px">未识别</span>')+'</span>'
+      + '<span class="ro-field ro-py">'+(it.pinyin?esc(it.pinyin):'—')+'</span>'
+      + '<span class="ro-field ro-word">'+(it.word?esc(it.word):'—')+'</span>'
+      + '<span class="ro-field ro-etype">'+esc(it.etype)+'</span>'
+      + '<span class="ro-field ro-comp">'+(it.comp?esc(it.comp):'—')+'</span>'
+      + (it.src?'<span class="src-tag">'+esc(it.src)+'</span>':'')
       + (dup?'<span class="dup">已在错题本，默认不加入</span>':'')
       + (dupInBatch?'<span class="dup">本批重复出现，默认不加入</span>':'')
       + (it.note?'<div class="sc-note">AI 判断：'+esc(it.note)+'</div>':'')
       + '</div>';
   }).join('');
 }
+/* 勾选/取消勾选：只更新状态与视觉，不改变识别内容 */
+function toggleRow(i, on){
+  PENDING[i].checked = on;
+  const row = document.getElementById('row_'+i);
+  if(row) row.classList.toggle('row-off', !on);
+}
 function esc(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;'); }
 function confirmAdd(){
   let added = 0, skipped = 0;
   PENDING.forEach((it,i)=>{
-    if(!document.getElementById('ck_'+i) || !document.getElementById('ck_'+i).checked) return;
-    const ch = document.getElementById('sc_c_'+i).value.trim().slice(0,1);
+    if(!it.checked) return;
+    const ch = (it.char||'').trim().slice(0,1);
     if(!ch){ skipped++; return; }
     if(DATA.some(x=>x.char===ch)){ skipped++; return; }
     DATA.push({
       id:Date.now()+i, char:ch,
-      pinyin:document.getElementById('sc_p_'+i).value.trim(),
-      word:document.getElementById('sc_w_'+i).value.trim(),
-      comp:document.getElementById('sc_o_'+i).value.trim(),
+      pinyin:(it.pinyin||'').trim(),
+      word:(it.word||'').trim(),
+      comp:(it.comp||'').trim(),
       struct:it.struct||'', strokes:0,
-      etype:document.getElementById('sc_e_'+i).value,
+      etype:it.etype||'其他',
       level:0, streak:0, due:todayStr(), hist:[]
     });
     added++;
