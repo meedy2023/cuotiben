@@ -81,7 +81,7 @@
 
 <div class="app noprint">
   <h1>错题本 · 每日一练</h1>
-  <div class="sub">脚手架四级支架（L0 描红 → L3 独立默写）· 连对 2 次撤支架 · 错 1 次升支架并缩短间隔 · 每天只练到期的字</div>
+  <div class="sub">艾宾浩斯六轮复习：次日 → 隔2天 → 隔4天 → 隔7天 → 隔15天 → 隔30天 · 错 1 次回到第 1 轮 · 撑满 6 轮进长期记忆（🎓）</div>
 
   <div class="tabs">
     <button data-t="today" class="on">今日练习</button>
@@ -100,12 +100,18 @@
       <p style="font-size:13px;line-height:1.9;margin-top:6px">
       ① 孩子听写或作业批改后，家长在「错字管理」手动录入，或用「📷 拍照识错」拍下听写照片，AI 自动识别错字、确认后一键录入；<br>
       ② 点「生成今日练习纸」，打印 A4，孩子照各字的支架提示书写；<br>
-      ③ 写完回来逐字点「写对了 / 写错了」——连对 2 次自动撤一级支架，错 1 次升回一级、明天重现；<br>
+      ③ 写完回来逐字点「写对了 / 写错了」——每撑过一轮支架自动撤一级，错 1 次记忆周期重置、明天重来；<br>
       ④ 每天只出现到期的字，一般 3~5 个，5 分钟内完成。
       </p>
       <b style="display:block;margin-top:10px">支架四级</b>
       <p style="font-size:13px;line-height:1.9;margin-top:6px">
       L0 描红（浅灰整字）→ L1 部件填空（给"矛"补"木"）→ L2 结构提示（上下结构·9画）→ L3 独立默写（只给拼音）
+      </p>
+      <b style="display:block;margin-top:10px">艾宾浩斯六轮复习</b>
+      <p style="font-size:13px;line-height:1.9;margin-top:6px">
+      每个错字按遗忘曲线安排 6 轮复习：<b>第1轮次日 → 第2轮隔2天 → 第3轮隔4天 → 第4轮隔7天 → 第5轮隔15天 → 第6轮隔30天</b>。
+      每撑过一轮，支架自动撤一级（描红逐步变默写）；任何一轮写错，记忆周期立即重置——回到第 1 轮、支架加回一级、明天重来。
+      撑满 6 轮 🎓 毕业，字进入长期记忆，不再占用每日复习名额。每天打开就是当天到期的字，一般 3~5 个，5 分钟内完成。
       </p>
       <b style="display:block;margin-top:10px">数据备份</b>
       <p style="font-size:13px;margin-top:6px">
@@ -130,7 +136,9 @@
 <script>
 'use strict';
 const LV = ['L0 描红','L1 部件填空','L2 结构提示','L3 独立默写'];
-const INTERVALS = [1,2,4,8,16];
+const INTERVALS = [1,2,4,7,15,30];                 // 艾宾浩斯每日复习点：次日/隔2天/隔4天/隔7天/隔15天/隔30天
+const ROUND_LABEL = ['第1轮·次日复习','第2轮·隔2天','第3轮·隔4天','第4轮·隔7天','第5轮·隔15天','第6轮·隔30天'];
+const GRAD_AFTER = 6;                              // 撑过 6 轮 → 进入长期记忆（毕业）
 const KEY = 'errorbook_v1';
 
 function todayStr(off=0){
@@ -156,18 +164,20 @@ function load(){ try{ const v=JSON.parse(localStorage.getItem(KEY)); if(Array.is
 function save(d){ localStorage.setItem(KEY, JSON.stringify(d)); }
 let DATA = load();
 
-/* ---------- 状态机：批改 ---------- */
+/* ---------- 状态机：批改（艾宾浩斯六轮制） ---------- */
+function dots(n){ n=Math.max(0,Math.min(n,GRAD_AFTER)); return '<span style="color:#1D9E75;letter-spacing:1px">'+'●'.repeat(n)+'</span>'+'<span style="color:#ccc;letter-spacing:1px">'+'○'.repeat(GRAD_AFTER-n)+'</span>'; }
 function markResult(id, ok){
   const it = DATA.find(x=>x.id===id); if(!it) return;
   it.hist.push({d:todayStr(), ok:ok});
   if(ok){
     it.streak++;
-    const days = INTERVALS[Math.min(it.streak-1, INTERVALS.length-1)];
-    it.due = todayStr(days);
-    if(it.streak>=2 && it.level>0){ it.level--; it.streak=0; }   // fading
+    if(it.level>0) it.level--;                       // 记忆每巩固一轮，支架撤一级
+    if(it.streak>=GRAD_AFTER){ it.graduated=true; it.due=todayStr(3650); }  // 毕业进长期记忆
+    else it.due = todayStr(INTERVALS[Math.min(it.streak-1, INTERVALS.length-1)]);
   }else{
-    it.level = Math.min(it.level+1, 3);                          // 升支架
-    it.streak = 0;
+    it.level = Math.min(it.level+1, 3);              // 遗忘→支架加回
+    it.streak = 0;                                   // 记忆周期重置，回第1轮
+    it.graduated = false;
     it.due = todayStr(1);
   }
   save(DATA); renderAll();
@@ -186,7 +196,7 @@ function renderToday(){
       + '<div class="bigchar">'+it.char+'</div>'
       + '<div class="meta"><div class="py">'+it.pinyin+'　<span style="color:#444">'+it.word+'</span></div>'
       + '<div class="info"><span class="lv lv'+it.level+'">'+LV[it.level]+'</span>'
-      + '错因：'+it.etype+'　·　连对 '+it.streak+'/2　·　到期 '+it.due+'</div></div>'
+      + '错因：'+it.etype+'　·　艾宾浩斯 '+(ROUND_LABEL[Math.min(it.streak||0, GRAD_AFTER-1)])+'　'+dots(it.streak||0)+'　·　到期 '+it.due+'</div></div>'
       + '<div class="btns"><button class="b-ok" onclick="markResult('+it.id+',true)">✔ 写对了</button>'
       + '<button class="b-no" onclick="markResult('+it.id+',false)">✘ 写错了</button></div>'
       + '</div>';
@@ -203,7 +213,7 @@ function renderManage(){
     + '<div class="pri" style="text-align:right"><button class="b-ok" style="padding:7px 20px">＋ 添加</button></div>'
     + '</form></div>';
   h += '<div class="card"><b>全部错字（'+DATA.length+'）</b><table style="margin-top:6px"><tr>'
-    + '<th>字</th><th>拼音/词</th><th>错因</th><th>支架级</th><th>连对</th><th>到期</th><th>对/错史</th><th></th></tr>';
+    + '<th>字</th><th>拼音/词</th><th>错因</th><th>支架级</th><th>记忆进度</th><th>到期</th><th>对/错史</th><th></th></tr>';
   DATA.forEach(it=>{
     h += '<tr><td style="font-family:KaiTi,楷体;font-size:20px">'+it.char+'</td>'
       + '<td>'+it.pinyin+'<br><span style="color:#888">'+it.word+'</span></td>'
@@ -211,7 +221,8 @@ function renderManage(){
       + '<td><select onchange="setLevel('+it.id+',this.value)">'
       + LV.map((n,i)=>'<option value="'+i+'"'+(i===it.level?' selected':'')+'>'+n+'</option>').join('')
       + '</select></td>'
-      + '<td>'+it.streak+'/2</td><td>'+it.due+'</td>'
+      + '<td>'+(it.graduated?'<span style="color:#1D9E75">🎓 已毕业</span>':dots(it.streak)+'<br><span style="font-size:11px;color:#777">'+ROUND_LABEL[Math.min(it.streak||0,GRAD_AFTER-1)]+'</span>')+'</td>'
+      + '<td>'+it.due+'</td>'
       + '<td style="font-size:11px">'+(it.hist||[]).map(r=>r.ok?'对':'<span style="color:#c0392b">错</span>').join(' ').slice(0,30)+'</td>'
       + '<td><button class="b-sm ghost btns" onclick="delChar('+it.id+')">删除</button></td></tr>';
   });
@@ -239,8 +250,11 @@ function renderStats(){
   const byE = {}; DATA.forEach(x=>byE[x.etype]=(byE[x.etype]||0)+1);
   const right = DATA.reduce((s,x)=>s+(x.hist||[]).filter(r=>r.ok).length,0);
   const wrong = DATA.reduce((s,x)=>s+(x.hist||[]).filter(r=>!r.ok).length,0);
+  const grads = DATA.filter(x=>x.graduated).length;
+  const inTraining = DATA.length - grads;
   let h = '<div class="card"><b>整体</b><div style="margin-top:8px">'
-    + '<span class="stat">在练错字 <b>'+DATA.length+'</b></span>'
+    + '<span class="stat">在练错字 <b>'+inTraining+'</b></span>'
+    + '<span class="stat">🎓 已进长期记忆 <b style="color:#1D9E75">'+grads+'</b></span>'
     + '<span class="stat">累计写对 <b style="color:#3B6D11">'+right+'</b></span>'
     + '<span class="stat">累计写错 <b style="color:#A32D2D">'+wrong+'</b></span>'
     + '<span class="stat">正确率 <b>'+(right+wrong?Math.round(right*100/(right+wrong)):0)+'%</b></span>'
@@ -248,11 +262,11 @@ function renderStats(){
   h += '<div class="card"><b>错因分布</b><div style="margin-top:8px">'
     + Object.entries(byE).map(([k,v])=>'<span class="stat">'+k+' <b>'+v+'</b></span>').join('')
     + '</div><p style="font-size:12px;color:#888;margin-top:6px">错因集中在"部件缺失"→ 说明是音→形提取问题，练部件比抄整字有效。</p></div>';
-  h += '<div class="card"><b>每个字的进度</b><table style="margin-top:6px"><tr><th>字</th><th>支架级</th><th>状态</th></tr>';
+  h += '<div class="card"><b>每个字的记忆进度</b><table style="margin-top:6px"><tr><th>字</th><th>支架级</th><th>艾宾浩斯轮次</th><th>状态</th></tr>';
   DATA.forEach(it=>{
-    const done = it.level===0 && it.streak>=2 && it.due>todayStr(30);
     h += '<tr><td style="font-family:KaiTi,楷体;font-size:18px">'+it.char+'</td><td>'+LV[it.level]+'</td>'
-      + '<td>'+(it.due<=todayStr()?'<span style="color:#BA7517">待练</span>':(it.level>=3&&it.streak>=2?'<span style="color:#3B6D11">快毕业了</span>':'巩固中'))+'</td></tr>';
+      + '<td>'+(it.graduated?'🎓 全部 6 轮完成':dots(it.streak)+' <span style="font-size:11px;color:#777">'+ROUND_LABEL[Math.min(it.streak||0,GRAD_AFTER-1)]+'</span>')+'</td>'
+      + '<td>'+(it.graduated?'<span style="color:#1D9E75">长期记忆</span>':(it.due<=todayStr()?'<span style="color:#BA7517">待练</span>':'巩固中'))+'</td></tr>';
   });
   h += '</table></div>';
   document.getElementById('stats').innerHTML = h;
