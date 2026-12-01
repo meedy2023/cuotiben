@@ -99,7 +99,7 @@
   .noprint-tip { margin-top:8px; font-size:12px; color:#999; }
   /* ---------- 拍照识错 ---------- */
   #phprev img { max-width:180px; max-height:140px; border:1px solid #dfe3f5; border-radius:10px; margin-top:8px; }
-  #scanstatus { font-size:13px; margin-top:8px; min-height:18px; }
+  #scanstatus { font-size:13px; margin-top:12px; min-height:18px; display:block; line-height:1.7; }
   #scanstatus.err { color:#c93a3a; }
   #scanstatus.ok { color:#0d8a55; }
   .scanrow { display:flex; align-items:center; gap:8px; padding:10px 2px; border-bottom:1px dashed #e8e8f2; flex-wrap:wrap; }
@@ -110,9 +110,9 @@
   .scanrow .sc-word { width:104px; }
   .scanrow .sc-comp { flex:1; min-width:170px; font-size:12px; }
   .scanrow select { padding:6px; border:1px solid #dfe3f5; border-radius:9px; font-size:12px; background:#fafbff; }
-  .srcline { display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-top:10px; }
-  .srcline button { display:inline-flex; align-items:center; gap:6px; border:none; background:var(--pri-soft); color:var(--pri); font-weight:600; cursor:pointer; border-radius:11px; padding:8px 18px; font-size:14px; transition:all .15s; }
-  .srcline button:active { transform:scale(.96); }
+  .srcline { display:flex; gap:12px; align-items:stretch; flex-wrap:wrap; margin-top:16px; }
+  .srcline button { display:inline-flex; align-items:center; justify-content:center; gap:6px; border:none; background:var(--pri-soft); color:var(--pri); font-weight:600; cursor:pointer; border-radius:12px; padding:13px 18px; font-size:15px; flex:1; min-height:48px; transition:all .15s; }
+  .srcline button:active { transform:scale(.97); }
   .badge { font-size:11px; color:#5a4fd8; background:#EDEBFF; border-radius:8px; padding:2px 8px; }
   .scanrow .sc-note { width:100%; font-size:12px; color:#A65B00; padding-left:38px; }
   .scanrow .dup { font-size:11px; color:#A32D2D; }
@@ -182,8 +182,8 @@
     .stat b { font-size:22px; }
     #phprev img { max-width:240px; max-height:190px; }
     #scanstatus { font-size:15px; }
-    .srcline { gap:14px; margin-top:14px; }
-    .srcline button { padding:12px 26px; font-size:16px; border-radius:13px; }
+    .srcline { gap:16px; margin-top:18px; }
+    .srcline button { flex:none; padding:14px 32px; font-size:16px; min-height:52px; border-radius:13px; }
     .scanrow { gap:14px; padding:14px 4px; }
     .scanrow input[type="text"] { padding:9px 11px; font-size:15px; border-radius:10px; }
     .scanrow .sc-char { width:64px; font-size:24px; }
@@ -485,16 +485,16 @@ function renderScan(){
     + '<a href="'+CLOUD_CONFIG.endpoint+'" style="color:#185FA5;word-break:break-all">'+CLOUD_CONFIG.endpoint+'</a></p></div>';
   document.getElementById('scan').innerHTML = banner +
     '<div class="card"><b>① 拍照或选择照片</b>'
-    + '<p style="font-size:12px;color:#888;margin:4px 0 8px">可拍多张或从相册一次多选（如整周听写纸一起识别），对准整张听写纸、光线充足、字迹清晰效果最好</p>'
+    + '<p style="font-size:12px;color:#888;margin:8px 0 0">可拍多张或从相册一次多选（如整周听写纸一起识别），对准整张听写纸、光线充足、字迹清晰效果最好</p>'
     + '<input type="file" id="phfile_cam" accept="image/*" capture="environment" style="display:none" onchange="onPhoto(this)">'
     + '<input type="file" id="phfile_alb" accept="image/*" multiple style="display:none" onchange="onPhoto(this)">'
     + '<div class="srcline">'
-    + '<button class="btns b-sm ghost" onclick="document.getElementById(\'phfile_cam\').click()">📷 拍照</button>'
-    + '<button class="btns b-sm ghost" onclick="document.getElementById(\'phfile_alb\').click()">🖼 从相册选择（可多选）</button>'
+    + '<button class="srcline-btn" onclick="document.getElementById(\'phfile_cam\').click()">📷 拍照</button>'
+    + '<button class="srcline-btn" onclick="document.getElementById(\'phfile_alb\').click()">🖼 从相册选择（可多选）</button>'
     + '</div>'
     + '<div id="phprev"></div>'
-    + '<div style="margin-top:10px">'
-    + '<button id="btnscan" class="btn-primary" style="padding:11px 26px" onclick="scanPhoto()" disabled>② 开始 AI 识别</button>'
+    + '<div style="margin-top:20px">'
+    + '<button id="btnscan" class="btn-primary" style="width:100%;padding:14px;font-size:16px;border-radius:13px" onclick="scanPhoto()" disabled>② 开始 AI 识别</button>'
     + '<span id="scanstatus"></span></div></div>'
     + '<div class="card" id="scanres" style="display:none"><b>③ 核对识别结果</b>'
     + '<p style="font-size:12px;color:#888;margin:4px 0 8px">AI 可能认错字，请逐条核对，勾选要加入的错字</p>'
