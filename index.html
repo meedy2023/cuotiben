@@ -473,7 +473,8 @@ const SCAN_SYS_PROMPT = '你是小学语文听写批改助手。用户上传一�
   + '请逐行逐字仔细观察，凡是能辨认的错字都要列出，宁可多列也不要漏掉；只有完全无法看清的字才跳过。'
   + '确实没有错字时才输出 {"errors":[]}。';
 
-let PHOTOS = [];       // 压缩后的 dataURL 列表（支持多张）
+let PHOTOS = [];       // 切片后的 dataURL 列表（后台识别用，对用户不可见）
+let ORIGINALS = [];    // 原照片预览列表（缩略图/看大图用；用户始终看到自己选了几张）
 let PENDING = [];      // 待确认的识别结果
 
 function renderScan(){
@@ -493,9 +494,6 @@ function renderScan(){
     + '<button class="srcline-btn" onclick="document.getElementById(\'phfile_cam\').click()">📷 拍照</button>'
     + '<button class="srcline-btn" onclick="document.getElementById(\'phfile_alb\').click()">🖼 从相册选择（可多选）</button>'
     + '</div>'
-    + '<label style="display:flex;align-items:center;gap:9px;margin-top:14px;font-size:13px;color:#666;cursor:pointer;line-height:1.6">'
-    + '<input type="checkbox" id="splitchk" style="width:18px;height:18px;accent-color:#6c63ff;flex-shrink:0"'+(splitOn()?' checked':'')+' onchange="onSplitToggle(this)">'
-    + '<span>长条形照片智能切分（默认开启：横版切左右、竖版切上下，逐片识别字更大更准；近方形整张识别；结果自动合并成原照片）</span></label>'
     + '<div id="phprev"></div>'
     + '<div style="margin-top:20px">'
     + '<button id="btnscan" class="btn-primary" style="width:100%;padding:14px;font-size:16px;border-radius:13px" onclick="scanPhoto()" disabled>② 开始 AI 识别</button>'
@@ -511,11 +509,6 @@ function setStatus(msg, cls){
   if(el){ el.textContent = msg?'　'+msg:''; el.className = cls||''; }
 }
 let PHOTO_SEQ = 0;     // 原照片序号（切分后的切片共用同一序号）
-function splitOn(){ try{ const v=localStorage.getItem('scan_split'); return v==null ? true : v==='1'; }catch(e){ return true; } }   // 默认开启：智能切分是识别率的关键
-function onSplitToggle(chk){
-  try{ localStorage.setItem('scan_split', chk.checked?'1':'0'); }catch(e){}
-  setStatus(chk.checked?'已开启智能切分：下次选照片生效（长条形切成几片逐片识别，字更大更准，结果自动合并）':'已关闭智能切分：下次选照片时整张识别（字小可能认不出，不建议关闭）');
-}
 function onPhoto(inp){
   const files = Array.from(inp.files || []); if(!files.length) return;
   setStatus('正在读取照片…');
@@ -524,10 +517,11 @@ function onPhoto(inp){
     const r = new FileReader();
     r.onload = async ()=>{
       try{
-        const tiles = await processPhoto(r.result, splitOn());
+        const out = await processPhoto(r.result);
         PHOTO_SEQ++;
         const gid = PHOTO_SEQ;
-        tiles.forEach((t,i)=>PHOTOS.push({src:t, gid:gid, label:'图'+gid+(tiles.length>1?('·'+(i+1)):''), tileNo:i+1, tileCnt:tiles.length}));
+        ORIGINALS.push({src:out.preview, gid:gid, label:'图'+gid});   // 用户看到的：整张原照片
+        out.tiles.forEach((t,i)=>PHOTOS.push({src:t, gid:gid, label:'图'+gid, tileNo:i+1, tileCnt:out.tiles.length}));
       }catch(e){
         const m = (e && e.message) || '';
         if(m === 'DECODE_BLANK'){
@@ -541,11 +535,7 @@ function onPhoto(inp){
         renderPhotoPreviews();
         document.getElementById('btnscan').disabled = !PHOTOS.length;
         document.getElementById('scanres').style.display = 'none';
-        if(PHOTOS.length > PHOTO_SEQ){
-          setStatus('共 '+PHOTO_SEQ+' 张原照片，长条形照片已自动切分为 '+PHOTOS.length+' 片（结果自动合并去重）');
-        }else{
-          setStatus('已选 '+PHOTOS.length+' 张照片');
-        }
+        setStatus('已选 '+ORIGINALS.length+' 张照片');
       }
     };
     r.readAsDataURL(f);
@@ -553,15 +543,13 @@ function onPhoto(inp){
   inp.value = '';   // 允许再次选择同一文件
 }
 function renderPhotoPreviews(){
-  document.getElementById('phprev').innerHTML = PHOTOS.map((p,i)=>
+  document.getElementById('phprev').innerHTML = ORIGINALS.map((p,i)=>
     '<div style="position:relative;display:inline-block;margin:4px 6px 0 0">'
     + '<img class="ph-thumb" src="'+p.src+'" onclick="showBig('+i+')" style="max-width:180px;max-height:140px;border:1px solid #ccc;border-radius:8px">'
     + '<span style="position:absolute;top:2px;left:4px;background:#0F6E56;color:#fff;font-size:11px;border-radius:8px;padding:1px 7px">'+p.label+'</span>'
     + '<button onclick="delPhoto('+i+')" style="position:absolute;top:2px;right:4px;background:#fff;border:1px solid #ccc;border-radius:50%;width:22px;height:22px;line-height:1;cursor:pointer;font-size:12px">✕</button>'
     + '</div>').join('')
-    + (PHOTOS.length?'<div style="font-size:11px;color:#999;margin-top:4px;line-height:1.7">点图片可看大图，点 ✕ 移除，可继续追加照片'
-      + (PHOTOS.length>PHOTO_SEQ?'<br>带 · 编号的切片来自同一张长条形照片（智能切成几片，字更大识别更准），识别结果会自动合并为原照片':'')
-      + '</div>':'');
+    + (ORIGINALS.length?'<div style="font-size:11px;color:#999;margin-top:4px;line-height:1.7">点图片可看大图，点 ✕ 移除，可继续追加照片</div>':'');
 }
 function showBig(i){
   let lb = document.getElementById('lightbox');
@@ -571,13 +559,19 @@ function showBig(i){
     lb.onclick = hideBig;
     document.body.appendChild(lb);
   }
-  lb.innerHTML = '<div class="lb-tag">'+PHOTOS[i].label+'（第 '+(i+1)+' / '+PHOTOS.length+' 片）</div>'
-    + '<img src="'+PHOTOS[i].src+'" alt="大图">'
+  lb.innerHTML = '<div class="lb-tag">'+ORIGINALS[i].label+'（第 '+(i+1)+' / '+ORIGINALS.length+' 张）</div>'
+    + '<img src="'+ORIGINALS[i].src+'" alt="大图">'
     + '<div class="lb-tip">点击任意位置返回缩略图</div>';
   lb.classList.add('show');
 }
 function hideBig(){ const lb = document.getElementById('lightbox'); if(lb) lb.classList.remove('show'); }
-function delPhoto(i){ PHOTOS.splice(i,1); renderPhotoPreviews(); document.getElementById('btnscan').disabled = !PHOTOS.length; }
+function delPhoto(i){
+  const gid = ORIGINALS[i].gid;
+  ORIGINALS.splice(i,1);
+  PHOTOS = PHOTOS.filter(p=>p.gid!==gid);   // 同时移除该照片的所有后台切片
+  renderPhotoPreviews();
+  document.getElementById('btnscan').disabled = !PHOTOS.length;
+}
 /* 黑图检测：缩到 24x24 采样平均亮度，几乎纯黑判定为解码失败 */
 function isBlankTile(canvas){
   try{
@@ -634,7 +628,7 @@ function findCutRatios(img, W, H, landscape, n){
 /* 读取照片：按长宽比智能切分——横版切左右、竖版切上下；
    切分点自动落在行间/列间空白处（不切断字），每侧再留8%重叠双保险；
    近方形不切。每片缩放到长边≤1700px + JPEG0.75，减小上传体积。 */
-function processPhoto(src, split){
+function processPhoto(src){
   return new Promise((res,rej)=>{
     const img = new Image();
     img.onload = async ()=>{
@@ -645,8 +639,8 @@ function processPhoto(src, split){
         if(!W || !H){ rej(new Error('DECODE_BLANK')); return; }
         const landscape = W >= H;
         const ratio = Math.max(W,H)/Math.min(W,H);
-        // 近方形照片不切（拍得近、字已经很大时切分反而切断字、还多耗请求）；长条形才切，最多3片
-        const n = split && ratio > 1.3 ? Math.min(3, Math.max(2, Math.round(ratio/1.2))) : 1;
+        // 始终自动智能切分（用户无感）：近方形不切（字已大、切反而切断字）；长条形才切，最多3片
+        const n = ratio > 1.3 ? Math.min(3, Math.max(2, Math.round(ratio/1.2))) : 1;
         const fullLong  = landscape ? W : H;               // 长边像素
         const shortSide = landscape ? H : W;               // 短边像素
         // 切分点落在行间/列间空白（n=1 时为 []），并留 8% 重叠双保险，确保不切断字
@@ -678,7 +672,14 @@ function processPhoto(src, split){
           tiles.push(c.toDataURL('image/jpeg',0.75));
           c.width = 0;   // 及时释放，避免手机内存压力
         }
-        res(tiles);
+        // 整张原图预览（缩略图/看大图用，长边≤1200px），切分过程对用户完全无感
+        const pk = Math.min(1, 1200/Math.max(W,H));
+        const pc = document.createElement('canvas');
+        pc.width = Math.round(W*pk); pc.height = Math.round(H*pk);
+        pc.getContext('2d').drawImage(img, 0, 0, pc.width, pc.height);
+        const preview = pc.toDataURL('image/jpeg',0.75);
+        pc.width = 0;
+        res({ tiles: tiles, preview: preview });
       }catch(err){ rej(err); }
     };
     img.onerror = ()=>rej(new Error('DECODE_FAIL'));
@@ -807,7 +808,7 @@ function renderScanResults(errors){
   if(!errors.length){
     PENDING = [];
     box.style.display = 'block';
-    list.innerHTML = '<p style="font-size:13px;color:#888;padding:8px 0">AI 没有发现错字。如果确定有错字：可以拍近一点只拍写字的区域重试；横版照片请确认已勾选「智能切分」并重新选择照片；或在「错字管理」手动录入。</p>';
+    list.innerHTML = '<p style="font-size:13px;color:#888;padding:8px 0">AI 没有发现错字。如果确定有错字：可以拍近一点只拍写字的区域重试；或在「错字管理」手动录入。</p>';
     return;
   }
   const seen = {};
@@ -863,7 +864,7 @@ function confirmAdd(){
   if(added) document.querySelector('.tab-btn[data-t="today"]').click();
 }
 function PHOTO_RESET(){
-  PHOTOS = []; PENDING = []; PHOTO_SEQ = 0;
+  PHOTOS = []; ORIGINALS = []; PENDING = []; PHOTO_SEQ = 0;
   document.getElementById('phprev').innerHTML = '';
   const cam = document.getElementById('phfile_cam'), alb = document.getElementById('phfile_alb');
   if(cam) cam.value = '';
