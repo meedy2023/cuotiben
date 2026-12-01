@@ -815,9 +815,11 @@ async function scanPhoto(){
     /* 按原照片合并：同一张照片的各切片结果汇总，来源统一标成「图N」（不再显示图N·1/·2）；
        同一张照片内相同字去重（切分重叠区可能被识别两次），不同照片的相同字仍分别保留。 */
     const byGid = {};
+    const gidLabel = {};   // gid → 当前显示编号（图1..图N，删除照片后已重排）
     results.forEach((errs,i)=>{
       if(!errs) return;
       const g = PHOTOS[i].gid;
+      gidLabel[g] = PHOTOS[i].label;
       (byGid[g] = byGid[g] || []).push(...errs);
     });
     const allErrors = [];
@@ -827,14 +829,17 @@ async function scanPhoto(){
         const ch = (x.char||'').trim();
         if(!ch || seen[ch]) return;
         seen[ch] = true;
-        x._src = '图'+g;   // 合并后来源显示为原照片名
+        x._src = gidLabel[g] || ('图'+g);   // 合并后来源显示为当前原照片编号
         allErrors.push(x);
       });
     });
     // 被判定为干扰图（非听写纸）的照片不计入失败
     const okGids = new Set([...Object.keys(byGid), ...skippedGids]);
     const realFails = fails.filter((f,i)=>f && !skippedGids.has(PHOTOS[i].gid));
-    if(!allErrors.length && !realFails.length && !skippedGids.size){
+    /* 关键：只要有任何一片「成功返回」（哪怕是空的"没有错字"结果）就算识别成功。
+       不能因为 allErrors 为空就报错——已批改全对的作业、或确实全对的作业，AI 正确返回空结果。
+       仅当所有切片都真正调用失败时才判为识别失败。 */
+    if(!results.some(r=>r!==null) && !skippedGids.size){
       throw (fails.find(f=>f) || new Error('识别失败'));
     }
     renderScanResults(allErrors, skippedGids.size);
@@ -857,7 +862,7 @@ function renderScanResults(errors, skippedN){
     PENDING = [];
     box.style.display = 'block';
     const skipTip = skippedN ? '<br>其中 '+skippedN+' 张图被识别为非听写内容（如风景/印刷品/截图），已自动忽略，不影响其他照片。' : '';
-    list.innerHTML = '<p style="font-size:13px;color:#888;padding:8px 0;line-height:1.8">AI 没有发现错字。'+skipTip+'如果确定有错字：请只拍孩子手写的听写/作业区域（拍近一点、光线充足），重试；或在「错字管理」手动录入。</p>';
+    list.innerHTML = '<p style="font-size:13px;color:#888;padding:8px 0;line-height:1.8">AI 识别完成，没有发现错字。'+skipTip+'如果这是老师已批改、全部打红勾的作业，说明确实全对，这是正常结果。<br>如果确定有错字：请只拍孩子手写的听写/作业区域（拍近一点、光线充足），重试；或在「错字管理」手动录入。</p>';
     return;
   }
   const seen = {};
