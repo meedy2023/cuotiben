@@ -101,7 +101,8 @@
   .scanrow .sc-comp { flex:1; min-width:170px; font-size:12px; }
   .scanrow select { padding:6px; border:1px solid #dfe3f5; border-radius:9px; font-size:12px; background:#fafbff; }
   .srcline { display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-top:10px; }
-  .srcline button { display:inline-flex; align-items:center; gap:6px; }
+  .srcline button { display:inline-flex; align-items:center; gap:6px; border:none; background:var(--pri-soft); color:var(--pri); font-weight:600; cursor:pointer; border-radius:11px; padding:8px 18px; font-size:14px; transition:all .15s; }
+  .srcline button:active { transform:scale(.96); }
   .badge { font-size:11px; color:#5a4fd8; background:#EDEBFF; border-radius:8px; padding:2px 8px; }
   .scanrow .sc-note { width:100%; font-size:12px; color:#A65B00; padding-left:38px; }
   .scanrow .dup { font-size:11px; color:#A32D2D; }
@@ -126,6 +127,61 @@
     .due-char { flex-wrap:wrap; }
     .btns { width:100%; }
     .btns button { flex:1; }
+  }
+  /* ---------- 宽屏适配（华为 Pad / 平板 / 桌面，≥768px） ---------- */
+  @media (min-width:768px) {
+    .topbar { padding:20px 32px; }
+    .topbar h1 { font-size:23px; }
+    .topbar-right { font-size:15px; }
+    .topbar-right b { font-size:18px; }
+    .container { max-width:780px; padding:0 32px 110px; }
+    .sub { font-size:14px; margin:18px 2px 16px; }
+    .tab-bar { gap:10px; margin-bottom:18px; }
+    .tab-bar .tab-btn { font-size:15px; padding:13px 8px; min-height:54px; border-radius:14px; }
+    .tab-bar .tab-btn .ico { font-size:17px; }
+    .card { padding:24px 26px; margin-bottom:16px; border-radius:20px; }
+    .card > b { font-size:17px; }
+    .section-title { font-size:17px; }
+    .due-char { gap:18px; padding:16px 4px; }
+    .bigchar { font-size:46px; width:80px; border-radius:16px; padding:6px 0; }
+    .meta .py { font-size:19px; }
+    .meta .info { font-size:14px; margin-top:5px; }
+    .lv { font-size:13px; padding:3px 11px; }
+    .btns { gap:12px; }
+    .btns button { padding:11px 22px; font-size:16px; border-radius:13px; }
+    .b-sm { padding:8px 16px; font-size:14px; }
+    .btn-primary { padding:14px 32px; font-size:17px; border-radius:14px; }
+    table { font-size:15px; }
+    th,td { padding:10px 8px; }
+    th { font-size:13.5px; }
+    form.addf { gap:14px; }
+    form.addf label { font-size:13px; }
+    form.addf input, form.addf select { padding:11px; font-size:16px; border-radius:11px; }
+    .stat { padding:14px 20px; font-size:15px; margin:6px 10px 6px 0; border-radius:14px; }
+    .stat b { font-size:22px; }
+    #phprev img { max-width:240px; max-height:190px; }
+    #scanstatus { font-size:15px; }
+    .srcline { gap:14px; margin-top:14px; }
+    .srcline button { padding:12px 26px; font-size:16px; border-radius:13px; }
+    .scanrow { gap:14px; padding:14px 4px; }
+    .scanrow input[type="text"] { padding:9px 11px; font-size:15px; border-radius:10px; }
+    .scanrow .sc-char { width:64px; font-size:24px; }
+    .scanrow .sc-py { width:110px; }
+    .scanrow .sc-word { width:140px; }
+    .scanrow .sc-comp { min-width:240px; font-size:14px; }
+    .scanrow select { padding:9px; font-size:14px; }
+    .scanrow .sc-note { font-size:14px; }
+    .badge { font-size:13px; padding:3px 11px; }
+    #lightbox img { max-height:88vh; }
+    #lightbox .lb-tag { font-size:16px; }
+    #lightbox .lb-tip { font-size:15px; }
+  }
+  /* 悬停设备（桌面）反馈，Pad 触摸不受影响 */
+  @media (hover:hover) {
+    .tab-bar .tab-btn:hover { background:#e2e0ff; }
+    .tab-bar .tab-btn.active:hover { background:var(--grad); }
+    .btns button:hover { filter:brightness(.96); }
+    .btn-primary:not(:disabled):hover { filter:brightness(1.06); }
   }
 </style>
 </head>
