@@ -492,6 +492,9 @@ function renderScan(){
     + '<button class="srcline-btn" onclick="document.getElementById(\'phfile_cam\').click()">📷 拍照</button>'
     + '<button class="srcline-btn" onclick="document.getElementById(\'phfile_alb\').click()">🖼 从相册选择（可多选）</button>'
     + '</div>'
+    + '<label style="display:flex;align-items:center;gap:9px;margin-top:14px;font-size:13px;color:#666;cursor:pointer;line-height:1.6">'
+    + '<input type="checkbox" id="splitchk" style="width:18px;height:18px;accent-color:#6c63ff;flex-shrink:0"'+(splitOn()?' checked':'')+' onchange="onSplitToggle(this)">'
+    + '<span>横版照片自动切分（切成左右两半识别更准；默认关闭，整张识别）</span></label>'
     + '<div id="phprev"></div>'
     + '<div style="margin-top:20px">'
     + '<button id="btnscan" class="btn-primary" style="width:100%;padding:14px;font-size:16px;border-radius:13px" onclick="scanPhoto()" disabled>② 开始 AI 识别</button>'
@@ -507,6 +510,11 @@ function setStatus(msg, cls){
   if(el){ el.textContent = msg?'　'+msg:''; el.className = cls||''; }
 }
 let PHOTO_SEQ = 0;     // 原照片序号（切分后的切片共用同一序号）
+function splitOn(){ try{ return localStorage.getItem('scan_split')==='1'; }catch(e){ return false; } }
+function onSplitToggle(chk){
+  try{ localStorage.setItem('scan_split', chk.checked?'1':'0'); }catch(e){}
+  setStatus(chk.checked?'已开启横版自动切分：下次选照片时生效（横版会切成左右两半分别识别）':'已关闭横版自动切分：下次选照片时整张识别');
+}
 function onPhoto(inp){
   const files = Array.from(inp.files || []); if(!files.length) return;
   setStatus('正在读取照片…');
@@ -515,7 +523,7 @@ function onPhoto(inp){
     const r = new FileReader();
     r.onload = async ()=>{
       try{
-        const tiles = await processPhoto(r.result);
+        const tiles = await processPhoto(r.result, splitOn());
         PHOTO_SEQ++;
         tiles.forEach((t,i)=>PHOTOS.push({src:t, label:'图'+PHOTO_SEQ+(tiles.length>1?('·'+(i+1)):'')}));
       }catch(e){ setStatus('有一张照片读取失败（iPhone 相册原图建议先截图再选，或直接用「拍照」）','err'); }
@@ -561,13 +569,13 @@ function showBig(i){
 }
 function hideBig(){ const lb = document.getElementById('lightbox'); if(lb) lb.classList.remove('show'); }
 function delPhoto(i){ PHOTOS.splice(i,1); renderPhotoPreviews(); document.getElementById('btnscan').disabled = !PHOTOS.length; }
-/* 读取照片：横版(W>H)自动切成 n 片（每片多取12%宽防切字），每片独立缩放到长边≤2000px */
-function processPhoto(src){
+/* 读取照片：默认整张压缩；split=true 且横版(W>H)时切成 n 片（每片多取12%宽防切字），每片独立缩放到长边≤2000px */
+function processPhoto(src, split){
   return new Promise((res,rej)=>{
     const img = new Image();
     img.onload = ()=>{
       const W = img.width, H = img.height;
-      const n = W > H ? Math.min(4, Math.max(2, Math.round(W/H/1.2))) : 1;   // 横版至少切 2 片
+      const n = split && W > H ? Math.min(4, Math.max(2, Math.round(W/H/1.2))) : 1;   // 横版至少切 2 片
       const base = W/n;
       const cropW = Math.min(W, Math.round(base*1.12));
       const k = Math.min(1, 2000/Math.max(cropW,H));                          // 每片独立缩放
