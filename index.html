@@ -470,7 +470,8 @@ const SCAN_SYS_PROMPT = '你是小学语文听写批改助手。用户上传一�
   + '只输出 JSON，不要输出任何其他文字，格式：'
   + '{"errors":[{"char":"正确的汉字","pinyin":"带声调拼音","word":"对应的词语","etype":"部件缺失|形近混淆|同音别字|笔顺/结构|其他",'
   + '"comp":"部件组成提示，如:矛 + 木","struct":"上下结构/左右结构/半包围结构等","note":"错在哪里，一句话"}]}。'
-  + '如果照片里没有发现错字，输出 {"errors":[]}。照片模糊看不清时也要如实输出 {"errors":[]}。';
+  + '请逐行逐字仔细观察，凡是能辨认的错字都要列出，宁可多列也不要漏掉；只有完全无法看清的字才跳过。'
+  + '确实没有错字时才输出 {"errors":[]}。';
 
 let PHOTOS = [];       // 压缩后的 dataURL 列表（支持多张）
 let PENDING = [];      // 待确认的识别结果
@@ -494,7 +495,7 @@ function renderScan(){
     + '</div>'
     + '<label style="display:flex;align-items:center;gap:9px;margin-top:14px;font-size:13px;color:#666;cursor:pointer;line-height:1.6">'
     + '<input type="checkbox" id="splitchk" style="width:18px;height:18px;accent-color:#6c63ff;flex-shrink:0"'+(splitOn()?' checked':'')+' onchange="onSplitToggle(this)">'
-    + '<span>横版照片自动切分（切成左右两半识别更准；默认关闭，整张识别）</span></label>'
+    + '<span>横版照片智能切分（默认开启：切成几片逐片识别，字更大更准；结果会自动合并成原照片，不会变多）</span></label>'
     + '<div id="phprev"></div>'
     + '<div style="margin-top:20px">'
     + '<button id="btnscan" class="btn-primary" style="width:100%;padding:14px;font-size:16px;border-radius:13px" onclick="scanPhoto()" disabled>② 开始 AI 识别</button>'
@@ -510,10 +511,10 @@ function setStatus(msg, cls){
   if(el){ el.textContent = msg?'　'+msg:''; el.className = cls||''; }
 }
 let PHOTO_SEQ = 0;     // 原照片序号（切分后的切片共用同一序号）
-function splitOn(){ try{ return localStorage.getItem('scan_split')==='1'; }catch(e){ return false; } }
+function splitOn(){ try{ const v=localStorage.getItem('scan_split'); return v==null ? true : v==='1'; }catch(e){ return true; } }   // 默认开启：智能切分是识别率的关键
 function onSplitToggle(chk){
   try{ localStorage.setItem('scan_split', chk.checked?'1':'0'); }catch(e){}
-  setStatus(chk.checked?'已开启横版自动切分：下次选照片时生效（横版会切成左右两半分别识别）':'已关闭横版自动切分：下次选照片时整张识别');
+  setStatus(chk.checked?'已开启智能切分：下次选照片生效（横版切成几片逐片识别，字更大更准，结果自动合并）':'已关闭智能切分：下次选照片时整张识别（横版纸字小可能认不出，不建议关闭）');
 }
 function onPhoto(inp){
   const files = Array.from(inp.files || []); if(!files.length) return;
@@ -525,7 +526,8 @@ function onPhoto(inp){
       try{
         const tiles = await processPhoto(r.result, splitOn());
         PHOTO_SEQ++;
-        tiles.forEach((t,i)=>PHOTOS.push({src:t, label:'图'+PHOTO_SEQ+(tiles.length>1?('·'+(i+1)):'')}));
+        const gid = PHOTO_SEQ;
+        tiles.forEach((t,i)=>PHOTOS.push({src:t, gid:gid, label:'图'+gid+(tiles.length>1?('·'+(i+1)):''), tileNo:i+1, tileCnt:tiles.length}));
       }catch(e){
         const m = (e && e.message) || '';
         if(m === 'DECODE_BLANK'){
@@ -558,7 +560,7 @@ function renderPhotoPreviews(){
     + '<button onclick="delPhoto('+i+')" style="position:absolute;top:2px;right:4px;background:#fff;border:1px solid #ccc;border-radius:50%;width:22px;height:22px;line-height:1;cursor:pointer;font-size:12px">✕</button>'
     + '</div>').join('')
     + (PHOTOS.length?'<div style="font-size:11px;color:#999;margin-top:4px;line-height:1.7">点图片可看大图，点 ✕ 移除，可继续追加照片'
-      + (PHOTOS.length>PHOTO_SEQ?'<br>带 · 编号的切片来自同一张横版照片（自动切成左右两半，字更大识别更准），识别结果会自动合并去重':'')
+      + (PHOTOS.length>PHOTO_SEQ?'<br>带 · 编号的切片来自同一张横版照片（智能切成几片，字更大识别更准），识别结果会自动合并为原照片':'')
       + '</div>':'');
 }
 function showBig(i){
@@ -652,12 +654,13 @@ async function scanPhoto(){
     if(!cloud) throw new Error('云服务组件未加载，请检查网络后刷新页面');
     const vision = await getVisionModel(cloud);
     if(!vision) throw new Error('当前环境没有可用的视觉模型');
-    /* 并发识别：同时 2 片，速度约提升一倍；单片失败不影响其余 */
-    const CONC = 2;
+    /* 并发识别：4 路并行，多图/多切片时明显提速；单片失败不影响其余 */
+    const CONC = 4;
     const results = new Array(PHOTOS.length).fill(null);
     const fails = new Array(PHOTOS.length).fill(null);
+    const totalGids = new Set(PHOTOS.map(p=>p.gid)).size;   // 原照片张数（切片不算新照片）
     let next = 0, doneN = 0;
-    setStatus(PHOTOS.length>1?('正在识别 0/'+PHOTOS.length+' 片，已并行加速…'):'正在识别，一般 10~30 秒…');
+    setStatus(totalGids>1?('正在识别 0/'+totalGids+' 张照片（'+Math.min(CONC,PHOTOS.length)+' 路并行）…'):'正在识别，一般 10~30 秒…');
     const worker = async ()=>{
       while(next < PHOTOS.length){
         const i = next++;
@@ -680,21 +683,41 @@ async function scanPhoto(){
           }
           const data = extractJSON(answer);
           if(!data || !Array.isArray(data.errors)) throw new Error('结果解析失败');
-          data.errors.forEach(x=>{ x._src = PHOTOS[i].label; });
+          data.errors.forEach(x=>{ x._src = PHOTOS[i].label; x._gid = PHOTOS[i].gid; });
           results[i] = data.errors;
         }catch(err){
           fails[i] = err;
         }
         doneN++;
-        setStatus('正在识别 '+doneN+'/'+PHOTOS.length+' 片…');
+        const doneGids = new Set();
+        for(let k=0;k<PHOTOS.length;k++){ if(results[k]||fails[k]) doneGids.add(PHOTOS[k].gid); }
+        setStatus('正在识别 '+doneGids.size+'/'+totalGids+' 张照片…');
       }
     };
     await Promise.all(Array.from({length:Math.min(CONC,PHOTOS.length)}, worker));
-    const allErrors = results.filter(Boolean).flat();
+    /* 按原照片合并：同一张照片的各切片结果汇总，来源统一标成「图N」（不再显示图N·1/·2）；
+       同一张照片内相同字去重（切分重叠区可能被识别两次），不同照片的相同字仍分别保留。 */
+    const byGid = {};
+    results.forEach((errs,i)=>{
+      if(!errs) return;
+      const g = PHOTOS[i].gid;
+      (byGid[g] = byGid[g] || []).push(...errs);
+    });
+    const allErrors = [];
+    Object.keys(byGid).forEach(g=>{
+      const seen = {};
+      byGid[g].forEach(x=>{
+        const ch = (x.char||'').trim();
+        if(!ch || seen[ch]) return;
+        seen[ch] = true;
+        x._src = '图'+g;   // 合并后来源显示为原照片名
+        allErrors.push(x);
+      });
+    });
     if(!allErrors.length && fails.every(f=>f)) throw (fails.find(f=>f) || new Error('识别失败'));
     renderScanResults(allErrors);
     if(fails.some(f=>f)){
-      setStatus(PHOTOS.length-fails.filter(Boolean).length+' 片识别成功，'+fails.filter(Boolean).length+' 片失败；成功部分已列出，可单独重试失败的照片','err');
+      setStatus('成功 '+Object.keys(byGid).length+' 张，'+fails.filter(Boolean).length+' 片失败；成功部分已列出','err');
     }
   }catch(e){
     setStatus(fmtScanError(e),'err');
@@ -708,7 +731,7 @@ function renderScanResults(errors){
   if(!errors.length){
     PENDING = [];
     box.style.display = 'block';
-    list.innerHTML = '<p style="font-size:13px;color:#888;padding:8px 0">AI 没有发现错字。如果确定有错字：可以拍近一点只拍写字的区域重试；横版照片较多字小时，勾选「横版照片自动切分」再重新选择照片识别；或在「错字管理」手动录入。</p>';
+    list.innerHTML = '<p style="font-size:13px;color:#888;padding:8px 0">AI 没有发现错字。如果确定有错字：可以拍近一点只拍写字的区域重试；横版照片请确认已勾选「智能切分」并重新选择照片；或在「错字管理」手动录入。</p>';
     return;
   }
   const seen = {};
