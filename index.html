@@ -565,7 +565,18 @@ function onPhoto(inp){
   });
   inp.value = '';   // 允许再次选择同一文件
 }
+/* 照片编号按当前列表顺序重算：选 N 张就从图1排到图N，删除后自动前移。
+   避免出现"当前只有一张却显示图2"（原因是旧代码用全局累加的 PHOTO_SEQ 当显示编号，删图后不回退）。
+   gid 保持原值不变，仅重排对外显示的 label，不影响切片按原照片合并。 */
+function renumberLabels(){
+  ORIGINALS.forEach((o,i)=>{ o.label = '图'+(i+1); });
+  PHOTOS.forEach(p=>{
+    const idx = ORIGINALS.findIndex(o=>o.gid===p.gid);
+    if(idx>=0) p.label = '图'+(idx+1);
+  });
+}
 function renderPhotoPreviews(){
+  renumberLabels();   // 每次渲染都按当前顺序重编号，保证编号与实际张数一致
   document.getElementById('phprev').innerHTML = ORIGINALS.map((p,i)=>
     '<div style="position:relative;flex:0 1 180px;max-width:100%">'
     + '<img class="ph-thumb" src="'+p.src+'" onclick="showBig('+i+')" style="display:block;width:100%;max-width:180px;max-height:140px;object-fit:cover;border:1px solid #ccc;border-radius:8px">'
