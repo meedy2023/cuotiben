@@ -104,6 +104,15 @@
   .badge { font-size:11px; color:#5a4fd8; background:#EDEBFF; border-radius:8px; padding:2px 8px; }
   .scanrow .sc-note { width:100%; font-size:12px; color:#A65B00; padding-left:38px; }
   .scanrow .dup { font-size:11px; color:#A32D2D; }
+  /* ---------- 大图查看 ---------- */
+  #lightbox { display:none; position:fixed; inset:0; z-index:9999; background:rgba(15,15,35,.92);
+              align-items:center; justify-content:center; flex-direction:column; padding:16px; cursor:zoom-out; }
+  #lightbox.show { display:flex; }
+  #lightbox img { max-width:100%; max-height:82vh; border-radius:12px; box-shadow:0 8px 40px rgba(0,0,0,.5); }
+  #lightbox .lb-tip { color:#fff; opacity:.75; font-size:13px; margin-top:14px; }
+  #lightbox .lb-tag { position:absolute; top:14px; left:16px; color:#fff; font-size:14px; font-weight:600;
+                      background:rgba(255,255,255,.18); border-radius:10px; padding:6px 14px; }
+  #phprev .ph-thumb { cursor:zoom-in; }
   @media print {
     @page { size:A4 portrait; margin:14mm 16mm; }
     body { background:#fff; padding:0; }
@@ -440,12 +449,26 @@ function onPhoto(inp){
 function renderPhotoPreviews(){
   document.getElementById('phprev').innerHTML = PHOTOS.map((p,i)=>
     '<div style="position:relative;display:inline-block;margin:4px 6px 0 0">'
-    + '<img src="'+p+'" style="max-width:180px;max-height:140px;border:1px solid #ccc;border-radius:8px">'
+    + '<img class="ph-thumb" src="'+p+'" onclick="showBig('+i+')" style="max-width:180px;max-height:140px;border:1px solid #ccc;border-radius:8px">'
     + '<span style="position:absolute;top:2px;left:4px;background:#0F6E56;color:#fff;font-size:11px;border-radius:8px;padding:1px 7px">'+(i+1)+'</span>'
     + '<button onclick="delPhoto('+i+')" style="position:absolute;top:2px;right:4px;background:#fff;border:1px solid #ccc;border-radius:50%;width:22px;height:22px;line-height:1;cursor:pointer;font-size:12px">✕</button>'
     + '</div>').join('')
-    + (PHOTOS.length?'<div style="font-size:11px;color:#999;margin-top:2px">点 ✕ 可移除某张，可继续追加照片</div>':'');
+    + (PHOTOS.length?'<div style="font-size:11px;color:#999;margin-top:2px">点图片可看大图，点 ✕ 移除，可继续追加照片</div>':'');
 }
+function showBig(i){
+  let lb = document.getElementById('lightbox');
+  if(!lb){
+    lb = document.createElement('div');
+    lb.id = 'lightbox';
+    lb.onclick = hideBig;
+    document.body.appendChild(lb);
+  }
+  lb.innerHTML = '<div class="lb-tag">第 '+(i+1)+' / '+PHOTOS.length+' 张</div>'
+    + '<img src="'+PHOTOS[i]+'" alt="大图">'
+    + '<div class="lb-tip">点击任意位置返回缩略图</div>';
+  lb.classList.add('show');
+}
+function hideBig(){ const lb = document.getElementById('lightbox'); if(lb) lb.classList.remove('show'); }
 function delPhoto(i){ PHOTOS.splice(i,1); renderPhotoPreviews(); document.getElementById('btnscan').disabled = !PHOTOS.length; }
 /* 读取照片：横版(W>H)自动切成 n 片（每片多取12%宽防切字），每片独立缩放到长边≤2000px */
 function processPhoto(src){
