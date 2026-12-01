@@ -68,7 +68,7 @@
   th { color:#8a8fa8; font-size:12px; font-weight:600; }
   form.addf { display:grid; grid-template-columns:repeat(2,1fr); gap:8px; }
   form.addf label { font-size:11px; color:#8a8fa8; display:block; }
-  form.addf input, form.addf select { width:100%; padding:8px; border:1px solid #dfe3f5; border-radius:9px; font-size:14px; background:#fafbff; }
+  form.addf input, form.addf select { width:100%; padding:8px; border:1px solid #dfe3f5; border-radius:9px; font-size:16px; background:#fafbff; }
   form.addf input:focus, form.addf select:focus { outline:2px solid #c9c6ff; border-color:var(--pri); }
   .pri { grid-column:span 2; }
   .stat { display:inline-block; background:#f6f7ff; border:none; border-radius:12px; padding:10px 14px; margin:4px 6px 4px 0; font-size:13px; color:#555; }
@@ -104,12 +104,12 @@
   #scanstatus.ok { color:#0d8a55; }
   .scanrow { display:flex; align-items:center; gap:8px; padding:10px 2px; border-bottom:1px dashed #e8e8f2; flex-wrap:wrap; }
   .scanrow:last-child { border-bottom:none; }
-  .scanrow input[type="text"] { padding:6px 8px; border:1px solid #dfe3f5; border-radius:9px; font-size:13px; background:#fafbff; }
+  .scanrow input[type="text"] { padding:6px 8px; border:1px solid #dfe3f5; border-radius:9px; font-size:16px; background:#fafbff; }
   .scanrow .sc-char { width:52px; font-family:KaiTi,楷体; font-size:19px; text-align:center; }
   .scanrow .sc-py { width:86px; color:#4f9fff; }
   .scanrow .sc-word { width:104px; }
-  .scanrow .sc-comp { flex:1; min-width:170px; font-size:12px; }
-  .scanrow select { padding:6px; border:1px solid #dfe3f5; border-radius:9px; font-size:12px; background:#fafbff; }
+  .scanrow .sc-comp { flex:1; min-width:170px; font-size:16px; }
+  .scanrow select { padding:6px; border:1px solid #dfe3f5; border-radius:9px; font-size:16px; background:#fafbff; }
   .srcline { display:flex; gap:12px; align-items:stretch; flex-wrap:wrap; margin-top:16px; }
   .srcline button { display:inline-flex; align-items:center; justify-content:center; gap:6px; border:none; background:var(--pri-soft); color:var(--pri); font-weight:600; cursor:pointer; border-radius:12px; padding:13px 18px; font-size:15px; flex:1; min-height:48px; transition:all .15s; }
   .srcline button:active { transform:scale(.97); }
@@ -185,12 +185,12 @@
     .srcline { gap:16px; margin-top:18px; }
     .srcline button { flex:none; padding:14px 32px; font-size:16px; min-height:52px; border-radius:13px; }
     .scanrow { gap:14px; padding:14px 4px; }
-    .scanrow input[type="text"] { padding:9px 11px; font-size:15px; border-radius:10px; }
+    .scanrow input[type="text"] { padding:9px 11px; font-size:16px; border-radius:10px; }
     .scanrow .sc-char { width:64px; font-size:24px; }
     .scanrow .sc-py { width:110px; }
     .scanrow .sc-word { width:140px; }
-    .scanrow .sc-comp { min-width:240px; font-size:14px; }
-    .scanrow select { padding:9px; font-size:14px; }
+    .scanrow .sc-comp { min-width:240px; font-size:16px; }
+    .scanrow select { padding:9px; font-size:16px; }
     .scanrow .sc-note { font-size:14px; }
     .badge { font-size:13px; padding:3px 11px; }
     #lightbox img { max-height:88vh; }
@@ -317,7 +317,7 @@ function markResult(id, ok){
     it.graduated = false;
     it.due = todayStr(1);
   }
-  save(DATA); renderAll();
+  save(DATA); renderDataOnly();
 }
 
 /* ---------- 今日练习 ---------- */
@@ -350,23 +350,9 @@ function renderManage(){
     + f('字','char',4,'ch') + f('拼音','pinyin',6,'py') + f('词语','word',8,'wd') + sel('错因','etype')
     + f('部件提示(如:矛 + 木)','comp',14,'cp') + f('结构','struct',6,'st') + f('笔画数','strokes',2,'sk','number')
     + '<div class="pri" style="text-align:right"><button class="btn-primary" style="padding:10px 24px;font-size:14px">＋ 添加</button></div>'
-    + '</form></div>';
-  h += '<div class="card"><b>全部错字（'+DATA.length+'）</b><table style="margin-top:6px"><tr>'
-    + '<th>字</th><th>拼音/词</th><th>错因</th><th>支架级</th><th>记忆进度</th><th>到期</th><th>对/错史</th><th></th></tr>';
-  DATA.forEach(it=>{
-    h += '<tr><td style="font-family:KaiTi,楷体;font-size:20px">'+it.char+'</td>'
-      + '<td>'+it.pinyin+'<br><span style="color:#888">'+it.word+'</span></td>'
-      + '<td>'+it.etype+'</td>'
-      + '<td><select onchange="setLevel('+it.id+',this.value)">'
-      + LV.map((n,i)=>'<option value="'+i+'"'+(i===it.level?' selected':'')+'>'+n+'</option>').join('')
-      + '</select></td>'
-      + '<td>'+(it.graduated?'<span style="color:#1D9E75">🎓 已毕业</span>':dots(it.streak)+'<br><span style="font-size:11px;color:#777">'+ROUND_LABEL[Math.min(it.streak||0,GRAD_AFTER-1)]+'</span>')+'</td>'
-      + '<td>'+it.due+'</td>'
-      + '<td style="font-size:11px">'+(it.hist||[]).map(r=>r.ok?'对':'<span style="color:#c0392b">错</span>').join(' ').slice(0,30)+'</td>'
-      + '<td><button class="b-sm ghost btns" onclick="delChar('+it.id+')">删除</button></td></tr>';
-  });
-  h += '</table></div>';
+    + '</form></div><div id="managelist"></div>';
   document.getElementById('manage').innerHTML = h;
+  renderManageList();
   function f(lb,name,ml,id,type){ return '<div><label>'+lb+'</label><input id="f_'+id+'" name="'+name+'" maxlength="'+ml+'"'+(type?' type="'+type+'"':'')+(name==='char'?' required style="font-family:KaiTi,楷体;font-size:16px"':'')+'></div>'; }
   function sel(lb,name){ return '<div><label>'+lb+'</label><select id="f_et" name="'+name+'">'
     + ['部件缺失','形近混淆','同音别字','笔顺/结构','其他'].map(x=>'<option>'+x+'</option>').join('')
@@ -381,8 +367,8 @@ function addChar(e){
     level:0, streak:0, due:todayStr(), hist:[] });
   save(DATA); renderAll(); return false;
 }
-function delChar(id){ if(confirm('确定删除这个错字吗？')){ DATA = DATA.filter(x=>x.id!==id); save(DATA); renderAll(); } }
-function setLevel(id,lv){ const it=DATA.find(x=>x.id===id); it.level=+lv; it.streak=0; save(DATA); renderAll(); }
+function delChar(id){ if(confirm('确定删除这个错字吗？')){ DATA = DATA.filter(x=>x.id!==id); save(DATA); renderDataOnly(); } }
+function setLevel(id,lv){ const it=DATA.find(x=>x.id===id); it.level=+lv; it.streak=0; save(DATA); renderDataOnly(); }
 
 /* ---------- 统计 ---------- */
 function renderStats(){
@@ -552,6 +538,7 @@ function renderPhotoPreviews(){
     + (ORIGINALS.length?'<div style="font-size:11px;color:#999;margin-top:4px;line-height:1.7">点图片可看大图，点 ✕ 移除，可继续追加照片</div>':'');
 }
 function showBig(i){
+  if(!ORIGINALS[i]) return;   // 索引防御：无照片时不打开，避免读 undefined 报错
   let lb = document.getElementById('lightbox');
   if(!lb){
     lb = document.createElement('div');
@@ -563,8 +550,9 @@ function showBig(i){
     + '<img src="'+ORIGINALS[i].src+'" alt="大图">'
     + '<div class="lb-tip">点击任意位置返回缩略图</div>';
   lb.classList.add('show');
+  document.body.style.overflow = 'hidden';   // 锁背景滚动，防止看大图时滚动穿透、关闭后位置错乱
 }
-function hideBig(){ const lb = document.getElementById('lightbox'); if(lb) lb.classList.remove('show'); }
+function hideBig(){ const lb = document.getElementById('lightbox'); if(lb) lb.classList.remove('show'); document.body.style.overflow = ''; }
 function delPhoto(i){
   const gid = ORIGINALS[i].gid;
   ORIGINALS.splice(i,1);
@@ -896,6 +884,28 @@ function activateTab(t){
   window.scrollTo({top:0});
 }
 function renderAll(){ renderToday(); renderManage(); renderStats(); }
+/* 只刷新数据展示区，不重建「新增错字」表单——避免批改/改级时把用户正在输入的内容清空、焦点丢失 */
+function renderDataOnly(){ renderToday(); renderManageList(); renderStats(); }
+/* 管理页拆两块：表单只渲染一次；列表单独刷新，避免频繁重建输入框 */
+function renderManageList(){
+  const box = document.getElementById('managelist'); if(!box) return;
+  let h = '<div class="card"><b>全部错字（'+DATA.length+'）</b><table style="margin-top:6px"><tr>'
+    + '<th>字</th><th>拼音/词</th><th>错因</th><th>支架级</th><th>记忆进度</th><th>到期</th><th>对/错史</th><th></th></tr>';
+  DATA.forEach(it=>{
+    h += '<tr><td style="font-family:KaiTi,楷体;font-size:20px">'+it.char+'</td>'
+      + '<td>'+it.pinyin+'<br><span style="color:#888">'+it.word+'</span></td>'
+      + '<td>'+it.etype+'</td>'
+      + '<td><select onchange="setLevel('+it.id+',this.value)">'
+      + LV.map((n,i)=>'<option value="'+i+'"'+(i===it.level?' selected':'')+'>'+n+'</option>').join('')
+      + '</select></td>'
+      + '<td>'+(it.graduated?'<span style="color:#1D9E75">🎓 已毕业</span>':dots(it.streak)+'<br><span style="font-size:11px;color:#777">'+ROUND_LABEL[Math.min(it.streak||0,GRAD_AFTER-1)]+'</span>')+'</td>'
+      + '<td>'+it.due+'</td>'
+      + '<td style="font-size:11px">'+(it.hist||[]).map(r=>r.ok?'对':'<span style="color:#c0392b">错</span>').join(' ').slice(0,30)+'</td>'
+      + '<td><button class="b-sm ghost btns" onclick="delChar('+it.id+')">删除</button></td></tr>';
+  });
+  h += '</table></div>';
+  box.innerHTML = h;
+}
 </script>
 </body>
 </html>
