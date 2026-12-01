@@ -116,7 +116,7 @@
       </p>
       <b style="display:block;margin-top:10px">拍照识错</b>
       <p style="font-size:13px;line-height:1.9;margin-top:6px">
-      拍下孩子的听写纸/作业，AI 视觉模型会找出写错的字，并给出拼音、词语、错因和部件提示。
+      拍下孩子的听写纸/作业（也可从相册一次多选、批量识别），AI 视觉模型会找出写错的字，并给出拼音、词语、错因和部件提示。
       识别结果会先列出来让你核对、修改，确认无误才加入错题本——AI 可能认错字，家长把关很重要。
       识别需要联网，照片只在识别时使用，不会被保存。
       </p>
@@ -319,14 +319,19 @@ const SCAN_SYS_PROMPT = '你是小学语文听写批改助手。用户上传一�
   + '"comp":"部件组成提示，如:矛 + 木","struct":"上下结构/左右结构/半包围结构等","note":"错在哪里，一句话"}]}。'
   + '如果照片里没有发现错字，输出 {"errors":[]}。照片模糊看不清时也要如实输出 {"errors":[]}。';
 
-let PHOTO = null;      // 压缩后的 dataURL
+let PHOTOS = [];       // 压缩后的 dataURL 列表（支持多张）
 let PENDING = [];      // 待确认的识别结果
 
 function renderScan(){
   document.getElementById('scan').innerHTML =
     '<div class="card"><b>① 拍照或选择照片</b>'
-    + '<p style="font-size:12px;color:#888;margin:4px 0 8px">对准整张听写纸，光线充足、字迹清晰效果最好</p>'
-    + '<input type="file" id="phfile" accept="image/*" capture="environment" onchange="onPhoto(this)">'
+    + '<p style="font-size:12px;color:#888;margin:4px 0 8px">可拍多张或从相册一次多选（如整周听写纸一起识别），对准整张听写纸、光线充足、字迹清晰效果最好</p>'
+    + '<input type="file" id="phfile_cam" accept="image/*" capture="environment" style="display:none" onchange="onPhoto(this)">'
+    + '<input type="file" id="phfile_alb" accept="image/*" multiple style="display:none" onchange="onPhoto(this)">'
+    + '<div style="display:flex;gap:8px;flex-wrap:wrap">'
+    + '<button class="btns b-sm ghost" onclick="document.getElementById(\'phfile_cam\').click()">📷 拍照</button>'
+    + '<button class="btns b-sm ghost" onclick="document.getElementById(\'phfile_alb\').click()">🖼 从相册选择（可多选）</button>'
+    + '</div>'
     + '<div id="phprev"></div>'
     + '<div style="margin-top:10px">'
     + '<button id="btnscan" class="b-ok" style="padding:8px 22px;border-radius:8px;border:1px solid #639922;cursor:pointer" onclick="scanPhoto()" disabled>② 开始 AI 识别</button>'
@@ -342,19 +347,37 @@ function setStatus(msg, cls){
   if(el){ el.textContent = msg?'　'+msg:''; el.className = cls||''; }
 }
 function onPhoto(inp){
-  const f = inp.files && inp.files[0]; if(!f) return;
-  const r = new FileReader();
-  r.onload = async ()=>{
-    try{
-      PHOTO = await compressImage(r.result);
-      document.getElementById('phprev').innerHTML = '<img src="'+PHOTO+'" alt="照片预览">';
-      document.getElementById('btnscan').disabled = false;
-      document.getElementById('scanres').style.display = 'none';
-      setStatus('');
-    }catch(e){ setStatus('照片读取失败，换一张试试','err'); }
-  };
-  r.readAsDataURL(f);
+  const files = Array.from(inp.files || []); if(!files.length) return;
+  setStatus('正在读取照片…');
+  let done = 0;
+  files.forEach(f=>{
+    const r = new FileReader();
+    r.onload = async ()=>{
+      try{
+        PHOTOS.push(await compressImage(r.result));
+      }catch(e){ setStatus('有一张照片读取失败，已跳过','err'); }
+      done++;
+      if(done === files.length){
+        renderPhotoPreviews();
+        document.getElementById('btnscan').disabled = !PHOTOS.length;
+        document.getElementById('scanres').style.display = 'none';
+        setStatus(PHOTOS.length?('已选 '+PHOTOS.length+' 张照片'):'');
+      }
+    };
+    r.readAsDataURL(f);
+  });
+  inp.value = '';   // 允许再次选择同一文件
 }
+function renderPhotoPreviews(){
+  document.getElementById('phprev').innerHTML = PHOTOS.map((p,i)=>
+    '<div style="position:relative;display:inline-block;margin:4px 6px 0 0">'
+    + '<img src="'+p+'" style="max-width:180px;max-height:140px;border:1px solid #ccc;border-radius:8px">'
+    + '<span style="position:absolute;top:2px;left:4px;background:#0F6E56;color:#fff;font-size:11px;border-radius:8px;padding:1px 7px">'+(i+1)+'</span>'
+    + '<button onclick="delPhoto('+i+')" style="position:absolute;top:2px;right:4px;background:#fff;border:1px solid #ccc;border-radius:50%;width:22px;height:22px;line-height:1;cursor:pointer;font-size:12px">✕</button>'
+    + '</div>').join('')
+    + (PHOTOS.length?'<div style="font-size:11px;color:#999;margin-top:2px">点 ✕ 可移除某张，可继续追加照片</div>':'');
+}
+function delPhoto(i){ PHOTOS.splice(i,1); renderPhotoPreviews(); document.getElementById('btnscan').disabled = !PHOTOS.length; }
 function compressImage(src){
   return new Promise((res,rej)=>{
     const img = new Image();
@@ -382,38 +405,44 @@ function fmtScanError(e){
   return '识别失败：' + ((e && e.message) || '未知错误') + '，请重试。';
 }
 async function scanPhoto(){
-  if(!PHOTO) return;
+  if(!PHOTOS.length) return;
   const btn = document.getElementById('btnscan');
-  btn.disabled = true; setStatus('正在识别，一般 10~30 秒…');
+  btn.disabled = true;
   try{
     const cloud = getCloud();
     if(!cloud) throw new Error('云服务组件未加载，请检查网络后刷新页面');
     const models = await cloud.llm.models.list();
     const vision = models.find(m=>m.disabled!==true && m.supportsImages===true);
     if(!vision) throw new Error('当前环境没有可用的视觉模型');
-    let answer = '';
-    for await (const chunk of cloud.llm.chat.completions.create({
-      model: vision.id,
-      messages: [
-        { role:'system', content: SCAN_SYS_PROMPT },
-        { role:'user', content: [
-          { type:'image_url', image_url:{ url: PHOTO } },
-          { type:'text', text:'请识别这张听写照片中的错字，按约定格式输出 JSON。' }
-        ]}
-      ],
-      stream: true,
-      response_format: { type:'json_object' }
-    })){
-      const d = chunk.choices[0] && chunk.choices[0].delta;
-      if(d && d.content) answer += d.content;
+    let allErrors = [];
+    for(let i=0;i<PHOTOS.length;i++){
+      setStatus('正在识别第 '+(i+1)+'/'+PHOTOS.length+' 张，一般每张 10~30 秒…');
+      let answer = '';
+      for await (const chunk of cloud.llm.chat.completions.create({
+        model: vision.id,
+        messages: [
+          { role:'system', content: SCAN_SYS_PROMPT },
+          { role:'user', content: [
+            { type:'image_url', image_url:{ url: PHOTOS[i] } },
+            { type:'text', text:'请识别这张听写照片中的错字，按约定格式输出 JSON。' }
+          ]}
+        ],
+        stream: true,
+        response_format: { type:'json_object' }
+      })){
+        const d = chunk.choices[0] && chunk.choices[0].delta;
+        if(d && d.content) answer += d.content;
+      }
+      const data = extractJSON(answer);
+      if(!data || !Array.isArray(data.errors)) throw new Error('第 '+(i+1)+' 张照片的识别结果解析失败');
+      data.errors.forEach(x=>{ x._src = i+1; });
+      allErrors = allErrors.concat(data.errors);
     }
-    const data = extractJSON(answer);
-    if(!data || !Array.isArray(data.errors)) throw new Error('识别结果解析失败');
-    renderScanResults(data.errors);
+    renderScanResults(allErrors);
   }catch(e){
     setStatus(fmtScanError(e),'err');
   }finally{
-    btn.disabled = !PHOTO;
+    btn.disabled = !PHOTOS.length;
   }
 }
 function renderScanResults(errors){
@@ -425,16 +454,19 @@ function renderScanResults(errors){
     list.innerHTML = '<p style="font-size:13px;color:#888;padding:8px 0">AI 没有发现错字。如果确定有错字，可以换张更清晰的照片重试，或在「错字管理」手动录入。</p>';
     return;
   }
+  const seen = {};
   PENDING = errors.map(x=>({
     char:(x.char||'').slice(0,1), pinyin:x.pinyin||'', word:x.word||'',
     etype:['部件缺失','形近混淆','同音别字','笔顺/结构','其他'].includes(x.etype)?x.etype:'其他',
-    comp:x.comp||'', struct:x.struct||'', note:x.note||'', checked:true
+    comp:x.comp||'', struct:x.struct||'', note:x.note||'', src:x._src||'', checked:true
   }));
   box.style.display = 'block';
   list.innerHTML = PENDING.map((it,i)=>{
     const dup = DATA.some(x=>x.char===it.char);
+    const dupInBatch = seen[it.char]; seen[it.char] = true;
+    const defaultOn = it.char && !dup && !dupInBatch;
     return '<div class="scanrow">'
-      + '<input type="checkbox" id="ck_'+i+'"'+(dup||!it.char?'':' checked')+(it.char?'':' disabled')+'>'
+      + '<input type="checkbox" id="ck_'+i+'"'+(defaultOn?' checked':'')+(it.char?'':' disabled')+'>'
       + '<input type="text" class="sc-char" id="sc_c_'+i+'" value="'+esc(it.char)+'" placeholder="字">'
       + '<input type="text" class="sc-py" id="sc_p_'+i+'" value="'+esc(it.pinyin)+'" placeholder="拼音">'
       + '<input type="text" class="sc-word" id="sc_w_'+i+'" value="'+esc(it.word)+'" placeholder="词语">'
@@ -442,7 +474,9 @@ function renderScanResults(errors){
       + ['部件缺失','形近混淆','同音别字','笔顺/结构','其他'].map(x=>'<option'+(x===it.etype?' selected':'')+'>'+x+'</option>').join('')
       + '</select>'
       + '<input type="text" class="sc-comp" id="sc_o_'+i+'" value="'+esc(it.comp)+'" placeholder="部件提示">'
+      + (it.src?'<span style="font-size:11px;color:#0F6E56;background:#E1F5EE;border-radius:8px;padding:1px 7px">第'+it.src+'张</span>':'')
       + (dup?'<span class="dup">已在错题本，默认不加入</span>':'')
+      + (dupInBatch?'<span class="dup">本批重复出现，默认不加入</span>':'')
       + (it.note?'<div class="sc-note">AI 判断：'+esc(it.note)+'</div>':'')
       + '</div>';
   }).join('');
@@ -468,12 +502,17 @@ function confirmAdd(){
   });
   if(added){ save(DATA); renderAll(); }
   document.getElementById('scanres').style.display = 'none';
-  PHOTO = null; PENDING = [];
-  document.getElementById('phprev').innerHTML = '';
-  document.getElementById('phfile').value = '';
-  document.getElementById('btnscan').disabled = true;
+  PHOTO_RESET();
   setStatus(added?('已加入 '+added+' 个错字'+(skipped?('，跳过 '+skipped+' 个（重复或为空）'):'')):'没有加入任何错字','ok');
   if(added) document.querySelector('.tabs button[data-t="today"]').click();
+}
+function PHOTO_RESET(){
+  PHOTOS = []; PENDING = [];
+  document.getElementById('phprev').innerHTML = '';
+  const cam = document.getElementById('phfile_cam'), alb = document.getElementById('phfile_alb');
+  if(cam) cam.value = '';
+  if(alb) alb.value = '';
+  document.getElementById('btnscan').disabled = true;
 }
 
 
