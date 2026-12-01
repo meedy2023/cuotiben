@@ -526,7 +526,14 @@ function onPhoto(inp){
         const tiles = await processPhoto(r.result, splitOn());
         PHOTO_SEQ++;
         tiles.forEach((t,i)=>PHOTOS.push({src:t, label:'图'+PHOTO_SEQ+(tiles.length>1?('·'+(i+1)):'')}));
-      }catch(e){ setStatus('有一张照片读取失败（iPhone 相册原图建议先截图再选，或直接用「拍照」）','err'); }
+      }catch(e){
+        const m = (e && e.message) || '';
+        if(m === 'DECODE_BLANK'){
+          setStatus('有一张照片无法正常解码（多为 iPhone 原图 HEIC 或超大像素），已跳过。请对该照片【截图】后选择截图，或直接用「📷 拍照」','err');
+        }else{
+          setStatus('有一张照片读取失败，已跳过。建议对该照片【截图】后再选，或直接用「📷 拍照」','err');
+        }
+      }
       done++;
       if(done === files.length){
         renderPhotoPreviews();
@@ -569,27 +576,48 @@ function showBig(i){
 }
 function hideBig(){ const lb = document.getElementById('lightbox'); if(lb) lb.classList.remove('show'); }
 function delPhoto(i){ PHOTOS.splice(i,1); renderPhotoPreviews(); document.getElementById('btnscan').disabled = !PHOTOS.length; }
-/* 读取照片：默认整张压缩；split=true 且横版(W>H)时切成 n 片（每片多取12%宽防切字），每片独立缩放到长边≤2000px */
+/* 黑图检测：缩到 24x24 采样平均亮度，几乎纯黑判定为解码失败 */
+function isBlankTile(canvas){
+  try{
+    const s = document.createElement('canvas'); s.width = 24; s.height = 24;
+    const sx = s.getContext('2d');
+    sx.drawImage(canvas, 0, 0, 24, 24);
+    const d = sx.getImageData(0, 0, 24, 24).data;
+    let sum = 0, cnt = d.length/4;
+    for(let i=0;i<d.length;i+=4){ sum += (d[i]+d[i+1]+d[i+2])/3; }
+    s.width = 0;
+    return (sum/cnt) < 6;   // 平均亮度<6 ≈ 纯黑
+  }catch(e){ return false; }
+}
+/* 读取照片：默认整张压缩；split=true 且横版(W>H)时切成 n 片（每片多取12%宽防切字），每片独立缩放到长边≤1800px */
 function processPhoto(src, split){
   return new Promise((res,rej)=>{
     const img = new Image();
-    img.onload = ()=>{
-      const W = img.width, H = img.height;
-      const n = split && W > H ? Math.min(4, Math.max(2, Math.round(W/H/1.2))) : 1;   // 横版至少切 2 片
-      const base = W/n;
-      const cropW = Math.min(W, Math.round(base*1.12));
-      const k = Math.min(1, 1800/Math.max(cropW,H));                          // 每片独立缩放（1800px 平衡清晰度与速度）
-      const tiles = [];
-      for(let i=0;i<n;i++){
-        const x = Math.max(0, Math.min(W-cropW, Math.round((W-cropW)*i/(n-1))));
-        const c = document.createElement('canvas');
-        c.width = Math.round(cropW*k); c.height = Math.round(H*k);
-        c.getContext('2d').drawImage(img, -Math.round(x*k), 0, Math.round(W*k), Math.round(H*k));
-        tiles.push(c.toDataURL('image/jpeg',0.8));
-      }
-      res(tiles);
+    img.onload = async ()=>{
+      try{
+        // 关键：等待图片完全解码（手机浏览器 onload 后立即绘制常得到半解码黑图）
+        if(img.decode){ try{ await img.decode(); }catch(e){ /* 部分浏览器不支持，忽略 */ } }
+        const W = img.width, H = img.height;
+        if(!W || !H){ rej(new Error('DECODE_BLANK')); return; }
+        const n = split && W > H ? Math.min(4, Math.max(2, Math.round(W/H/1.2))) : 1;   // 横版至少切 2 片
+        const base = W/n;
+        const cropW = Math.min(W, Math.round(base*1.12));
+        const k = Math.min(1, 1800/Math.max(cropW,H));                          // 每片独立缩放（1800px 平衡清晰度与速度）
+        const tiles = [];
+        for(let i=0;i<n;i++){
+          const x = n>1 ? Math.max(0, Math.min(W-cropW, Math.round((W-cropW)*i/(n-1)))) : 0;   // n=1 时 x=0（0/0=NaN 会导致 drawImage 整体失效变黑图）
+          const c = document.createElement('canvas');
+          c.width = Math.round(cropW*k); c.height = Math.round(H*k);
+          const ctx = c.getContext('2d');
+          ctx.drawImage(img, -Math.round(x*k), 0, Math.round(W*k), Math.round(H*k));
+          if(isBlankTile(c)){ c.width = 0; rej(new Error('DECODE_BLANK')); return; }   // 解码失败的黑图，直接报错不让它混进识别
+          tiles.push(c.toDataURL('image/jpeg',0.8));
+          c.width = 0;   // 及时释放，避免手机内存压力
+        }
+        res(tiles);
+      }catch(err){ rej(err); }
     };
-    img.onerror = rej;
+    img.onerror = ()=>rej(new Error('DECODE_FAIL'));
     img.src = src;
   });
 }
