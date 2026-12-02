@@ -481,11 +481,13 @@ const SCAN_SYS_PROMPT = '小学生听写批改助手（只认红笔圆圈；正�
   + '第二步 读红笔：红色对勾√（敞开的勾）=写对，一律不报；红色圆圈○（封闭圈住整字）=写错，才报。老师红笔写在格子外的字/拼音是订正示范，不是错字。\n'
   + '第三步 取正确字（铁律，逐字执行，防串字、防把错字当正确字）：\n'
   + '- 先读出被圈字所在的完整印刷词语到 word：印刷体有几个字就写几个字（例："机帆船"三个字要写全，不能只写"帆船"）。\n'
-  + '- 数出红圈圈住的是该词的第几个字（从1开始），写到 pos。\n'
+  + '- 数出红圈圈住的是该词的第几个格子（从最左边第1格数起），写到 pos；空白格也占一个位置。\n'
+  + '- 红圈圈住空白格（孩子漏写这个字）也必须报：正确字 = 该空格上方印刷拼音对应的字，pos = 空格的位置。绝不能因为空格没字就把红圈归到旁边写出来的字上。\n'
   + '- char 必须逐字照抄 word 里第 pos 个字。绝不能填孩子写错的字，也不能填形近字、同音字或别的词里的字。\n'
   + '- pinyin 照抄该字上方印刷的带调拼音。\n'
   + '- 每条错字单独一条；note 里的字必须与 char 是同一个字，不得把不同词的信息混进一条。\n'
   + '反面案例（务必避免）：\n'
+  + '- 词"轻快"中孩子漏写"轻"（第一格空白、红圈在空白格）→ 正确字是"轻"、拼音 qīng、pos=1；绝不是旁边写出来的"快"(kuài)。\n'
   + '- 词"威力"中"威"被圈 → 正确字是"威"，不是孩子写的"微"；拼音 wēi。\n'
   + '- 词"机帆船"中"帆"被圈 → 正确字是"帆"，不是"船"或"帜"；拼音 fān。\n'
   + '- 词"街道"的"街"读 jiē，不能写成 jié；词"交界"的"界"读 jiè。\n'
@@ -503,13 +505,14 @@ function reconcileChar(it){
   let py     = String(it.pinyin||'').trim();
   const marks = [];
 
-  // ① 位置锚点：AI 给出红圈在词里的序号时，正确字只能是这个词的第 pos 个字
-  if(pos>=1 && pos<=word.length && HAN.test(word.charAt(pos-1))){
-    const at = word.charAt(pos-1);
-    if(at!==ch){ ch = at; marks.push('按位置'); }
-  }
+  // ① 位置只作参考，不直接覆盖 char —— 实测 AI 的 pos 也会错（谷/pos=1 实为第2字、
+  //    轻快/pos=2 实为漏写的"轻"）。无条件用 pos 覆盖会引入新误伤。
+  //    char 与 pos 一起错时前端无从判断，靠核对页位置高亮 + 提示词空白格规则解决。
+  const posValid = pos>=1 && pos<=word.length && HAN.test(word.charAt(pos-1));
+  const posChar  = posValid ? word.charAt(pos-1) : '';
 
-  // ② 词语锚点：正确字必须在 word 里；不在说明 AI 填了错字本身或串了别的词
+  // ② 词语锚点：仅在 char 不在 word 里时纠正（填了错字本身或串词）。
+  //    优先级：读音匹配 > note 里的"应为X" > 位置对应字
   if(word && ch && word.indexOf(ch)<0){
     const pp = stripTone(py);
     let found = '';
@@ -528,13 +531,14 @@ function reconcileChar(it){
       ];
       for(const re of pats){ const m = note.match(re); if(m && word.indexOf(m[1])>=0){ found = m[1]; break; } }
     }
-    if(found){ ch = found; marks.push('按词语'); }
+    if(!found) found = posChar;   // 最后才用位置
+    if(found){ ch = found; marks.push(found===posChar?'按位置':'按词语'); }
   }
 
   // ③ 拼音校验：带调拼音必须严格匹配；只有无位置锚点时才可能按读音反推改字
   const pp2 = stripTone(py);
   const hasTone = /[āáǎàēéěèīíǐìōóǒòūúǔùǖǘǚǜ]/.test(py);
-  const hasPos = pos>=1 && pos<=word.length && HAN.test(word.charAt(pos-1));
+  const hasPos = posValid;
   if(pp2 && HAN.test(ch)){
     const reads = PY_MAP[ch]||[];
     const plainMismatch = reads.length && !reads.some(p=>stripTone(p)===pp2);
@@ -965,6 +969,18 @@ async function scanPhoto(){
     btn.disabled = !PHOTOS.length;
   }
 }
+/* 核对页词语展示：把 AI 认定被圈的位置（pos）用下划线标出，方便一眼看出定位是否对。
+   AI 自洽但定位错时（漏写"轻"却报"快"），此处能让人眼立刻发现。 */
+function markWord(it){
+  const w = String(it.word||'');
+  if(!w) return '—';
+  const p = parseInt(it.pos,10);
+  if(!(p>=1 && p<=w.length)) return esc(w);
+  const at = w.charAt(p-1);
+  let html = esc(w.slice(0,p-1)) + '<b style="color:#C0392B;border-bottom:2px solid #C0392B">'+esc(at)+'</b>' + esc(w.slice(p));
+  if(at !== it.char) html += ' <span style="color:#C0392B;font-size:12px">⚠位置与结果不符</span>';
+  return html;
+}
 function renderScanResults(errors, skippedN){
   const box = document.getElementById('scanres');
   const list = document.getElementById('scanlist');
@@ -979,7 +995,7 @@ function renderScanResults(errors, skippedN){
   PENDING = errors.map(x=>({
     char:(x.char||'').slice(0,1), pinyin:x.pinyin||'', word:x.word||'',
     etype:['部件缺失','形近混淆','同音别字','笔顺/结构','其他'].includes(x.etype)?x.etype:'其他',
-    comp:x.comp||'', struct:x.struct||'', note:x.note||'', src:x._src||'', fixed:x._fixed||'', checked:true
+    comp:x.comp||'', struct:x.struct||'', note:x.note||'', src:x._src||'', fixed:x._fixed||'', pos:x.pos||'', checked:true
   }));
   box.style.display = 'block';
   list.innerHTML = PENDING.map((it,i)=>{
@@ -991,7 +1007,7 @@ function renderScanResults(errors, skippedN){
       + '<input type="checkbox" class="sc-ck" id="ck_'+i+'"'+(defaultOn?' checked':'')+(it.char?'':' disabled')+' onchange="toggleRow('+i+',this.checked)" aria-label="加入 '+esc(it.char||'该字')+'">'
       + '<span class="ro-field ro-char">'+(it.char?esc(it.char):'<span style="color:#bbb;font-size:13px">未识别</span>')+'</span>'
       + '<span class="ro-field ro-py">'+(it.pinyin?esc(it.pinyin):'—')+'</span>'
-      + '<span class="ro-field ro-word">'+(it.word?esc(it.word):'—')+'</span>'
+      + '<span class="ro-field ro-word">'+markWord(it)+'</span>'
       + '<span class="ro-field ro-etype">'+esc(it.etype)+'</span>'
       + '<span class="ro-field ro-comp">'+(it.comp?esc(it.comp):'—')+'</span>'
       + (it.src?'<span class="src-tag">'+esc(it.src)+'</span>':'')
