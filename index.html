@@ -158,7 +158,6 @@
   .sheetbar button { border:none; border-radius:9px; padding:9px 14px; font-size:13px; font-weight:600; cursor:pointer; min-height:44px; }
   .sheetbar .sb-back { background:#f0f1f5; color:#555; }
   .sheetbar .sb-copy { background:var(--pri-soft); color:var(--pri); }
-  .sheetbar .sb-print { background:var(--grad); color:#fff; }
   /* 练习纸辅助浮层：链接复制 / iOS 打印指引 / 轻提示 */
   .sheetmodal { display:none; position:fixed; inset:0; background:rgba(0,0,0,.45); z-index:9999; align-items:center; justify-content:center; padding:20px; padding:max(20px, env(safe-area-inset-top)) max(20px, env(safe-area-inset-right)) max(20px, env(safe-area-inset-bottom)) max(20px, env(safe-area-inset-left)); }
   .sheetmodal.show { display:flex; }
@@ -1084,7 +1083,7 @@ function buildSheet(items, date){
   document.getElementById('sheet').innerHTML = h;
   return true;
 }
-/* 工具条：返回 / 复制分享链接 / 打印（打印时隐藏） */
+/* 工具条：返回 / 复制分享链接（打印时隐藏） */
 function renderSheetBar(code){
   let bar = document.getElementById('sheetbar');
   if(!bar){ bar = document.createElement('div'); bar.id='sheetbar'; bar.className='sheetbar noprint';
@@ -1094,7 +1093,6 @@ function renderSheetBar(code){
     + '<span class="sb-acts">'
     + '<button class="sb-back" onclick="exitSheet()">← 返回错字本</button>'
     + '<button class="sb-copy" onclick="copySheetLink()">🔗 分享 / 复制链接</button>'
-    + '<button class="sb-print" onclick="printSheet()">🖨 打印 A4</button>'
     + '</span>';
   bar.dataset.code = code||'';
 }
@@ -1162,35 +1160,6 @@ async function copySheetLink(){
   if(box){ box.value = url; try{ box.focus(); box.setSelectionRange(0, url.length); }catch(e){} }
 }
 
-/* 打印：桌面走 window.print()；移动端多为 WebView/内置浏览器，该函数常无效，按平台给出系统打印路径 */
-function printSheet(){
-  const ua = navigator.userAgent || '';
-  const isIOS = /iPad|iPhone|iPod/.test(ua)
-    || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-  const isMobile = isIOS || /Android|Mobile|Windows Phone|BlackBerry/i.test(ua);
-  if(!isMobile){ window.print(); return; }   // 桌面浏览器：直接调打印
-
-  let title, steps;
-  if(/MicroMessenger/i.test(ua)){
-    // 微信内置浏览器：无系统打印入口，引导用浏览器打开或存图片打印
-    title = '在微信里打印';
-    steps = '微信内置浏览器不支持直接打印，请任选一种：<br><br>'
-      + '① 点<b>右上角「···」→「在浏览器打开」</b>，再按对应步骤打印；<br>'
-      + '② 或把练习纸<b>截图保存</b>，连上打印机用相册打印。';
-  }else if(isIOS){
-    title = '在 iPhone / iPad 上打印';
-    steps = '① 点屏幕<b>底部中间的分享按钮</b>（方框向上箭头 ⬆️）<br>'
-      + '② 在菜单里选 <b>「打印」</b>，或选 <b>「存储到“文件”」</b> 存成 PDF';
-  }else{
-    // 安卓 Chrome / 国产浏览器 / WebView
-    title = '在安卓手机 / 平板上打印';
-    steps = '① 点浏览器<b>右上角菜单</b>（⋮ 或 ≡）<br>'
-      + '② 选 <b>「打印」</b> 或 <b>「分享 → 打印」</b>，也可选「保存为 PDF」';
-  }
-  showSheetModal(title,
-    '<p style="color:#555;font-size:13px;line-height:1.9;margin:0">'+steps+'<br><br>'
-    + '<span style="color:#999">打印时选择 A4、竖版即可。</span></p>');
-}
 function openSheet(){
   const due = dueList().sort((a,b)=>a.level-b.level);
   if(!due.length){ alert('今天没有到期的字'); return; }
