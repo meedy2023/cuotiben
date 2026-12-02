@@ -326,6 +326,8 @@ function save(d){ localStorage.setItem(KEY, JSON.stringify(d)); scheduleSync(d);
 let DATA = load();
 let SYNC_SESSION = null;          // 当前登录会话（null = 未登录，纯本地模式）
 let syncTimer = null;             // 上传防抖
+let autoSyncTimer = null;         // 登录后定时同步
+const AUTO_SYNC_MS = 2 * 60 * 1000; // 登录后每 2 分钟自动同步一次
 let syncing = false;
 let lastSyncAt = 0;
 
@@ -346,6 +348,24 @@ function scheduleSync(d){
   syncTimer = setTimeout(()=>{ pushLocal(d); }, 1200);
 }
 
+/* 登录后定时同步：每 2 分钟拉取云端并合并；页面隐藏时跳过，回到前台补一次 */
+function startAutoSync(){
+  stopAutoSync();
+  if(!SYNC_SESSION) return;
+  autoSyncTimer = setInterval(()=>{
+    if(!SYNC_SESSION){ stopAutoSync(); return; }
+    if(document.hidden) return;
+    syncAll();
+  }, AUTO_SYNC_MS);
+}
+function stopAutoSync(){
+  if(autoSyncTimer){ clearInterval(autoSyncTimer); autoSyncTimer = null; }
+}
+document.addEventListener('visibilitychange', ()=>{
+  if(document.hidden || !SYNC_SESSION) return;
+  if(Date.now() - (syncMeta().last || 0) >= AUTO_SYNC_MS) syncAll();
+});
+
 function setSyncBtn(text, cls){
   const b = document.getElementById('syncbtn');
   if(b){ b.textContent = text; b.className = 'help-btn' + (cls ? ' ' + cls : ''); }
@@ -356,7 +376,7 @@ function setSyncUI(state, timeStr){
   const cfg = {
     off:     { btn:'☁️ 未登录',   cls:'',     text:'尚未登录，数据仅保存在本机。' },
     syncing: { btn:'🔄 同步中…',  cls:'busy',  text:'正在同步，请稍候…' },
-    done:    { btn:'☁️ 已同步',   cls:'on',    text:'已同步' + (timeStr ? ' · '+timeStr : '') + '，数据自动多设备同步。' },
+    done:    { btn:'☁️ 已同步',   cls:'on',    text:'已同步' + (timeStr ? ' · '+timeStr : '') + '，每 2 分钟自动同步。' },
     error:   { btn:'⚠ 同步失败',  cls:'err',   text:'同步失败，请检查网络后点「立即同步」重试。' }
   }[state] || cfg.off;
   setSyncBtn(cfg.btn, cfg.cls);
@@ -416,7 +436,9 @@ async function continueStartup(sessionArg){
   if(ensureUid(DATA)) localStorage.setItem(KEY, JSON.stringify(DATA));
   if(SYNC_SESSION){
     await syncAll();            // 启动即同步：读+写并发，一次往返完成
+    startAutoSync();            // 之后每 2 分钟自动同步
   }else{
+    stopAutoSync();
     setSyncUI('off');
   }
 }
@@ -505,6 +527,8 @@ async function signOut(){
   if(!confirm('退出登录后本机数据仍保留，但不再自动同步。确定退出？')) return;
   try{ const cloud = getCloud(); if(cloud) await cloud.auth.signOut(); }catch(e){}
   SYNC_SESSION = null;
+  clearTimeout(syncTimer);
+  stopAutoSync();
   setSyncMeta({ phone: '' });
   setSyncUI('off');
   renderSyncDlg();                                  // 刷新弹窗为未登录状态，避免残留"已登录"
@@ -543,7 +567,7 @@ function renderSyncDlg(){
       + '<button class="about-btn danger" onclick="signOut()">退出登录</button></div>';
     setSyncUI(syncState, m.last ? new Date(m.last).toLocaleTimeString() : '');
   }else{
-    body.innerHTML = '<p style="color:#666;font-size:13px;margin:0 0 12px">登录后手机、平板数据自动同步；未登录时数据只存在本机浏览器。</p>'
+    body.innerHTML = '<p style="color:#666;font-size:13px;margin:0 0 12px">登录后手机、平板每 2 分钟自动同步；未登录时数据只存在本机浏览器。</p>'
       + '<div class="dlg-actions" style="grid-template-columns:1fr">'
       + '<button class="about-btn primary" id="phone_login_btn" onclick="togglePhoneLogin()">📱 手机号登录（免扫码·推荐）</button></div>'
       + '<div id="phone_login_box" style="display:none;margin-top:10px;padding:12px;background:#f6f7fb;border-radius:12px">'
