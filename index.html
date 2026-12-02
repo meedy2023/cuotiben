@@ -255,7 +255,7 @@
 
   <div class="tab-bar">
     <button class="tab-btn active" data-t="today"><span class="ico">📝</span><span>今日练习</span></button>
-    <button class="tab-btn" data-t="manage"><span class="ico">✏️</span><span>错字管理</span></button>
+    <button class="tab-btn" data-t="manage"><span class="ico">✏️</span><span>错字本</span></button>
     <button class="tab-btn" data-t="scan"><span class="ico">📷</span><span>拍照识错</span></button>
     <button class="tab-btn" data-t="stats"><span class="ico">📊</span><span>统计</span></button>
   </div>
@@ -802,7 +802,7 @@ function renderToday(){
   document.getElementById('today').innerHTML = h;
 }
 
-/* ---------- 错字管理 ---------- */
+/* ---------- 错字本 ---------- */
 function renderManage(){
   let h = '<div class="card"><b>新增错字</b><form class="addf" onsubmit="return addChar(event)" style="margin-top:8px">'
     + f('字','char',4,'ch') + f('拼音','pinyin',6,'py') + f('词语','word',8,'wd') + sel('错因','etype')
@@ -1514,7 +1514,7 @@ function renderScanResults(errors, skippedN){
   if(box) box.style.display = 'block';
   if(!list) return;
   const skipTip = skippedN ? '<br>其中 '+skippedN+' 张图被识别为非听写内容（如风景/印刷品/截图），已自动忽略，不影响其他照片。' : '';
-  list.innerHTML = '<p style="font-size:13px;color:#888;padding:8px 0;line-height:1.8">AI 识别完成，没有发现错字。'+skipTip+'如果这是老师已批改、全部打红勾的作业，说明确实全对，这是正常结果。<br>如果确定有错字：请只拍孩子手写的听写/作业区域（拍近一点、光线充足），重试；或在「错字管理」手动录入。</p>';
+  list.innerHTML = '<p style="font-size:13px;color:#888;padding:8px 0;line-height:1.8">AI 识别完成，没有发现错字。'+skipTip+'如果这是老师已批改、全部打红勾的作业，说明确实全对，这是正常结果。<br>如果确定有错字：请只拍孩子手写的听写/作业区域（拍近一点、光线充足），重试；或在「错字本」手动录入。</p>';
 }
 /* 勾选/取消勾选：只更新状态与视觉，不改变识别内容 */
 function toggleRow(i, on){
