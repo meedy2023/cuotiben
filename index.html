@@ -411,7 +411,10 @@ let phoneResendTimer = null;
 
 function togglePhoneLogin(){
   const box = document.getElementById('phone_login_box');
-  if(box) box.style.display = (box.style.display === 'none' ? 'block' : 'none');
+  const btn = document.getElementById('phone_login_btn');
+  const open = box && box.style.display === 'none';
+  if(box) box.style.display = open ? 'block' : 'none';
+  if(btn) btn.style.display = open ? 'none' : '';   // 展开后隐藏主按钮，避免重复占位
 }
 function setPhoneTip(msg, ok){
   const el = document.getElementById('phone_tip');
@@ -509,8 +512,11 @@ function renderSyncDlg(){
   }else{
     body.innerHTML = '<p style="color:#666;font-size:13px;margin:0 0 12px">登录后手机、平板数据自动同步；未登录时数据只存在本机浏览器。</p>'
       + '<div class="dlg-actions" style="grid-template-columns:1fr">'
-      + '<button class="about-btn primary" onclick="togglePhoneLogin()">📱 手机号登录（免扫码·推荐）</button></div>'
+      + '<button class="about-btn primary" id="phone_login_btn" onclick="togglePhoneLogin()">📱 手机号登录（免扫码·推荐）</button></div>'
       + '<div id="phone_login_box" style="display:none;margin-top:10px;padding:12px;background:#f6f7fb;border-radius:12px">'
+      + '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">'
+      + '<b style="font-size:13px;color:#555">手机号登录</b>'
+      + '<button type="button" onclick="togglePhoneLogin()" style="border:none;background:none;color:#888;font-size:13px;padding:2px 6px;cursor:pointer">收起 ✕</button></div>'
       + '<input id="phone_num" type="tel" inputmode="numeric" maxlength="11" placeholder="请输入 11 位手机号" style="width:100%;box-sizing:border-box;padding:11px 12px;font-size:16px;border:1px solid #ddd;border-radius:9px">'
       + '<div style="display:flex;gap:8px;margin-top:8px">'
       + '<input id="phone_code" type="text" inputmode="numeric" maxlength="6" placeholder="短信验证码" style="flex:1;min-width:0;padding:11px 12px;font-size:16px;border:1px solid #ddd;border-radius:9px">'
