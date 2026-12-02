@@ -597,6 +597,7 @@ function normalizeErrors(list){
 let PHOTOS = [];       // 切片后的 dataURL 列表（后台识别用，对用户不可见）
 let ORIGINALS = [];    // 原照片预览列表（缩略图/看大图用；用户始终看到自己选了几张）
 let PENDING = [];      // 待确认的识别结果
+let SEEN_CHARS = {};   // 本批已出现的字（流式追加时判断"本批重复"）
 
 function renderScan(){
   const officialHost = (()=>{ try{ return new URL(CLOUD_CONFIG.endpoint).host; }catch(e){ return ''; } })();
@@ -622,7 +623,7 @@ function renderScan(){
     + '<div class="card" id="scanres" style="display:none"><b>③ 核对识别结果</b>'
     + '<p style="font-size:12px;color:#888;margin:4px 0 8px">AI 可能认错字，请逐条核对：勾选要加入的错字，取消勾选则跳过。识别内容不可修改，避免误操作</p>'
     + '<div id="scanlist"></div>'
-    + '<div style="margin-top:10px;text-align:right"><button class="btn-primary" style="padding:11px 26px" onclick="confirmAdd()">✔ 加入错题本</button></div>'
+    + '<div style="margin-top:10px;text-align:right"><button id="btnaddall" class="btn-primary" style="padding:11px 26px" onclick="confirmAdd()">✔ 加入错题本</button></div>'
     + '</div>';
 }
 function setStatus(msg, cls){
@@ -867,8 +868,41 @@ async function scanPhoto(){
     const TIMEOUT_MS = 45000;
     const results = new Array(PHOTOS.length).fill(null);
     const fails = new Array(PHOTOS.length).fill(null);
-    const totalGids = new Set(PHOTOS.map(p=>p.gid)).size;   // 原照片张数（切片不算新照片）
+    const gidTiles = {};   // gid → 该照片的切片索引数组
+    PHOTOS.forEach((p,i)=>{ (gidTiles[p.gid]=gidTiles[p.gid]||[]).push(i); });
+    const totalGids = Object.keys(gidTiles).length;   // 原照片张数（切片不算新照片）
+    const flushedGids = {};   // 已把结果追加到核对表的照片（防重复 flush）
+    /* 流式展示：识别开始时先清空上一次结果、显示核对区、禁用加入按钮；
+       每有一张原照片的所有切片识别完，就把该照片结果追加进核对表。 */
+    PENDING = []; SEEN_CHARS = {};
+    const scanlistEl = document.getElementById('scanlist');
+    const scanresEl = document.getElementById('scanres');
+    const addBtn = document.getElementById('btnaddall');
+    if(scanlistEl) scanlistEl.innerHTML = '';
+    if(scanresEl) scanresEl.style.display = 'block';
+    if(addBtn) addBtn.disabled = true;
     let next = 0, doneN = 0;
+    /* 追加一张照片的识别结果到核对表（保留此前已勾选状态）。
+       同一照片内按字去重（切分重叠区可能重复识别），不同照片仍分别保留。 */
+    const flushGid = (g)=>{
+      if(flushedGids[g]) return;
+      flushedGids[g] = true;
+      const label = (PHOTOS[gidTiles[g][0]]||{}).label || ('图'+g);
+      const merged = [];
+      const seen = {};
+      gidTiles[g].forEach(i=>{
+        const errs = results[i];
+        if(!errs) return;
+        errs.forEach(x=>{
+          const ch = (x.char||'').trim();
+          if(!ch || seen[ch]) return;
+          seen[ch] = true;
+          x._src = label;   // 来源统一显示当前原照片编号「图N」
+          merged.push(x);
+        });
+      });
+      if(merged.length) appendScanResults(merged);
+    };
     setStatus(totalGids>1?('正在识别 0/'+totalGids+' 张照片…'):'正在识别，一般 10~20 秒，最长 45 秒…');
     const callOnce = async (i)=>{
       let answer = '';
@@ -926,51 +960,39 @@ async function scanPhoto(){
           fails[i] = err;
         }
         doneN++;
+        // 该照片的所有切片都回来了 → 立即把结果追加进核对表
+        const g = PHOTOS[i].gid;
+        if(gidTiles[g].every(idx=>results[idx]!==null || fails[idx]!==null || skippedGids.has(g))) flushGid(g);
         const doneGids = new Set();
         for(let k=0;k<PHOTOS.length;k++){ if(results[k]||fails[k]||skippedGids.has(PHOTOS[k].gid)) doneGids.add(PHOTOS[k].gid); }
-        setStatus('正在识别 '+doneGids.size+'/'+totalGids+' 张照片…');
+        setStatus('正在识别 '+doneGids.size+'/'+totalGids+' 张照片…'+(PENDING.length?'（已发现 '+PENDING.length+' 个错字）':''));
       }
     };
     await Promise.all(Array.from({length:Math.min(CONC,PHOTOS.length)}, worker));
-    /* 按原照片合并：同一张照片的各切片结果汇总，来源统一标成「图N」（不再显示图N·1/·2）；
-       同一张照片内相同字去重（切分重叠区可能被识别两次），不同照片的相同字仍分别保留。 */
-    const byGid = {};
-    const gidLabel = {};   // gid → 当前显示编号（图1..图N，删除照片后已重排）
-    results.forEach((errs,i)=>{
-      if(!errs) return;
-      const g = PHOTOS[i].gid;
-      gidLabel[g] = PHOTOS[i].label;
-      (byGid[g] = byGid[g] || []).push(...errs);
-    });
-    const allErrors = [];
-    Object.keys(byGid).forEach(g=>{
-      const seen = {};
-      byGid[g].forEach(x=>{
-        const ch = (x.char||'').trim();
-        if(!ch || seen[ch]) return;
-        seen[ch] = true;
-        x._src = gidLabel[g] || ('图'+g);   // 合并后来源显示为当前原照片编号
-        allErrors.push(x);
-      });
-    });
-    // 被判定为干扰图（非听写纸）的照片不计入失败
-    const okGids = new Set([...Object.keys(byGid), ...skippedGids]);
-    const realFails = fails.filter((f,i)=>f && !skippedGids.has(PHOTOS[i].gid));
+    // 兜底：确保所有照片都已 flush（正常流程 worker 里已逐个 flush）
+    Object.keys(gidTiles).forEach(flushGid);
     /* 关键：只要有任何一片「成功返回」（哪怕是空的"没有错字"结果）就算识别成功。
-       不能因为 allErrors 为空就报错——已批改全对的作业、或确实全对的作业，AI 正确返回空结果。
+       不能因为一次错字都没发现就报错——已批改全对的作业、或确实全对的作业，AI 正确返回空结果。
        仅当所有切片都真正调用失败时才判为识别失败。 */
     if(!results.some(r=>r!==null) && !skippedGids.size){
       throw (fails.find(f=>f) || new Error('识别失败'));
     }
-    renderScanResults(allErrors, skippedGids.size);
-    let msg = '识别完成（'+Math.round((Date.now()-t0)/1000)+' 秒），共发现 '+allErrors.length+' 个错字，请逐条核对';
+    // 被判定为干扰图（非听写纸）的照片不计入失败
+    const okGids = new Set([...Object.keys(gidTiles).filter(g=>flushedGids[g]), ...skippedGids]);
+    const realFails = fails.filter((f,i)=>f && !skippedGids.has(PHOTOS[i].gid));
+    renderScanResults([], skippedGids.size);   // 仅用于"零结果"兜底提示（有结果时函数内部直接返回）
+    let msg = '识别完成（'+Math.round((Date.now()-t0)/1000)+' 秒），共发现 '+PENDING.length+' 个错字，请逐条核对';
     if(skippedGids.size) msg += '；'+skippedGids.size+' 张图非听写内容已忽略';
     setStatus(msg,'ok');
     if(realFails.length){
       setStatus('成功 '+okGids.size+' 张，'+realFails.length+' 片失败；成功部分已列出','err');
     }
+    if(addBtn) addBtn.disabled = false;   // 全部识别完成，允许加入错题本
   }catch(e){
     setStatus(fmtScanError(e),'err');
+    // 全部失败时若无任何结果，隐藏空的核对区；若已有部分成功结果则允许加入
+    if(!PENDING.length && scanresEl) scanresEl.style.display = 'none';
+    if(addBtn) addBtn.disabled = !PENDING.length;
   }finally{
     btn.disabled = !PHOTOS.length;
   }
@@ -987,42 +1009,52 @@ function markWord(it){
   if(at !== it.char) html += ' <span style="color:#C0392B;font-size:12px">⚠位置与结果不符</span>';
   return html;
 }
-function renderScanResults(errors, skippedN){
-  const box = document.getElementById('scanres');
-  const list = document.getElementById('scanlist');
-  if(!errors.length){
-    PENDING = [];
-    box.style.display = 'block';
-    const skipTip = skippedN ? '<br>其中 '+skippedN+' 张图被识别为非听写内容（如风景/印刷品/截图），已自动忽略，不影响其他照片。' : '';
-    list.innerHTML = '<p style="font-size:13px;color:#888;padding:8px 0;line-height:1.8">AI 识别完成，没有发现错字。'+skipTip+'如果这是老师已批改、全部打红勾的作业，说明确实全对，这是正常结果。<br>如果确定有错字：请只拍孩子手写的听写/作业区域（拍近一点、光线充足），重试；或在「错字管理」手动录入。</p>';
-    return;
-  }
-  const seen = {};
-  PENDING = errors.map(x=>({
-    char:(x.char||'').slice(0,1), pinyin:x.pinyin||'', word:x.word||'',
-    etype:['部件缺失','形近混淆','同音别字','笔顺/结构','其他'].includes(x.etype)?x.etype:'其他',
-    comp:x.comp||'', struct:x.struct||'', note:x.note||'', src:x._src||'', fixed:x._fixed||'', pos:x.pos||'', checked:true
-  }));
-  box.style.display = 'block';
+/* 流式追加：把新识别的一批结果转成 PENDING 项并整表重绘。
+   状态存在 PENDING 的 checked 里，重绘不会丢掉用户已勾选/取消的选择。 */
+function appendScanResults(errs){
+  errs.forEach(x=>{
+    const ch = (x.char||'').slice(0,1);
+    if(!ch) return;
+    const dup = DATA.some(d=>d.char===ch);
+    const dupInBatch = !!SEEN_CHARS[ch]; SEEN_CHARS[ch] = true;
+    const defaultOn = !dup && !dupInBatch;
+    PENDING.push({
+      char:ch, pinyin:x.pinyin||'', word:x.word||'',
+      etype:['部件缺失','形近混淆','同音别字','笔顺/结构','其他'].includes(x.etype)?x.etype:'其他',
+      comp:x.comp||'', struct:x.struct||'', note:x.note||'', src:x._src||'', fixed:x._fixed||'', pos:x.pos||'',
+      dup:dup, dupInBatch:dupInBatch, checked:defaultOn
+    });
+  });
+  paintScanList();
+}
+/* 整表重绘（从 PENDING 渲染，保留每条 checked、dup、dupInBatch） */
+function paintScanList(){
+  const list = document.getElementById('scanlist'); if(!list) return;
   list.innerHTML = PENDING.map((it,i)=>{
-    const dup = DATA.some(x=>x.char===it.char);
-    const dupInBatch = seen[it.char]; seen[it.char] = true;
-    const defaultOn = !!(it.char && !dup && !dupInBatch);
-    it.checked = defaultOn;   // 默认勾选状态与勾选框保持一致
-    return '<div class="scanrow '+(defaultOn?'row-on':'row-off')+'" id="row_'+i+'">'
-      + '<input type="checkbox" class="sc-ck" id="ck_'+i+'"'+(defaultOn?' checked':'')+(it.char?'':' disabled')+' onchange="toggleRow('+i+',this.checked)" aria-label="加入 '+esc(it.char||'该字')+'">'
+    return '<div class="scanrow '+(it.checked?'row-on':'row-off')+'" id="row_'+i+'">'
+      + '<input type="checkbox" class="sc-ck" id="ck_'+i+'"'+(it.checked?' checked':'')+(it.char?'':' disabled')+' onchange="toggleRow('+i+',this.checked)" aria-label="加入 '+esc(it.char||'该字')+'">'
       + '<span class="ro-field ro-char">'+(it.char?esc(it.char):'<span style="color:#bbb;font-size:13px">未识别</span>')+'</span>'
       + '<span class="ro-field ro-py">'+(it.pinyin?esc(it.pinyin):'—')+'</span>'
       + '<span class="ro-field ro-word">'+markWord(it)+'</span>'
       + '<span class="ro-field ro-etype">'+esc(it.etype)+'</span>'
       + '<span class="ro-field ro-comp">'+(it.comp?esc(it.comp):'—')+'</span>'
       + (it.src?'<span class="src-tag">'+esc(it.src)+'</span>':'')
-      + (dup?'<span class="dup">已在错题本，默认不加入</span>':'')
-      + (dupInBatch?'<span class="dup">本批重复出现，默认不加入</span>':'')
+      + (it.dup?'<span class="dup">已在错题本，默认不加入</span>':'')
+      + (it.dupInBatch?'<span class="dup">本批重复出现，默认不加入</span>':'')
       + (it.note?'<div class="sc-note">AI 判断：'+esc(it.note)+(it.fixed?' <span style="color:#1a7f37">（已'+esc(it.fixed)+'校正）</span>':'')+'</div>':'')
       + (!it.note && it.fixed?'<div class="sc-note"><span style="color:#1a7f37">已'+esc(it.fixed)+'校正</span></div>':'')
       + '</div>';
   }).join('');
+}
+/* 零结果兜底：全部识别完仍没发现错字时显示说明。有结果时 PENDING 已由 appendScanResults 显示，此处不重复渲染。 */
+function renderScanResults(errors, skippedN){
+  if(PENDING.length) return;
+  const list = document.getElementById('scanlist');
+  const box = document.getElementById('scanres');
+  if(box) box.style.display = 'block';
+  if(!list) return;
+  const skipTip = skippedN ? '<br>其中 '+skippedN+' 张图被识别为非听写内容（如风景/印刷品/截图），已自动忽略，不影响其他照片。' : '';
+  list.innerHTML = '<p style="font-size:13px;color:#888;padding:8px 0;line-height:1.8">AI 识别完成，没有发现错字。'+skipTip+'如果这是老师已批改、全部打红勾的作业，说明确实全对，这是正常结果。<br>如果确定有错字：请只拍孩子手写的听写/作业区域（拍近一点、光线充足），重试；或在「错字管理」手动录入。</p>';
 }
 /* 勾选/取消勾选：只更新状态与视觉，不改变识别内容 */
 function toggleRow(i, on){
@@ -1056,7 +1088,8 @@ function confirmAdd(){
   if(added) document.querySelector('.tab-btn[data-t="today"]').click();
 }
 function PHOTO_RESET(){
-  PHOTOS = []; ORIGINALS = []; PENDING = []; PHOTO_SEQ = 0;
+  PHOTOS = []; ORIGINALS = []; PENDING = []; SEEN_CHARS = {}; PHOTO_SEQ = 0;
+  const addBtn = document.getElementById('btnaddall'); if(addBtn) addBtn.disabled = true;
   document.getElementById('phprev').innerHTML = '';
   const cam = document.getElementById('phfile_cam'), alb = document.getElementById('phfile_alb');
   if(cam) cam.value = '';
