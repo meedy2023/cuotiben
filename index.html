@@ -449,9 +449,9 @@ function renderSyncDlg(){
   }else{
     body.innerHTML = '<p style="color:#666;font-size:13px;margin:0 0 14px">未登录时数据只存在这台设备的浏览器里，换设备或清缓存会丢失。登录后自动多设备同步。</p>'
       + '<div class="dlg-actions" style="grid-template-columns:1fr">'
-      + '<button class="about-btn primary" onclick="signIn()">微信登录（手机一键）</button>'
-      + '<button class="about-btn" onclick="signInWorkBuddy()">WorkBuddy 账号登录（电脑免扫码）</button></div>'
-      + '<p style="font-size:12px;color:#999;line-height:1.7;margin-top:10px">电脑上微信登录需扫码（微信规定），想免扫码请用 WorkBuddy 账号登录；手机在微信里打开可一键登录。</p>';
+      + '<button class="about-btn" onclick="signIn()">微信登录（需扫码）</button>'
+      + '<button class="about-btn primary" onclick="signInWorkBuddy()">WorkBuddy 账号登录（无需微信扫码）</button></div>'
+      + '<p style="font-size:12px;color:#999;line-height:1.7;margin-top:10px">微信登录在当前平台统一走扫码授权，手机、电脑都一样，需要扫一下二维码；如果不想扫码，请用 WorkBuddy 账号登录。</p>';
   }
 }
 
