@@ -410,6 +410,9 @@ async function signOut(){
   SYNC_SESSION = null;
   setSyncBtn('☁️ 未登录');
   setSyncInfo('尚未登录，当前数据仅保存在本机。');
+  renderSyncDlg();                                  // 刷新弹窗为未登录状态，避免残留"已登录"
+  const dlg = document.getElementById('syncdlg');
+  if(dlg) dlg.style.display = 'none';               // 退出后关闭弹窗
 }
 
 /* ---------- 云同步面板 ---------- */
