@@ -223,6 +223,7 @@
   <h1>错题本</h1>
   <div class="topbar-actions">
     <div class="topbar-right" id="topbar_due"></div>
+    <button class="help-btn" id="syncbtn" onclick="openSync()">☁️ 未登录</button>
     <button class="help-btn" id="helpbtn" onclick="activateTab('about')">❓ 说明</button>
   </div>
 </div>
@@ -264,7 +265,15 @@
         <button class="btns b-sm ghost" onclick="exportData()">导出数据(JSON)</button>
         <input type="file" id="impfile" accept=".json" style="display:none" onchange="importData(this)">
         <button class="btns b-sm ghost" onclick="document.getElementById('impfile').click()">导入数据</button>
-        <span style="color:#999">　数据保存在本机浏览器中，换电脑/清缓存前请先导出。</span>
+        <span style="color:#999">　未登录时数据只在本机浏览器；登录后自动多设备同步。</span>
+      </p>
+      <b style="display:block;margin-top:10px">云同步（多设备）</b>
+      <p style="font-size:13px;line-height:1.9;margin-top:6px">
+        <span id="sync_info">尚未登录，当前数据仅保存在本机。</span>
+        <button class="btns b-sm ghost" onclick="openSync()">管理云同步</button>
+      </p>
+      <p style="font-size:12px;color:#999;line-height:1.7;margin-top:4px">
+        登录后：手机拍照录入、平板复习打卡会自动互相同步；没网时照常用，联网后自动补传。首次登录可选「上传本机数据」或「用云端覆盖」。
       </p>
       <b style="display:block;margin-top:10px">拍照识错</b>
       <p style="font-size:13px;line-height:1.9;margin-top:6px">
@@ -307,8 +316,292 @@ function seed(){
   ];
 }
 function load(){ try{ const v=JSON.parse(localStorage.getItem(KEY)); if(Array.isArray(v)&&v.length) return v; }catch(e){} return seed(); }
-function save(d){ localStorage.setItem(KEY, JSON.stringify(d)); }
+function save(d){ localStorage.setItem(KEY, JSON.stringify(d)); scheduleSync(d); }
 let DATA = load();
+let SYNC_SESSION = null;          // 当前登录会话（null = 未登录，纯本地模式）
+let syncTimer = null;             // 上传防抖
+let syncing = false;
+let lastSyncAt = 0;
+
+function syncMeta(){ try{ return JSON.parse(localStorage.getItem(SYNC_META_KEY))||{}; }catch(e){ return {}; } }
+function setSyncMeta(patch){ const m = syncMeta(); Object.assign(m, patch); localStorage.setItem(SYNC_META_KEY, JSON.stringify(m)); }
+
+/* 每条错字一个稳定 uid：老数据用 'c'+id 生成并回填，跨设备作为冲突合并的键 */
+function ensureUid(d){
+  let changed = false;
+  (d||[]).forEach(x=>{ if(!x.uid){ x.uid = 'c' + x.id; changed = true; } });
+  return changed;
+}
+
+/* 本地改动后防抖上传（1.2 秒），逐字 upsert，不覆盖别人刚改的字 */
+function scheduleSync(d){
+  if(!SYNC_SESSION) return;
+  clearTimeout(syncTimer);
+  syncTimer = setTimeout(()=>{ pushLocal(d); }, 1200);
+}
+
+function setSyncBtn(text, cls){
+  const b = document.getElementById('syncbtn');
+  if(b){ b.textContent = text; b.className = 'help-btn' + (cls ? ' ' + cls : ''); }
+}
+function setSyncInfo(html){
+  const el = document.getElementById('sync_info');
+  if(el) el.innerHTML = html;
+}
+
+/* ---------- 微信登录 ---------- */
+async function restoreAuth(){
+  try{
+    const cloud = getCloud();
+    if(!cloud){ return continueStartup(); }
+    const url = new URL(location.href);
+    if(!url.searchParams.has('code') && !url.searchParams.has('error')) return continueStartup();
+    const provider = url.searchParams.get('provider');
+    if(provider !== 'wechat' && provider !== 'workbuddy'){
+      return continueStartup();
+    }
+    const handler = provider === 'wechat' ? cloud.auth.handleWechatWebCallback : cloud.auth.handleWorkBuddyCallback;
+    if(typeof handler !== 'function'){ return continueStartup(); }
+    const { data: session, error } = await handler.call(cloud.auth);
+    if(error){ console.warn('登录回调失败', error.message); return continueStartup(); }
+    if(session){
+      for(const k of ['code','state','provider']) url.searchParams.delete(k);
+      history.replaceState(null, '', url.pathname + url.search + url.hash);
+    }
+    continueStartup(session);
+  }catch(e){ console.warn('restoreAuth', e); continueStartup(); }
+}
+
+async function continueStartup(sessionArg){
+  if(sessionArg){ SYNC_SESSION = sessionArg; }
+  else{
+    try{
+      const cloud = getCloud();
+      if(cloud){ const { data } = await cloud.auth.getSession(); SYNC_SESSION = data || null; }
+    }catch(e){ SYNC_SESSION = null; }
+  }
+  if(ensureUid(DATA)) localStorage.setItem(KEY, JSON.stringify(DATA));
+  if(SYNC_SESSION){
+    setSyncBtn('☁️ 已同步', 'on');
+    const m = syncMeta();
+    setSyncInfo('已登录' + (SYNC_SESSION.user && SYNC_SESSION.user.name ? '（'+esc(SYNC_SESSION.user.name)+'）' : '') +
+      '，数据自动多设备同步。' + (m.last ? '上次同步：'+new Date(m.last).toLocaleString() : '正在首次同步…'));
+    await pullCloud();          // 启动即拉取，合并到本地
+  }else{
+    setSyncBtn('☁️ 未登录');
+    setSyncInfo('尚未登录，当前数据仅保存在本机。');
+  }
+}
+
+async function signIn(){
+  try{
+    const cloud = getCloud();
+    if(!cloud) return alert('云同步组件未加载，请检查网络');
+    setSyncBtn('☁️ 登录中…');
+    const back = new URL(location.href); back.pathname = '/';
+    for(const k of ['code','state','provider']) back.searchParams.delete(k);
+    const { data, error } = await cloud.auth.signInWithOAuth({ provider:'wechat', redirectTo: back.toString() });
+    if(error){ setSyncBtn('☁️ 未登录'); return alert('登录失败：'+error.message); }
+    if(data && data.url) location.assign(data.url);   // 必须同标签页跳转
+    else { setSyncBtn('☁️ 未登录'); alert('登录未返回跳转地址'); }
+  }catch(e){ setSyncBtn('☁️ 未登录'); alert('登录异常：'+(e && e.message || e)); }
+}
+
+async function signOut(){
+  if(!confirm('退出登录后本机数据仍保留，但不再自动同步。确定退出？')) return;
+  try{ const cloud = getCloud(); if(cloud) await cloud.auth.signOut(); }catch(e){}
+  SYNC_SESSION = null;
+  setSyncBtn('☁️ 未登录');
+  setSyncInfo('尚未登录，当前数据仅保存在本机。');
+}
+
+/* ---------- 云同步面板 ---------- */
+function openSync(){
+  const box = document.getElementById('syncdlg');
+  if(box){ box.style.display = 'flex'; return; }
+  const d = document.createElement('div');
+  d.id = 'syncdlg';
+  d.style.cssText = 'position:fixed;inset:0;z-index:10000;background:rgba(15,15,35,.55);display:flex;align-items:center;justify-content:center;padding:20px';
+  d.innerHTML = '<div style="background:#fff;border-radius:16px;padding:22px;max-width:420px;width:100%;box-shadow:0 10px 40px rgba(0,0,0,.2)">'
+    + '<div style="display:flex;justify-content:space-between;align-items:center"><b style="font-size:17px">云同步</b>'
+    + '<button onclick="document.getElementById(\'syncdlg\').style.display=\'none\'" style="border:none;background:none;font-size:22px;cursor:pointer">×</button></div>'
+    + '<div id="syncdlg_body" style="font-size:14px;line-height:1.9;margin-top:12px"></div>'
+    + '</div>';
+  d.onclick = e=>{ if(e.target===d) d.style.display='none'; };
+  document.body.appendChild(d);
+  renderSyncDlg();
+}
+
+function renderSyncDlg(){
+  const body = document.getElementById('syncdlg_body'); if(!body) return;
+  const m = syncMeta();
+  if(SYNC_SESSION){
+    const name = (SYNC_SESSION.user && SYNC_SESSION.user.name) || '已登录用户';
+    body.innerHTML = '<p style="color:#1D9E75;margin:0 0 10px">✓ 已登录：' + esc(name) + '</p>'
+      + '<p style="color:#666;font-size:13px;margin:0 0 14px">上次同步：' + (m.last ? new Date(m.last).toLocaleString() : '尚未完成') + '。手机与平板的数据会自动互相同步。</p>'
+      + '<div style="display:flex;gap:8px;flex-wrap:wrap">'
+      + '<button class="btns b-sm" onclick="manualSync()">立即同步</button>'
+      + '<button class="btns b-sm ghost" onclick="uploadAll()">上传本机全部</button>'
+      + '<button class="btns b-sm ghost" onclick="downloadAll()">用云端覆盖本机</button>'
+      + '<button class="btns b-sm ghost" style="color:#A32D2D" onclick="signOut()">退出登录</button></div>';
+  }else{
+    body.innerHTML = '<p style="color:#666;font-size:13px;margin:0 0 14px">未登录时数据只存在这台设备的浏览器里，换设备或清缓存会丢失。登录后自动多设备同步。</p>'
+      + '<button class="btns b-sm" onclick="signIn()">使用微信登录</button>';
+  }
+}
+
+async function manualSync(){ await pullCloud(); await pushLocal(DATA); renderSyncDlg(); setSyncInfo('已同步 · ' + new Date().toLocaleTimeString()); setSyncBtn('☁️ 已同步','on'); }
+
+/* 首次启用：把本机全部错字上传（即使云端已有旧副本，也以本机为准） */
+async function uploadAll(){
+  if(!SYNC_SESSION) return;
+  if(!confirm('把本机全部 '+DATA.length+' 个错字上传到云端？云端同名字（同 uid）会被本机版本覆盖。')) return;
+  const now = Date.now();
+  (DATA||[]).forEach(x=>{ x.updated_ms = Math.max(now, x.updated_ms||0); });
+  localStorage.setItem(KEY, JSON.stringify(DATA));
+  await pushLocal(DATA, true);
+  renderSyncDlg(); alert('已上传 '+DATA.length+' 个错字');
+}
+
+/* 用云端覆盖本机（用户明确选择时才执行） */
+async function downloadAll(){
+  if(!SYNC_SESSION) return;
+  if(!confirm('用云端数据覆盖本机？本机未被上传的改动会丢失，建议先导出备份。')) return;
+  await pullCloud(true);
+  renderAll(); renderSyncDlg(); alert('已从云端恢复 '+DATA.length+' 个错字');
+}
+
+/* ---------- 逐字合并同步引擎 ---------- */
+function payloadOf(x){
+  return {
+    char:x.char||'', pinyin:x.pinyin||'', word:x.word||'', comp:x.comp||'', struct:x.struct||'',
+    strokes:x.strokes||0, etype:x.etype||'', level:x.level||0, streak:x.streak||0,
+    due:x.due||'', hist:Array.isArray(x.hist)?x.hist:[]
+  };
+}
+
+/* 下载：拉取云端所有行，按 uid 合并。hist 按日期去重合并，一次打卡都不丢 */
+async function pullCloud(force){
+  if(!SYNC_SESSION || syncing) return;
+  syncing = true;
+  try{
+    setSyncBtn('☁️ 同步中…');
+    const cloud = getCloud();
+    const { data, error } = await cloud.database.from(SYNC_TABLE).select('*');
+    if(error) throw error;
+    const rows = Array.isArray(data) ? data : [];
+    const cloudMap = {};
+    rows.forEach(r=>{ if(r && r.uid && !r.deleted) cloudMap[r.uid] = r; });
+    let changed = false;
+
+    if(force){
+      DATA = rows.filter(r=>r && !r.deleted).map(r=>{
+        const p = r.payload||{};
+        return { id:(p.id||uidToId(r.uid)), uid:r.uid, char:p.char||'', pinyin:p.pinyin||'', word:p.word||'',
+          comp:p.comp||'', struct:p.struct||'', strokes:p.strokes||0, etype:p.etype||'',
+          level:p.level||0, streak:p.streak||0, due:p.due||'', hist:mergeHist([], p.hist),
+          updated_ms:r.updated_ms||0 };
+      });
+      changed = true;
+    }else{
+      DATA.forEach(x=>{
+        if(!x.uid) x.uid = 'c'+x.id;
+        const r = cloudMap[x.uid]; if(!r) return;
+        const rm = r.updated_ms||0, lm = x.updated_ms||0;
+        if(rm > lm){
+          const p = r.payload||{};
+          const merged = {
+            id:x.id, uid:x.uid, char:p.char||'', pinyin:p.pinyin||'', word:p.word||'',
+            comp:p.comp||'', struct:p.struct||'', strokes:p.strokes||0, etype:p.etype||'',
+            level:p.level||0, streak:p.streak||0, due:p.due||'',
+            hist:mergeHist(x.hist, p.hist), updated_ms:rm
+          };
+          Object.keys(merged).forEach(k=>{ x[k]=merged[k]; });
+          changed = true;
+        }else if(rm === lm && lm > 0){
+          const h = mergeHist(x.hist, (r.payload||{}).hist);
+          if(h.length !== (x.hist||[]).length){ x.hist = h; changed = true; }
+        }
+      });
+      // 云端有、本机没有的字 → 补进来
+      const localUids = {}; DATA.forEach(x=>localUids[x.uid]=true);
+      rows.forEach(r=>{
+        if(!r || r.deleted || !r.uid || localUids[r.uid]) return;
+        const p = r.payload||{};
+        DATA.push({ id:uidToId(r.uid), uid:r.uid, char:p.char||'', pinyin:p.pinyin||'', word:p.word||'',
+          comp:p.comp||'', struct:p.struct||'', strokes:p.strokes||0, etype:p.etype||'',
+          level:p.level||0, streak:p.streak||0, due:p.due||'', hist:mergeHist([], p.hist),
+          updated_ms:r.updated_ms||0 });
+        changed = true;
+      });
+    }
+    if(changed){ localStorage.setItem(KEY, JSON.stringify(DATA)); renderDataOnly(); }
+    setSyncMeta({ last: Date.now() });
+  }catch(e){
+    console.warn('pullCloud', e);
+    setSyncBtn('☁️ 同步失败');
+  }finally{ syncing = false; }
+}
+
+function uidToId(uid){
+  const n = parseInt(String(uid).replace(/^c/,''),10);
+  let id = isNaN(n) ? Date.now() + Math.floor(Math.random()*1000) : n;
+  // 避免与本机已有 id 冲突（本机新字用 Date.now()，云端老字用 c+小序号）
+  while(DATA.some(x=>x.id===id)){ id++; }
+  return id;
+}
+
+/* hist 合并：以 日期+对错 为键去重，保留两边所有打卡记录 */
+function mergeHist(a, b){
+  const out = [], seen = {};
+  [].concat(Array.isArray(a)?a:[], Array.isArray(b)?b:[]).forEach(h=>{
+    if(!h) return;
+    const key = (h.d||h.date||'') + '|' + (h.ok===true||h.ok===1 ? '1':'0');
+    if(seen[key]) return;
+    seen[key] = true; out.push(h);
+  });
+  return out.sort((x,y)=> String(x.d||x.date||'').localeCompare(String(y.d||y.date||'')));
+}
+
+/* 上传：逐字 upsert（同 owner+uid 冲突则更新），带墓碑 */
+async function pushLocal(d, force){
+  if(!SYNC_SESSION || syncing) return;
+  const cloud = getCloud();
+  if(!cloud) return;
+  const now = Date.now();
+  const deletedUids = (syncMeta().deletedUids)||[];
+  const rows = (d||[]).map(x=>{
+    if(!x.uid) x.uid = 'c'+x.id;
+    if(!x.updated_ms) x.updated_ms = now;
+    return { uid:x.uid, payload:payloadOf(x), updated_ms:x.updated_ms, deleted:false };
+  });
+  // 墓碑：本机已删除、云端可能还存在的字
+  deletedUids.forEach(u=>{ rows.push({ uid:u, payload:{}, updated_ms:now, deleted:true }); });
+  if(!rows.length) return;
+  syncing = true;
+  try{
+    setSyncBtn('☁️ 同步中…');
+    for(let i=0;i<rows.length;i+=5){
+      const batch = rows.slice(i,i+5);
+      const { error } = await cloud.database.from(SYNC_TABLE).upsert(batch, { onConflict:'owner_id,uid' });
+      if(error) throw error;
+    }
+    setSyncMeta({ last: Date.now(), deletedUids: [] });
+    setSyncBtn('☁️ 已同步','on');
+  }catch(e){
+    console.warn('pushLocal', e);
+    setSyncBtn('☁️ 同步失败');
+  }finally{ syncing = false; }
+}
+
+/* 删除时记录墓碑 uid，下次上传时通知云端删除 */
+function tombstone(uid){
+  if(!uid) return;
+  const m = syncMeta();
+  const arr = m.deletedUids || [];
+  if(arr.indexOf(uid)<0) arr.push(uid);
+  setSyncMeta({ deletedUids: arr });
+}
 
 /* ---------- 状态机：批改（艾宾浩斯六轮制） ---------- */
 function dots(n){ n=Math.max(0,Math.min(n,GRAD_AFTER)); return '<span style="color:#1D9E75;letter-spacing:1px">'+'●'.repeat(n)+'</span>'+'<span style="color:#ccc;letter-spacing:1px">'+'○'.repeat(GRAD_AFTER-n)+'</span>'; }
@@ -326,6 +619,7 @@ function markResult(id, ok){
     it.graduated = false;
     it.due = todayStr(1);
   }
+  it.updated_ms = Date.now();
   save(DATA); renderDataOnly();
 }
 
@@ -376,14 +670,21 @@ function addChar(e){
     level:0, streak:0, due:todayStr(), hist:[] });
   save(DATA); renderAll(); return false;
 }
-function delChar(id){ if(confirm('确定删除这个错字吗？')){ DATA = DATA.filter(x=>x.id!==id); save(DATA); renderDataOnly(); } }
+function delChar(id){
+  if(confirm('确定删除这个错字吗？')){
+    const it = DATA.find(x=>x.id===id);
+    if(it) tombstone(it.uid || ('c'+it.id));
+    DATA = DATA.filter(x=>x.id!==id); save(DATA); renderDataOnly();
+  }
+}
 /* 一键清空全部错字：二次确认 + 建议先备份，防误删 */
 function clearAllChars(){
   if(!DATA.length) return;
   if(!confirm('确定清空全部 '+DATA.length+' 个错字吗？\n\n复习进度会一起删除，且无法撤销。建议先到「说明」页导出数据备份。')) return;
+  DATA.forEach(x=>tombstone(x.uid || ('c'+x.id)));
   DATA = []; save(DATA); renderAll();
 }
-function setLevel(id,lv){ const it=DATA.find(x=>x.id===id); it.level=+lv; it.streak=0; save(DATA); renderDataOnly(); }
+function setLevel(id,lv){ const it=DATA.find(x=>x.id===id); it.level=+lv; it.streak=0; it.updated_ms=Date.now(); save(DATA); renderDataOnly(); }
 
 /* ---------- 统计 ---------- */
 function renderStats(){
@@ -453,13 +754,17 @@ function importData(inp){
 /* ---------- 拍照识错（AI 视觉识别） ---------- */
 const CLOUD_CONFIG = {
   endpoint: 'https://cuotiben-62421.app.workbuddy.host',
+  oauthRelayBaseUrl: 'https://www.workbuddy.cn/v2/as/genie-baas/oauth',
   publishableKey: 'wbpk_lRLUsp3zRaa2koLXfaPk2g_1pDFw17IZoqEpL4Bg42WMPFlKgqTSxHm'
 };
+const SYNC_TABLE = 'errorbook_items';
+const SYNC_META_KEY = 'errorbook_sync_meta_v1';
 let _cloud = null;
 function getCloud(){
   if(!_cloud && window.WorkBuddyCloud){
     _cloud = WorkBuddyCloud.createWorkBuddyCloud({
       endpoint: CLOUD_CONFIG.endpoint,
+      oauthRelayBaseUrl: CLOUD_CONFIG.oauthRelayBaseUrl,
       publishableKey: CLOUD_CONFIG.publishableKey
     });
   }
@@ -1121,6 +1426,8 @@ function activateTab(t){
   window.scrollTo({top:0});
 }
 function renderAll(){ renderToday(); renderManage(); renderStats(); }
+/* 云同步会话恢复（微信回调 → 拉取云端 → 合并本地），失败也不影响本地使用 */
+restoreAuth();
 /* 只刷新数据展示区，不重建「新增错字」表单——避免批改/改级时把用户正在输入的内容清空、焦点丢失 */
 function renderDataOnly(){ renderToday(); renderManageList(); renderStats(); }
 /* 管理页拆两块：表单只渲染一次；列表单独刷新，避免频繁重建输入框 */
