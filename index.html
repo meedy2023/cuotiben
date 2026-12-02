@@ -75,6 +75,11 @@
                font-size:13px; font-weight:600; cursor:pointer; white-space:nowrap; transition:all .15s; }
   .about-btn.primary { background:var(--grad); color:#fff; box-shadow:0 3px 10px rgba(108,99,255,.3); }
   .about-btn:active { transform:scale(.96); filter:brightness(.96); }
+  .dlg-actions { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; }
+  .about-btn.danger { background:#fdeaea; color:#c93a3a; }
+  .dlg-close { width:32px; height:32px; border:none; border-radius:50%; background:var(--pri-soft); color:#666;
+               font-size:20px; line-height:1; cursor:pointer; transition:all .15s; }
+  .dlg-close:active { transform:scale(.9); }
   .table-wrap { width:100%; max-width:100%; overflow-x:auto; -webkit-overflow-scrolling:touch; }
   table { width:100%; border-collapse:collapse; font-size:13px; }
   th,td { padding:7px 4px; border-bottom:1px solid #eef0f8; text-align:left; }
@@ -416,7 +421,7 @@ function openSync(){
   d.style.cssText = 'position:fixed;inset:0;z-index:10000;background:rgba(15,15,35,.55);display:flex;align-items:center;justify-content:center;padding:20px';
   d.innerHTML = '<div style="background:#fff;border-radius:16px;padding:22px;max-width:420px;width:100%;box-shadow:0 10px 40px rgba(0,0,0,.2)">'
     + '<div style="display:flex;justify-content:space-between;align-items:center"><b style="font-size:17px">云同步</b>'
-    + '<button onclick="document.getElementById(\'syncdlg\').style.display=\'none\'" style="border:none;background:none;font-size:22px;cursor:pointer">×</button></div>'
+    + '<button class="dlg-close" onclick="document.getElementById(\'syncdlg\').style.display=\'none\'" aria-label="关闭">×</button></div>'
     + '<div id="syncdlg_body" style="font-size:14px;line-height:1.9;margin-top:12px"></div>'
     + '</div>';
   d.onclick = e=>{ if(e.target===d) d.style.display='none'; };
@@ -431,14 +436,15 @@ function renderSyncDlg(){
     const name = (SYNC_SESSION.user && SYNC_SESSION.user.name) || '已登录用户';
     body.innerHTML = '<p style="color:#1D9E75;margin:0 0 10px">✓ 已登录：' + esc(name) + '</p>'
       + '<p style="color:#666;font-size:13px;margin:0 0 14px">上次同步：' + (m.last ? new Date(m.last).toLocaleString() : '尚未完成') + '。手机与平板的数据会自动互相同步。</p>'
-      + '<div style="display:flex;gap:8px;flex-wrap:wrap">'
-      + '<button class="btns b-sm" onclick="manualSync()">立即同步</button>'
-      + '<button class="btns b-sm ghost" onclick="uploadAll()">上传本机全部</button>'
-      + '<button class="btns b-sm ghost" onclick="downloadAll()">用云端覆盖本机</button>'
-      + '<button class="btns b-sm ghost" style="color:#A32D2D" onclick="signOut()">退出登录</button></div>';
+      + '<div class="dlg-actions">'
+      + '<button class="about-btn primary" onclick="manualSync()">🔄 立即同步</button>'
+      + '<button class="about-btn" onclick="uploadAll()">📤 上传本机全部</button>'
+      + '<button class="about-btn" onclick="downloadAll()">📥 用云端覆盖</button>'
+      + '<button class="about-btn danger" onclick="signOut()">退出登录</button></div>';
   }else{
     body.innerHTML = '<p style="color:#666;font-size:13px;margin:0 0 14px">未登录时数据只存在这台设备的浏览器里，换设备或清缓存会丢失。登录后自动多设备同步。</p>'
-      + '<button class="btns b-sm" onclick="signIn()">使用微信登录</button>';
+      + '<div class="dlg-actions" style="grid-template-columns:1fr">'
+      + '<button class="about-btn primary" onclick="signIn()">使用微信登录</button></div>';
   }
 }
 
