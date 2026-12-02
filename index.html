@@ -403,8 +403,69 @@ async function signInWith(provider){
     else { setSyncBtn('☁️ 未登录'); alert('登录未返回跳转地址'); }
   }catch(e){ setSyncBtn('☁️ 未登录'); alert('登录异常：'+(e && e.message || e)); }
 }
-function signIn(){ return signInWith('wechat'); }          // 手机微信内为一键授权
-function signInWorkBuddy(){ return signInWith('workbuddy'); } // 电脑端一键登录，无需扫码
+function signIn(){ return signInWith('wechat'); }          // 微信网页登录（平台统一扫码）
+function signInWorkBuddy(){ return signInWith('workbuddy'); } // WorkBuddy 账号登录
+
+/* ---------- 手机号验证码登录：手机免扫码的唯一方式，无需WorkBuddy账号 ---------- */
+let PENDING_PHONE_OTP = null;
+let phoneResendTimer = null;
+
+function togglePhoneLogin(){
+  const box = document.getElementById('phone_login_box');
+  if(box) box.style.display = (box.style.display === 'none' ? 'block' : 'none');
+}
+function setPhoneTip(msg, ok){
+  const el = document.getElementById('phone_tip');
+  if(el){ el.textContent = msg || ''; el.style.color = ok ? '#1D9E75' : '#C0392B'; }
+}
+async function sendPhoneCode(){
+  const phoneEl = document.getElementById('phone_num');
+  const phone = ((phoneEl && phoneEl.value) || '').replace(/\D/g, '');
+  if(!/^1\d{10}$/.test(phone)){ setPhoneTip('请输入正确的 11 位手机号'); return; }
+  const cloud = getCloud();
+  if(!cloud){ setPhoneTip('云同步组件未加载，请检查网络'); return; }
+  const btn = document.getElementById('btn_send_code');
+  setPhoneTip('正在发送验证码…', true);
+  if(btn) btn.disabled = true;
+  try{
+    const sent = await cloud.auth.sendOtp({ phone });
+    if(sent.error){ setPhoneTip('发送失败：'+sent.error.message); if(btn) btn.disabled = false; return; }
+    PENDING_PHONE_OTP = { phone, verificationId:sent.data.verificationId, isExistingUser:sent.data.isExistingUser };
+    setPhoneTip('验证码已发送至 '+phone.slice(0,3)+'****'+phone.slice(7), true);
+    let n = 60;
+    clearInterval(phoneResendTimer);
+    if(btn) btn.textContent = '60 秒后重发';
+    phoneResendTimer = setInterval(()=>{
+      n--;
+      if(n<=0){ clearInterval(phoneResendTimer); if(btn){ btn.disabled=false; btn.textContent='重新获取'; } }
+      else if(btn){ btn.textContent = n+' 秒后重发'; }
+    }, 1000);
+  }catch(e){ setPhoneTip('发送异常：'+(e && e.message || e)); if(btn) btn.disabled=false; }
+}
+async function submitPhoneLogin(){
+  const pending = PENDING_PHONE_OTP;
+  const phone = ((document.getElementById('phone_num')||{}).value||'').replace(/\D/g,'');
+  const code = ((document.getElementById('phone_code')||{}).value||'').trim();
+  if(!pending || pending.phone!==phone){ setPhoneTip('请先获取当前手机号的验证码'); return; }
+  if(!code){ setPhoneTip('请输入短信验证码'); return; }
+  const cloud = getCloud();
+  if(!cloud){ setPhoneTip('云同步组件未加载，请检查网络'); return; }
+  setPhoneTip('正在登录…', true);
+  try{
+    const completed = await cloud.auth.verifyOtp({
+      phone: pending.phone, verificationId: pending.verificationId,
+      isExistingUser: pending.isExistingUser, token: code
+    });
+    if(completed.error){ setPhoneTip('登录失败：'+completed.error.message); return; }
+    PENDING_PHONE_OTP = null;
+    clearInterval(phoneResendTimer);
+    setPhoneTip('登录成功', true);
+    const dlg = document.getElementById('syncdlg'); if(dlg) dlg.style.display = 'none';
+    setSyncBtn('☁️ 同步中…');
+    await continueStartup(completed.data);
+    renderSyncDlg();
+  }catch(e){ setPhoneTip('登录异常：'+(e && e.message || e)); }
+}
 
 async function signOut(){
   if(!confirm('退出登录后本机数据仍保留，但不再自动同步。确定退出？')) return;
@@ -447,11 +508,21 @@ function renderSyncDlg(){
       + '<button class="about-btn" onclick="downloadAll()">📥 用云端覆盖</button>'
       + '<button class="about-btn danger" onclick="signOut()">退出登录</button></div>';
   }else{
-    body.innerHTML = '<p style="color:#666;font-size:13px;margin:0 0 14px">未登录时数据只存在这台设备的浏览器里，换设备或清缓存会丢失。登录后自动多设备同步。</p>'
+    body.innerHTML = '<p style="color:#666;font-size:13px;margin:0 0 12px">登录后手机、平板数据自动同步；未登录时数据只存在本机浏览器。</p>'
       + '<div class="dlg-actions" style="grid-template-columns:1fr">'
+      + '<button class="about-btn primary" onclick="togglePhoneLogin()">📱 手机号登录（免扫码·推荐）</button></div>'
+      + '<div id="phone_login_box" style="display:none;margin-top:10px;padding:12px;background:#f6f7fb;border-radius:12px">'
+      + '<input id="phone_num" type="tel" inputmode="numeric" maxlength="11" placeholder="请输入 11 位手机号" style="width:100%;box-sizing:border-box;padding:11px 12px;font-size:16px;border:1px solid #ddd;border-radius:9px">'
+      + '<div style="display:flex;gap:8px;margin-top:8px">'
+      + '<input id="phone_code" type="text" inputmode="numeric" maxlength="6" placeholder="短信验证码" style="flex:1;min-width:0;padding:11px 12px;font-size:16px;border:1px solid #ddd;border-radius:9px">'
+      + '<button class="about-btn" id="btn_send_code" type="button" onclick="sendPhoneCode()" style="white-space:nowrap;padding:0 14px">获取验证码</button></div>'
+      + '<button class="about-btn primary" type="button" onclick="submitPhoneLogin()" style="width:100%;margin-top:8px">✔ 登录 / 注册</button>'
+      + '<div id="phone_tip" style="font-size:12px;color:#C0392B;margin-top:6px;min-height:17px"></div>'
+      + '</div>'
+      + '<div class="dlg-actions" style="grid-template-columns:repeat(2,1fr);margin-top:8px">'
       + '<button class="about-btn" onclick="signIn()">微信登录（需扫码）</button>'
-      + '<button class="about-btn primary" onclick="signInWorkBuddy()">WorkBuddy 账号登录（无需微信扫码）</button></div>'
-      + '<p style="font-size:12px;color:#999;line-height:1.7;margin-top:10px">微信登录在当前平台统一走扫码授权，手机、电脑都一样，需要扫一下二维码；如果不想扫码，请用 WorkBuddy 账号登录。</p>';
+      + '<button class="about-btn" onclick="signInWorkBuddy()">WorkBuddy 账号</button></div>'
+      + '<p style="font-size:12px;color:#999;line-height:1.7;margin-top:10px">手机号登录无需注册、无需扫码，收短信验证码即可；微信登录在当前平台统一走扫码，手机电脑都一样。</p>';
   }
 }
 
