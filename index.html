@@ -747,7 +747,7 @@ async function scanPhoto(){
     const vision = await getVisionModel(cloud);
     if(!vision) throw new Error('当前环境没有可用的视觉模型');
     /* 并发识别：6 路并行；单片超时 45 秒硬截止（防慢请求挂死拖到 124 秒）；
-       非流式一次返回，省去逐块拼接开销；仅「解析失败」这类快速错误才重试，网络超时不重试（重试大概率还是超时，只会翻倍耗时）。 */
+       流式读取（云服务强制要求 stream:true）；仅「解析失败」这类快速错误才重试，网络超时不重试（重试大概率还是超时，只会翻倍耗时）。 */
     const CONC = 6;
     const TIMEOUT_MS = 45000;
     const results = new Array(PHOTOS.length).fill(null);
@@ -756,7 +756,9 @@ async function scanPhoto(){
     let next = 0, doneN = 0;
     setStatus(totalGids>1?('正在识别 0/'+totalGids+' 张照片（'+Math.min(CONC,PHOTOS.length)+' 路并行）…'):'正在识别，一般 10~20 秒，最长 45 秒…');
     const callOnce = async (i)=>{
-      const resp = await cloud.llm.chat.completions.create({
+      let answer = '';
+      // 注意：本云服务强制要求 stream:true（非流式会被服务端拒绝），必须流式读取
+      for await (const chunk of cloud.llm.chat.completions.create({
         model: vision.id,
         messages: [
           { role:'system', content: SCAN_SYS_PROMPT },
@@ -765,14 +767,11 @@ async function scanPhoto(){
             { type:'text', text:'按约定输出 JSON。' }
           ]}
         ],
+        stream: true,
         response_format: { type:'json_object' }
-      });
-      let answer = '';
-      if(typeof resp === 'string') answer = resp;
-      else if(resp && typeof resp[Symbol.asyncIterator] === 'function'){
-        for await (const chunk of resp){ const d = chunk.choices[0] && chunk.choices[0].delta; if(d && d.content) answer += d.content; }
-      }else if(resp && resp.choices){
-        answer = (resp.choices[0] && (resp.choices[0].message?.content || resp.choices[0].text)) || '';
+      })){
+        const d = chunk.choices[0] && chunk.choices[0].delta;
+        if(d && d.content) answer += d.content;
       }
       const data = extractJSON(answer);
       if(!data || !Array.isArray(data.errors)){ const e = new Error('结果解析失败'); e.fast = true; throw e; }
