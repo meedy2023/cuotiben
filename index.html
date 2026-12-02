@@ -377,6 +377,12 @@ function addChar(e){
   save(DATA); renderAll(); return false;
 }
 function delChar(id){ if(confirm('确定删除这个错字吗？')){ DATA = DATA.filter(x=>x.id!==id); save(DATA); renderDataOnly(); } }
+/* 一键清空全部错字：二次确认 + 建议先备份，防误删 */
+function clearAllChars(){
+  if(!DATA.length) return;
+  if(!confirm('确定清空全部 '+DATA.length+' 个错字吗？\n\n复习进度会一起删除，且无法撤销。建议先到「说明」页导出数据备份。')) return;
+  DATA = []; save(DATA); renderAll();
+}
 function setLevel(id,lv){ const it=DATA.find(x=>x.id===id); it.level=+lv; it.streak=0; save(DATA); renderDataOnly(); }
 
 /* ---------- 统计 ---------- */
@@ -1087,7 +1093,10 @@ function renderDataOnly(){ renderToday(); renderManageList(); renderStats(); }
 /* 管理页拆两块：表单只渲染一次；列表单独刷新，避免频繁重建输入框 */
 function renderManageList(){
   const box = document.getElementById('managelist'); if(!box) return;
-  let h = '<div class="card"><b>全部错字（'+DATA.length+'）</b><div class="table-wrap"><table style="margin-top:6px"><tr>'
+  let h = '<div class="card"><div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap">'
+    + '<b>全部错字（'+DATA.length+'）</b>'
+    + (DATA.length?'<button class="b-sm ghost btns" style="color:#A32D2D;border-color:#E24B4A" onclick="clearAllChars()">🗑 一键清空全部</button>':'')
+    + '</div><div class="table-wrap"><table style="margin-top:6px"><tr>'
     + '<th>字</th><th>拼音/词</th><th>错因</th><th>支架级</th><th>记忆进度</th><th>到期</th><th>对/错史</th><th></th></tr>';
   DATA.forEach(it=>{
     h += '<tr><td style="font-family:KaiTi,楷体;font-size:20px">'+it.char+'</td>'
