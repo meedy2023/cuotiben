@@ -459,12 +459,19 @@ function getCloud(){
   }
   return _cloud;
 }
-const SCAN_SYS_PROMPT = '小学生听写批改助手。三步处理照片，只输出JSON：\n'
-  + '①判别：非孩子手写的汉字听写/作业（风景、印刷卷、截图、广告等）→ {"errors":[],"skip":"原因"}，禁止编造。\n'
-  + '②红笔：红勾=写对，一律不报；红圈/叉/划线=写错，重点查；红笔数字日期忽略。全对输出 {"errors":[]}。\n'
-  + '③找错：只看没被判对的手写汉字，找确实写错的，结合拼音词语推正确字。\n'
-  + '铁律：char 填孩子本该写的【正确字】，绝不是他写错的那个字形本身！char 必须能在 word 词语里找到；note 里写"应为X"时 char 就必须=X，pinyin 要用正确字的读音。\n'
-  + '格式：{"errors":[{"char":"正确单字","pinyin":"带调拼音","word":"词语","etype":"部件缺失|形近混淆|同音别字|笔顺/结构|其他","comp":"部件提示","struct":"结构","note":"错因一句话"}]}';
+const SCAN_SYS_PROMPT = '小学生听写批改助手。任务：找出照片里被老师用红色圆圈圈住的错字。只输出JSON。\n'
+  + '第一步 判定图片：不是孩子手写的汉字听写/作业 → {"errors":[],"skip":"原因"}，禁止编造。\n'
+  + '第二步 读红笔（只看红笔标记，不要自己判断字形好坏）：\n'
+  + '- 红色对勾√（开放的勾，一短撇一长捺）= 写对了，一律不报！即使字形难看也不报。\n'
+  + '- 红色圆圈○（封闭的圈，把字整个圈住）= 写错了，这才是错字。\n'
+  + '- 关键的区分：对勾是敞开的√，红圈是封闭的○。只有封闭红圈里的字才报。\n'
+  + '- 老师红笔写的字/拼音（如格子外单独写的字）= 订正示范，不是错字本身。\n'
+  + '第三步 确定正确字（铁律，防止编造）：\n'
+  + '- 找到红圈字后，看它上面印的拼音，正确字必须是这个拼音对应的常用汉字，必须是这个词里的字。\n'
+  + '- 例：拼音 yín guāng shǎn shǎn 对应"银光闪闪"，红圈在第二个字 → 正确字只能是"光"，绝不能写"耀/闪/银"。\n'
+  + '- 绝不能报拼音词语之外的字；不确定正确字就跳过这个字。\n'
+  + '整页只有红勾没有红圈 → {"errors":[]}。\n'
+  + '输出格式：{"errors":[{"char":"正确单字","pinyin":"带调拼音","word":"词语","etype":"部件缺失|形近混淆|同音别字|笔顺/结构|其他","comp":"部件提示","struct":"结构","note":"错因一句话"}]}';
 /* 一致性校正：AI 有时在 note 里推理出了正确字，却把孩子写错的那个字形填进 char
    （实测案例：char=帜 / word=帆船 / note="拼音是fàn，应为帆"）。
    用 note 里的"应为X"交叉验证后覆盖 char，并同步拼音，避免把错字本身收进错题本。 */
@@ -756,10 +763,11 @@ function fmtScanError(e){
   return '识别失败：' + ((e && e.message) || '未知错误') + '，请重试。';
 }
 let _visionCache;   // undefined=未查询；null=查过但没有视觉模型（避免反复查询）
-/* 视觉模型优先级：经真实测速（同一张听写纸），deepseek-v4.1-flash≈1.2s、glm-5.3-flash≈1.9s，
-   远快于 auto≈3.1s / fast-model≈5.9s / space-bunny≈37s。用低思考强度(effort:low)进一步提速——
-   听写识别是简单 OCR，不需要高强度推理。若首选模型下架，按序降级；都不在则退回任意支持图片的模型。 */
-const VISION_PRIORITY = ['deepseek-v4.1-flash','glm-5.3-flash','deepseek-v4-flash','minimax-m3.1-flash'];
+/* 视觉模型优先级：真实对比测试（用一张有4个真错字+多红勾的已批改听写纸）发现，
+   deepseek-v4.1-flash 虽快(≈2s)但会把红勾对字误认红圈、甚至幻觉出词语外的字(如"光"→"耀")；
+   glm-5.3-flash(整图≈9s，切分后每片更快)能正确读出红勾/红圈、4/4命中真错字。准确率优先，故 glm 排首位。
+   配合低思考强度(effort:low)与红笔语义提示词；若首选模型下架按序降级。 */
+const VISION_PRIORITY = ['glm-5.3-flash','deepseek-v4.1-flash','deepseek-v4-flash','minimax-m3.1-flash'];
 async function getVisionModel(cloud){
   if(_visionCache !== undefined) return _visionCache;
   const models = await cloud.llm.models.list();
