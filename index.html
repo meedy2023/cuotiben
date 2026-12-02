@@ -145,6 +145,17 @@
                font-size:14.5mm; line-height:1; }
   .cell .trace { color:#cbcbcb; }
   .noprint-tip { margin-top:8px; font-size:12px; color:#999; }
+  /* 练习纸工具条：屏幕可见，打印隐藏 */
+  .sheetbar { display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap;
+              max-width:210mm; margin:0 auto 12px; padding:10px 14px; background:#fff; border-radius:12px;
+              box-shadow:0 2px 10px rgba(0,0,0,.08); font-size:13px; box-sizing:border-box; }
+  .sheetbar .sb-title { font-weight:600; color:#333; }
+  .sheetbar .sb-tip { color:#999; font-size:11.5px; }
+  .sheetbar .sb-acts { display:flex; gap:8px; flex-wrap:wrap; }
+  .sheetbar button { border:none; border-radius:9px; padding:9px 14px; font-size:13px; font-weight:600; cursor:pointer; min-height:38px; }
+  .sheetbar .sb-back { background:#f0f1f5; color:#555; }
+  .sheetbar .sb-copy { background:var(--pri-soft); color:var(--pri); }
+  .sheetbar .sb-print { background:var(--grad); color:#fff; }
   /* ---------- 拍照识错 ---------- */
   #phprev { display:flex; flex-wrap:wrap; gap:8px; max-width:100%; }
   #phprev > div { max-width:100%; }
@@ -891,7 +902,7 @@ function renderToday(){
       + '<button class="b-no" onclick="markResult('+it.id+',false)">✘ 写错了</button></div>'
       + '</div>';
   });
-  h += '</div><p class="noprint-tip">提示：练习纸打印后孩子写在纸上，写完在这里逐字批改。</p>';
+  h += '</div><p class="noprint-tip">练习纸可打印成 A4，也可复制链接发给家人；写完在这里逐字批改。</p>';
   document.getElementById('today').innerHTML = h;
 }
 
@@ -1031,10 +1042,24 @@ function hintOf(it){
   if(it.level===2) return '<span class="gd">'+esc(it.struct||'')+' · '+(it.strokes||'?')+' 画</span>';
   return '<span class="gd">只看拼音默写</span>';
 }
-function buildSheet(){
-  const due = dueList().sort((a,b)=>a.level-b.level);
+/* 练习纸数据打包进 URL（分享后对方无需本地数据也能生成同一张纸） */
+function packSheet(due, date){
+  const rows = due.map(it=>[it.char,it.pinyin,it.word,it.comp,it.struct,it.strokes,it.level,it.etype]);
+  const raw = JSON.stringify({ d:date||todayStr(), r:rows });
+  return btoa(unescape(encodeURIComponent(raw)));   // 中文安全 base64
+}
+function unpackSheet(code){
+  try{
+    const o = JSON.parse(decodeURIComponent(escape(atob(code))));
+    const items = (o.r||[]).map((r,i)=>normalizeItem({ id:i+1, char:r[0], pinyin:r[1], word:r[2], comp:r[3], struct:r[4], strokes:r[5], level:r[6], etype:r[7] }));
+    return { date:o.d||'', items:items };
+  }catch(e){ return null; }
+}
+function buildSheet(items, date){
+  const due = (items && items.length) ? items : dueList().sort((a,b)=>a.level-b.level);
   if(!due.length){ alert('今天没有到期的字'); return false; }
-  let h = '<div class="shead"><h2>每日错字练习</h2><div class="sd">日期：'+todayStr()+'　姓名：＿＿＿＿　支架级随掌握程度自动调整</div></div>';
+  const day = date || todayStr();
+  let h = '<div class="shead"><h2>每日错字练习</h2><div class="sd">日期：'+esc(day)+'　姓名：＿＿＿＿　支架级随掌握程度自动调整</div></div>';
   due.forEach(it=>{
     h += '<div class="grp"><div class="ghint"><span class="py">'+esc(it.pinyin)+'</span>　<b style="font-size:13pt">'+esc(it.word)+'</b>'
       + '　'+hintOf(it)+'</div><div class="cells">';
@@ -1043,11 +1068,62 @@ function buildSheet(){
     }
     h += '</div></div>';
   });
-  h += '<div class="noprint-tip" style="text-align:center">批改后回到错题本逐字点「写对了 / 写错了」</div>';
+  h += '<div class="noprint-tip" style="text-align:center">写完后拍照发回，或回到错字本逐字批改</div>';
   document.getElementById('sheet').innerHTML = h;
   return true;
 }
-function openSheet(){ if(buildSheet()){ document.body.classList.add('sheetmode'); setTimeout(()=>window.print(),150); } }
+/* 工具条：返回 / 复制分享链接 / 打印（打印时隐藏） */
+function renderSheetBar(code){
+  let bar = document.getElementById('sheetbar');
+  if(!bar){ bar = document.createElement('div'); bar.id='sheetbar'; bar.className='sheetbar noprint';
+            document.body.insertBefore(bar, document.getElementById('sheet')); }
+  bar.innerHTML = '<span class="sb-title">📄 今日练习纸 · A4</span>'
+    + '<span class="sb-tip">分享链接已含练习内容，对方打开即可打印</span>'
+    + '<span class="sb-acts">'
+    + '<button class="sb-back" onclick="exitSheet()">← 返回错字本</button>'
+    + '<button class="sb-copy" onclick="copySheetLink()">🔗 复制分享链接</button>'
+    + '<button class="sb-print" onclick="window.print()">🖨 打印 A4</button>'
+    + '</span>';
+  bar.dataset.code = code||'';
+}
+function exitSheet(){
+  document.body.classList.remove('sheetmode');
+  const bar = document.getElementById('sheetbar'); if(bar) bar.style.display='none';
+  const back = new URL(location.href);
+  back.searchParams.delete('sheet'); back.searchParams.delete('d');   // 保留 sharecode
+  history.replaceState(null,'',back.toString());
+  // 分享链接打开时应用未初始化，退出时补一次初始化
+  if(!window.__appReady){
+    document.querySelectorAll('.tab-bar .tab-btn').forEach(b=>{ b.onclick = ()=>activateTab(b.dataset.t); });
+    renderAll(); renderScan();
+    window.__appReady = true;
+  }
+  activateTab('today');
+}
+function sheetShareUrl(code){
+  const u = new URL(location.href);
+  u.searchParams.set('sheet','1');                 // 保留 sharecode 等原有参数
+  if(code) u.searchParams.set('d',code); else u.searchParams.delete('d');
+  u.searchParams.delete('tab');
+  return u.toString();
+}
+async function copySheetLink(){
+  const bar = document.getElementById('sheetbar');
+  const code = bar ? bar.dataset.code : '';
+  const url = sheetShareUrl(code);
+  try{ await navigator.clipboard.writeText(url); alert('分享链接已复制，发给家人即可打开并打印这张练习纸。'); }
+  catch(e){ prompt('复制下面的链接分享：', url); }
+}
+function openSheet(){
+  const due = dueList().sort((a,b)=>a.level-b.level);
+  if(!due.length){ alert('今天没有到期的字'); return; }
+  const code = packSheet(due, todayStr());
+  document.body.classList.add('sheetmode');
+  buildSheet(due, todayStr());
+  renderSheetBar(code);
+  history.replaceState(null,'',sheetShareUrl(code));
+  window.scrollTo(0,0);
+}
 
 /* ---------- 导入导出 ---------- */
 function exportData(){
@@ -1727,7 +1803,10 @@ function PHOTO_RESET(){
 
 if(new URLSearchParams(location.search).has('sheet')){
   document.body.classList.add('sheetmode');
-  buildSheet();
+  const shared = new URLSearchParams(location.search).get('d');
+  const packed = shared ? unpackSheet(shared) : null;
+  buildSheet(packed ? packed.items : null, packed ? packed.date : null);
+  renderSheetBar(shared || '');
 }else{
   const btns = document.querySelectorAll('.tab-bar .tab-btn');
   btns.forEach(b=>{
@@ -1735,6 +1814,7 @@ if(new URLSearchParams(location.search).has('sheet')){
   });
   renderAll();
   renderScan();   // 拍照识错页只渲染一次，避免批改操作时重置识别状态
+  window.__appReady = true;
   const wantTab = new URLSearchParams(location.search).get('tab');   // 支持 ?tab=scan / ?tab=about 直达
   if(wantTab) activateTab(wantTab);
 }
