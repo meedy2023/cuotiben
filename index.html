@@ -390,19 +390,21 @@ async function continueStartup(sessionArg){
   }
 }
 
-async function signIn(){
+async function signInWith(provider){
   try{
     const cloud = getCloud();
     if(!cloud) return alert('云同步组件未加载，请检查网络');
     setSyncBtn('☁️ 登录中…');
     const back = new URL(location.href); back.pathname = '/';
     for(const k of ['code','state','provider']) back.searchParams.delete(k);
-    const { data, error } = await cloud.auth.signInWithOAuth({ provider:'wechat', redirectTo: back.toString() });
+    const { data, error } = await cloud.auth.signInWithOAuth({ provider, redirectTo: back.toString() });
     if(error){ setSyncBtn('☁️ 未登录'); return alert('登录失败：'+error.message); }
     if(data && data.url) location.assign(data.url);   // 必须同标签页跳转
     else { setSyncBtn('☁️ 未登录'); alert('登录未返回跳转地址'); }
   }catch(e){ setSyncBtn('☁️ 未登录'); alert('登录异常：'+(e && e.message || e)); }
 }
+function signIn(){ return signInWith('wechat'); }          // 手机微信内为一键授权
+function signInWorkBuddy(){ return signInWith('workbuddy'); } // 电脑端一键登录，无需扫码
 
 async function signOut(){
   if(!confirm('退出登录后本机数据仍保留，但不再自动同步。确定退出？')) return;
@@ -447,7 +449,9 @@ function renderSyncDlg(){
   }else{
     body.innerHTML = '<p style="color:#666;font-size:13px;margin:0 0 14px">未登录时数据只存在这台设备的浏览器里，换设备或清缓存会丢失。登录后自动多设备同步。</p>'
       + '<div class="dlg-actions" style="grid-template-columns:1fr">'
-      + '<button class="about-btn primary" onclick="signIn()">使用微信登录</button></div>';
+      + '<button class="about-btn primary" onclick="signIn()">微信一键登录</button>'
+      + '<button class="about-btn" onclick="signInWorkBuddy()">WorkBuddy 账号登录</button></div>'
+      + '<p style="font-size:12px;color:#999;line-height:1.7;margin-top:10px">手机在微信里打开可一键登录；电脑上建议用 WorkBuddy 账号登录，无需扫码。</p>';
   }
 }
 
