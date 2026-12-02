@@ -459,21 +459,11 @@ function getCloud(){
   }
   return _cloud;
 }
-const SCAN_SYS_PROMPT = '你是小学语文听写批改助手。请严格按三步处理用户上传的照片：\n'
-  + '第一步（图片判别）：先判断这张照片是不是"小学生手写的汉字听写纸或作业"。如果它是风景、人物、物品、广告、聊天截图、印刷体的书本或试卷、空白纸、涂鸦、数学算式等——总之不是孩子手写的汉字听写/作业——不要找任何字，直接输出 {"errors":[],"skip":"这张图不是手写听写纸"}。绝对禁止从这类干扰图片里编造、猜测或硬凑错字。\n'
-  + '第二步（读懂红笔批改，关键）：很多照片是老师已用红笔批改过的作业。请先分辨红笔痕迹的含义：'
-  + '红色对勾（√）打在字上或旁边＝老师判定该字写对了，绝对不要报为错字；'
-  + '红色圆圈、叉号、划线划掉＝老师判定该字写错了，要重点检查；'
-  + '红色数字、日期（如"100""10.14"）是分数和日期，完全忽略。'
-  + '红笔线条不是汉字笔画，不要因为红勾穿过字就误认字写错了。\n'
-  + '第三步（只找真错字）：只看孩子用铅笔/黑笔手写的汉字，找出确实写错的（缺部件、多笔少笔、笔顺结构错误、形近写错、同音别字），'
-  + '结合上方拼音和词语上下文判断本来想写的正确汉字。'
-  + '铁律：凡被红勾判对的字一律不报；若整页都被打勾（全对）或没有任何写错的字，输出 {"errors":[]}。'
-  + '只对"没有被打勾、且确实写错"的字逐行逐字列出、宁可多列不要漏；完全看不清的跳过。\n'
-  + '输出要求：只输出 JSON，不要输出任何其他文字。错字格式：'
-  + '{"errors":[{"char":"正确的汉字（必须是单个汉字）","pinyin":"带声调拼音","word":"对应的词语","etype":"部件缺失|形近混淆|同音别字|笔顺/结构|其他",'
-  + '"comp":"部件组成提示，如:矛 + 木","struct":"上下结构/左右结构/半包围结构等","note":"错在哪里，一句话"}]}。'
-  + '非听写图输出 {"errors":[],"skip":"原因"}。没有错字输出 {"errors":[]}。';
+const SCAN_SYS_PROMPT = '小学生听写批改助手。三步处理照片，只输出JSON：\n'
+  + '①判别：非孩子手写的汉字听写/作业（风景、印刷卷、截图、广告等）→ {"errors":[],"skip":"原因"}，禁止编造。\n'
+  + '②红笔：红勾=写对，一律不报；红圈/叉/划线=写错，重点查；红笔数字日期忽略。全对输出 {"errors":[]}。\n'
+  + '③找错：只看没被判对的手写汉字，找确实写错的，结合拼音词语推正确字。\n'
+  + '格式：{"errors":[{"char":"正确单字","pinyin":"带调拼音","word":"词语","etype":"部件缺失|形近混淆|同音别字|笔顺/结构|其他","comp":"部件提示","struct":"结构","note":"错因一句话"}]}';
 /* 结果合法性过滤：AI 偶尔会返回词语/符号/空值，只保留单个汉字，杜绝脏数据混入核对列表 */
 function normalizeErrors(list){
   const HAN = /^[\u4e00-\u9fa5]$/;
@@ -663,7 +653,7 @@ function findCutRatios(img, W, H, landscape, n){
 }
 /* 读取照片：按长宽比智能切分——横版切左右、竖版切上下；
    切分点自动落在行间/列间空白处（不切断字），每侧再留8%重叠双保险；
-   近方形不切。每片缩放到长边≤1700px + JPEG0.75，减小上传体积。 */
+   近方形不切。每片缩放到长边≤1280px + JPEG0.72：视觉模型内部会降采样，更大的图只是徒增传输/推理耗时。 */
 function processPhoto(src){
   return new Promise((res,rej)=>{
     const img = new Image();
@@ -693,7 +683,7 @@ function processPhoto(src){
         for(let i=0;i<n;i++){
           const [lo,hi] = bounds[i];
           const span = hi-lo;                                    // 本片在长边方向的跨度
-          const k = Math.min(1, 1700/Math.max(span, shortSide)); // 每片长边≤1700px，不放大
+          const k = Math.min(1, 1280/Math.max(span, shortSide)); // 每片长边≤1280px，不放大（配合切分字仍够大）
           const pos = lo;                                        // 从 lo 开始截取
           const c = document.createElement('canvas');
           const ctx = c.getContext('2d');
@@ -705,7 +695,7 @@ function processPhoto(src){
             ctx.drawImage(img, 0, -Math.round(pos*k), Math.round(W*k), Math.round(H*k));
           }
           if(isBlankTile(c)){ c.width = 0; rej(new Error('DECODE_BLANK')); return; }   // 解码失败的黑图，直接报错不让它混进识别
-          tiles.push(c.toDataURL('image/jpeg',0.75));
+          tiles.push(c.toDataURL('image/jpeg',0.72));
           c.width = 0;   // 及时释放，避免手机内存压力
         }
         // 整张原图预览（缩略图/看大图用，长边≤1200px），切分过程对用户完全无感
@@ -756,37 +746,51 @@ async function scanPhoto(){
     if(!cloud) throw new Error('云服务组件未加载，请检查网络后刷新页面');
     const vision = await getVisionModel(cloud);
     if(!vision) throw new Error('当前环境没有可用的视觉模型');
-    /* 并发识别：5 路并行，多图/多切片时明显提速；单片失败不影响其余，且自动重试1次 */
-    const CONC = 5;
+    /* 并发识别：6 路并行；单片超时 45 秒硬截止（防慢请求挂死拖到 124 秒）；
+       非流式一次返回，省去逐块拼接开销；仅「解析失败」这类快速错误才重试，网络超时不重试（重试大概率还是超时，只会翻倍耗时）。 */
+    const CONC = 6;
+    const TIMEOUT_MS = 45000;
     const results = new Array(PHOTOS.length).fill(null);
     const fails = new Array(PHOTOS.length).fill(null);
     const totalGids = new Set(PHOTOS.map(p=>p.gid)).size;   // 原照片张数（切片不算新照片）
     let next = 0, doneN = 0;
-    setStatus(totalGids>1?('正在识别 0/'+totalGids+' 张照片（'+Math.min(CONC,PHOTOS.length)+' 路并行）…'):'正在识别，一般 10~30 秒…');
+    setStatus(totalGids>1?('正在识别 0/'+totalGids+' 张照片（'+Math.min(CONC,PHOTOS.length)+' 路并行）…'):'正在识别，一般 10~20 秒，最长 45 秒…');
+    const callOnce = async (i)=>{
+      const resp = await cloud.llm.chat.completions.create({
+        model: vision.id,
+        messages: [
+          { role:'system', content: SCAN_SYS_PROMPT },
+          { role:'user', content: [
+            { type:'image_url', image_url:{ url: PHOTOS[i].src } },
+            { type:'text', text:'按约定输出 JSON。' }
+          ]}
+        ],
+        response_format: { type:'json_object' }
+      });
+      let answer = '';
+      if(typeof resp === 'string') answer = resp;
+      else if(resp && typeof resp[Symbol.asyncIterator] === 'function'){
+        for await (const chunk of resp){ const d = chunk.choices[0] && chunk.choices[0].delta; if(d && d.content) answer += d.content; }
+      }else if(resp && resp.choices){
+        answer = (resp.choices[0] && (resp.choices[0].message?.content || resp.choices[0].text)) || '';
+      }
+      const data = extractJSON(answer);
+      if(!data || !Array.isArray(data.errors)){ const e = new Error('结果解析失败'); e.fast = true; throw e; }
+      return { errors: normalizeErrors(data.errors), skipped: !!data.skip };
+    };
     const recognizeOne = async (i)=>{
       let lastErr = null;
-      for(let attempt=0; attempt<2; attempt++){   // 网络抖动/偶发解析失败，自动重试1次
+      for(let attempt=0; attempt<2; attempt++){
         try{
-          let answer = '';
-          for await (const chunk of cloud.llm.chat.completions.create({
-            model: vision.id,
-            messages: [
-              { role:'system', content: SCAN_SYS_PROMPT },
-              { role:'user', content: [
-                { type:'image_url', image_url:{ url: PHOTOS[i].src } },
-                { type:'text', text:'请先判断这是不是小学生手写听写纸：不是就输出 {"errors":[],"skip":"原因"}；是就识别其中错字，按约定格式输出 JSON。' }
-              ]}
-            ],
-            stream: true,
-            response_format: { type:'json_object' }
-          })){
-            const d = chunk.choices[0] && chunk.choices[0].delta;
-            if(d && d.content) answer += d.content;
-          }
-          const data = extractJSON(answer);
-          if(!data || !Array.isArray(data.errors)) throw new Error('结果解析失败');
-          return { errors: normalizeErrors(data.errors), skipped: !!data.skip };
-        }catch(err){ lastErr = err; }
+          // 45 秒硬超时：慢请求不再无限等待。Promise.race 保证超时后立刻放行，避免单片拖垮整批。
+          return await Promise.race([
+            callOnce(i),
+            new Promise((_,rej)=>setTimeout(()=>rej(new Error('单片超时')), TIMEOUT_MS))
+          ]);
+        }catch(err){
+          lastErr = err;
+          if(!err.fast) break;   // 网络/超时类错误不重试，避免耗时翻倍
+        }
       }
       throw lastErr || new Error('识别失败');
     };
