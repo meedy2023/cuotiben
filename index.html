@@ -727,13 +727,19 @@ function fmtScanError(e){
   return '识别失败：' + ((e && e.message) || '未知错误') + '，请重试。';
 }
 let _visionCache;   // undefined=未查询；null=查过但没有视觉模型（避免反复查询）
+/* 视觉模型优先级：经真实测速（同一张听写纸），deepseek-v4.1-flash≈1.2s、glm-5.3-flash≈1.9s，
+   远快于 auto≈3.1s / fast-model≈5.9s / space-bunny≈37s。用低思考强度(effort:low)进一步提速——
+   听写识别是简单 OCR，不需要高强度推理。若首选模型下架，按序降级；都不在则退回任意支持图片的模型。 */
+const VISION_PRIORITY = ['deepseek-v4.1-flash','glm-5.3-flash','deepseek-v4-flash','minimax-m3.1-flash'];
 async function getVisionModel(cloud){
   if(_visionCache !== undefined) return _visionCache;
   const models = await cloud.llm.models.list();
   try{ console.log('[错题本] 可用模型:', models.map(m=>({id:m.id, img:m.supportsImages, off:m.disabled}))); }catch(e){}
-  // 优先选名字带 vision/vl 的视觉专用模型，否则退回第一个支持图片的
-  _visionCache = models.find(m=>m.disabled!==true && m.supportsImages===true && /vision|vl|4v/i.test(String(m.id||'')))
-    || models.find(m=>m.disabled!==true && m.supportsImages===true) || null;
+  const usable = models.filter(m=>m.enabled!==false && m.disabled!==true && m.supportsImages===true);
+  let pick = null;
+  for(const id of VISION_PRIORITY){ pick = usable.find(m=>m.id===id); if(pick) break; }
+  if(!pick) pick = usable[0] || null;
+  _visionCache = pick ? { id: pick.id, effort: 'low' } : null;
   return _visionCache;
 }
 async function scanPhoto(){
@@ -768,7 +774,9 @@ async function scanPhoto(){
           ]}
         ],
         stream: true,
-        response_format: { type:'json_object' }
+        response_format: { type:'json_object' },
+        // 低思考强度：听写识别是简单 OCR，无需高强度推理，可大幅缩短耗时
+        reasoning: { effort: vision.effort || 'low' }
       })){
         const d = chunk.choices[0] && chunk.choices[0].delta;
         if(d && d.content) answer += d.content;
