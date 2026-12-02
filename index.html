@@ -415,8 +415,7 @@ async function continueStartup(sessionArg){
   }
   if(ensureUid(DATA)) localStorage.setItem(KEY, JSON.stringify(DATA));
   if(SYNC_SESSION){
-    setSyncUI('syncing');
-    await pullCloud();          // 启动即拉取，合并到本地
+    await syncAll();            // 启动即同步：读+写并发，一次往返完成
   }else{
     setSyncUI('off');
   }
@@ -564,7 +563,7 @@ function renderSyncDlg(){
   }
 }
 
-async function manualSync(){ await pullCloud(); await pushLocal(DATA); renderSyncDlg(); setSyncUI('done', new Date().toLocaleTimeString()); }
+async function manualSync(){ await syncAll(); renderSyncDlg(); }
 
 /* 首次启用：把本机全部错字上传（即使云端已有旧副本，也以本机为准） */
 async function uploadAll(){
@@ -594,16 +593,8 @@ function payloadOf(x){
   };
 }
 
-/* 下载：拉取云端所有行，按 uid 合并。hist 按日期去重合并，一次打卡都不丢 */
-async function pullCloud(force){
-  if(!SYNC_SESSION || syncing) return;
-  syncing = true;
-  try{
-    setSyncUI('syncing');
-    const cloud = getCloud();
-    const { data, error } = await cloud.database.from(SYNC_TABLE).select('*');
-    if(error) throw error;
-    const rows = Array.isArray(data) ? data : [];
+/* 合并云端行到 DATA（纯计算，无网络/无状态），供 pullCloud 与并发 syncAll 复用 */
+function applyCloudRows(rows, force){
     const cloudMap = {};
     rows.forEach(r=>{ if(r && r.uid && !r.deleted) cloudMap[r.uid] = r; });
     let changed = false;
@@ -649,8 +640,23 @@ async function pullCloud(force){
         changed = true;
       });
     }
-    if(changed){ localStorage.setItem(KEY, JSON.stringify(DATA)); renderDataOnly(); }
+    return changed;
+}
+
+/* 下载包装：拉取 + 合并 + 收尾状态 */
+async function pullCloud(force){
+  if(!SYNC_SESSION || syncing) return;
+  syncing = true;
+  try{
+    setSyncUI('syncing');
+    const cloud = getCloud();
+    const { data, error } = await cloud.database.from(SYNC_TABLE).select('uid,payload,updated_ms,deleted');
+    if(error) throw error;
+    const rows = Array.isArray(data) ? data : [];
+    const changed = applyCloudRows(rows, force);
+    if(changed || force){ localStorage.setItem(KEY, JSON.stringify(DATA)); renderDataOnly(); }
     setSyncMeta({ last: Date.now() });
+    if(!force) setSyncUI('done', new Date().toLocaleTimeString());
   }catch(e){
     console.warn('pullCloud', e);
     setSyncUI('error');
@@ -677,11 +683,8 @@ function mergeHist(a, b){
   return out.sort((x,y)=> String(x.d||x.date||'').localeCompare(String(y.d||y.date||'')));
 }
 
-/* 上传：逐字 upsert（同 owner+uid 冲突则更新），带墓碑 */
-async function pushLocal(d, force){
-  if(!SYNC_SESSION || syncing) return;
-  const cloud = getCloud();
-  if(!cloud) return;
+/* 构造上传行（纯计算，无网络/无状态） */
+function buildPushRows(d){
   const now = Date.now();
   const deletedUids = (syncMeta().deletedUids)||[];
   const rows = (d||[]).map(x=>{
@@ -689,21 +692,59 @@ async function pushLocal(d, force){
     if(!x.updated_ms) x.updated_ms = now;
     return { uid:x.uid, payload:payloadOf(x), updated_ms:x.updated_ms, deleted:false };
   });
-  // 墓碑：本机已删除、云端可能还存在的字
   deletedUids.forEach(u=>{ rows.push({ uid:u, payload:{}, updated_ms:now, deleted:true }); });
+  return rows;
+}
+/* 网络上传：一次 upsert 全部（原 5 条一批串行 → 并发单次），大幅减少往返 */
+async function pushRowsNet(rows){
+  if(!rows.length) return;
+  const cloud = getCloud();
+  if(!cloud) return;
+  const BATCH = 100;   // 家庭数据量远小于此，通常一次请求搞定
+  for(let i=0;i<rows.length;i+=BATCH){
+    const { error } = await cloud.database.from(SYNC_TABLE).upsert(rows.slice(i,i+BATCH), { onConflict:'owner_id,uid' });
+    if(error) throw error;
+  }
+}
+/* 上传包装 */
+async function pushLocal(d, force){
+  if(!SYNC_SESSION || syncing) return;
+  const rows = buildPushRows(d);
   if(!rows.length) return;
   syncing = true;
   try{
     setSyncUI('syncing');
-    for(let i=0;i<rows.length;i+=5){
-      const batch = rows.slice(i,i+5);
-      const { error } = await cloud.database.from(SYNC_TABLE).upsert(batch, { onConflict:'owner_id,uid' });
-      if(error) throw error;
-    }
+    await pushRowsNet(rows);
     setSyncMeta({ last: Date.now(), deletedUids: [] });
     setSyncUI('done', new Date().toLocaleTimeString());
   }catch(e){
     console.warn('pushLocal', e);
+    setSyncUI('error');
+  }finally{ syncing = false; }
+}
+
+/* ---------- 并发同步：启动时读+写同时发出，一次往返完成（保持登录后立即同步） ---------- */
+async function syncAll(){
+  if(!SYNC_SESSION || syncing) return;
+  syncing = true;
+  setSyncUI('syncing');
+  try{
+    const cloud = getCloud();
+    if(!cloud) throw new Error('云组件未加载');
+    // 数据快照：上传用当前本地状态，不受随后 pull 合并影响
+    const rows = buildPushRows(DATA.slice());
+    // 读（SELECT）与写（UPSERT）并发发起，不再串行等待
+    const readP = cloud.database.from(SYNC_TABLE).select('uid,payload,updated_ms,deleted');
+    const writeP = rows.length ? pushRowsNet(rows) : Promise.resolve();
+    const [readRes] = await Promise.all([readP, writeP]);
+    if(readRes && readRes.error) throw readRes.error;
+    const rowsIn = Array.isArray(readRes && readRes.data) ? readRes.data : [];
+    const changed = applyCloudRows(rowsIn, false);
+    if(changed){ localStorage.setItem(KEY, JSON.stringify(DATA)); renderDataOnly(); }
+    setSyncMeta({ last: Date.now(), deletedUids: [] });
+    setSyncUI('done', new Date().toLocaleTimeString());
+  }catch(e){
+    console.warn('syncAll', e);
     setSyncUI('error');
   }finally{ syncing = false; }
 }
