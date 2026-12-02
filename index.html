@@ -909,7 +909,9 @@ function delChar(id){
 /* 一键清空全部错字：二次确认 + 建议先备份，防误删 */
 function clearAllChars(){
   if(!DATA.length) return;
-  if(!confirm('确定清空全部 '+DATA.length+' 个错字吗？\n\n复习进度会一起删除，且无法撤销。建议先到「说明」页导出数据备份。')) return;
+  if(!confirm('⚠️ 即将清空全部 '+DATA.length+' 个错字！\n\n复习进度会一起删除，无法撤销。建议先到「说明」页导出数据备份。\n\n确定要继续吗？')) return;
+  const ans = window.prompt('为防止误操作，请输入「清空」两个字确认（输入其他内容将取消）：');
+  if((ans||'').trim() !== '清空'){ alert('已取消，未删除任何错字。'); return; }
   DATA.forEach(x=>tombstone(x.uid || ('c'+x.id)));
   DATA = []; save(DATA); renderAll();
 }
@@ -1739,7 +1741,7 @@ function renderManageList(){
     + '<b>全部错字（'+DATA.length+'）</b>'
     + '<span style="display:flex;gap:8px;flex-wrap:wrap">'
     + (dupCnt?'<button class="b-sm ghost btns" style="color:#1D9E75;border-color:#1D9E75" onclick="dedupeChars()">🔀 去除重复（'+dupCnt+'）</button>':'')
-    + (DATA.length?'<button class="b-sm ghost btns" style="color:#A32D2D;border-color:#E24B4A" onclick="clearAllChars()">🗑 一键清空全部</button>':'')
+    + (DATA.length?'<button class="b-sm ghost btns" style="color:#999;background:transparent;border:1px solid #e0e0e0" onclick="clearAllChars()">清空全部</button>':'')
     + '</span></div><div class="table-wrap"><table style="margin-top:6px"><tr>'
     + '<th>字</th><th>拼音/词</th><th>错因</th><th>支架级</th><th>记忆进度</th><th>到期</th><th>对/错史</th><th></th></tr>';
   DATA.forEach(it=>{
