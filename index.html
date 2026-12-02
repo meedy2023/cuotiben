@@ -869,7 +869,7 @@ async function scanPhoto(){
     const fails = new Array(PHOTOS.length).fill(null);
     const totalGids = new Set(PHOTOS.map(p=>p.gid)).size;   // 原照片张数（切片不算新照片）
     let next = 0, doneN = 0;
-    setStatus(totalGids>1?('正在识别 0/'+totalGids+' 张照片（'+Math.min(CONC,PHOTOS.length)+' 路并行）…'):'正在识别，一般 10~20 秒，最长 45 秒…');
+    setStatus(totalGids>1?('正在识别 0/'+totalGids+' 张照片…'):'正在识别，一般 10~20 秒，最长 45 秒…');
     const callOnce = async (i)=>{
       let answer = '';
       // 注意：本云服务强制要求 stream:true（非流式会被服务端拒绝），必须流式读取
