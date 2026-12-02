@@ -404,7 +404,6 @@ async function signInWith(provider){
   }catch(e){ setSyncBtn('☁️ 未登录'); alert('登录异常：'+(e && e.message || e)); }
 }
 function signIn(){ return signInWith('wechat'); }          // 微信网页登录（平台统一扫码）
-function signInWorkBuddy(){ return signInWith('workbuddy'); } // WorkBuddy 账号登录
 
 /* ---------- 手机号验证码登录：手机免扫码的唯一方式，无需WorkBuddy账号 ---------- */
 let PENDING_PHONE_OTP = null;
@@ -519,9 +518,8 @@ function renderSyncDlg(){
       + '<button class="about-btn primary" type="button" onclick="submitPhoneLogin()" style="width:100%;margin-top:8px">✔ 登录 / 注册</button>'
       + '<div id="phone_tip" style="font-size:12px;color:#C0392B;margin-top:6px;min-height:17px"></div>'
       + '</div>'
-      + '<div class="dlg-actions" style="grid-template-columns:repeat(2,1fr);margin-top:8px">'
-      + '<button class="about-btn" onclick="signIn()">微信登录（需扫码）</button>'
-      + '<button class="about-btn" onclick="signInWorkBuddy()">WorkBuddy 账号</button></div>'
+      + '<div class="dlg-actions" style="grid-template-columns:1fr;margin-top:8px">'
+      + '<button class="about-btn" onclick="signIn()">微信登录（需扫码）</button></div>'
       + '<p style="font-size:12px;color:#999;line-height:1.7;margin-top:10px">手机号登录无需注册、无需扫码，收短信验证码即可；微信登录在当前平台统一走扫码，手机电脑都一样。</p>';
   }
 }
