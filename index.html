@@ -67,6 +67,14 @@
                  background:var(--grad); color:#fff; transition:all .15s; }
   .btn-primary:disabled { opacity:.45; cursor:not-allowed; }
   .btn-primary:not(:disabled):active { transform:scale(.97); }
+  /* ---------- 说明页 ---------- */
+  .about-sec-title { display:block; font-size:14px; font-weight:600; color:#333; margin:18px 0 8px; }
+  .about-tip { font-size:12.5px; color:#8a8fa8; line-height:1.8; margin-top:6px; }
+  .about-actions { display:grid; grid-template-columns:repeat(auto-fit,minmax(96px,1fr)); gap:10px; margin-top:10px; }
+  .about-btn { min-height:44px; padding:8px 6px; border:none; border-radius:12px; background:var(--pri-soft); color:var(--pri);
+               font-size:13px; font-weight:600; cursor:pointer; white-space:nowrap; transition:all .15s; }
+  .about-btn.primary { background:var(--grad); color:#fff; box-shadow:0 3px 10px rgba(108,99,255,.3); }
+  .about-btn:active { transform:scale(.96); filter:brightness(.96); }
   .table-wrap { width:100%; max-width:100%; overflow-x:auto; -webkit-overflow-scrolling:touch; }
   table { width:100%; border-collapse:collapse; font-size:13px; }
   th,td { padding:7px 4px; border-bottom:1px solid #eef0f8; text-align:left; }
@@ -229,7 +237,7 @@
 </div>
 
 <div class="container app noprint">
-  <div class="sub">艾宾浩斯六轮复习：次日 → 隔2天 → 隔4天 → 隔7天 → 隔15天 → 隔30天 · 错 1 次回到第 1 轮 · 撑满 6 轮进长期记忆（🎓）</div>
+  <div class="sub" id="subtip">艾宾浩斯六轮复习：次日 → 隔2天 → 隔4天 → 隔7天 → 隔15天 → 隔30天 · 错 1 次回到第 1 轮 · 撑满 6 轮进长期记忆（🎓）</div>
 
   <div class="tab-bar">
     <button class="tab-btn active" data-t="today"><span class="ico">📝</span><span>今日练习</span></button>
@@ -243,44 +251,28 @@
   <div id="stats" style="display:none"></div>
   <div id="about" style="display:none">
     <div class="card">
-      <b>使用流程</b>
-      <p style="font-size:13px;line-height:1.9;margin-top:6px">
-      ① 孩子听写或作业批改后，家长在「错字管理」手动录入，或用「📷 拍照识错」拍下听写照片，AI 自动识别错字、确认后一键录入；<br>
-      ② 点「生成今日练习纸」，打印 A4，孩子照各字的支架提示书写；<br>
-      ③ 写完回来逐字点「写对了 / 写错了」——每撑过一轮支架自动撤一级，错 1 次记忆周期重置、明天重来；<br>
-      ④ 每天只出现到期的字，一般 3~5 个，5 分钟内完成。
+      <b>怎么用</b>
+      <p class="about-tip">
+        ① 拍照识错（相册可多选）或手动录入错字，AI 识别后由家长核对再加入；<br>
+        ② 生成练习纸打印，孩子按支架提示书写；<br>
+        ③ 回来逐字批改打卡，系统按遗忘曲线自动安排复习。
       </p>
-      <b style="display:block;margin-top:10px">支架四级</b>
-      <p style="font-size:13px;line-height:1.9;margin-top:6px">
-      L0 描红（浅灰整字）→ L1 部件填空（给"矛"补"木"）→ L2 结构提示（上下结构·9画）→ L3 独立默写（只给拼音）
-      </p>
-      <b style="display:block;margin-top:10px">艾宾浩斯六轮复习</b>
-      <p style="font-size:13px;line-height:1.9;margin-top:6px">
-      每个错字按遗忘曲线安排 6 轮复习：<b>第1轮次日 → 第2轮隔2天 → 第3轮隔4天 → 第4轮隔7天 → 第5轮隔15天 → 第6轮隔30天</b>。
-      每撑过一轮，支架自动撤一级（描红逐步变默写）；任何一轮写错，记忆周期立即重置——回到第 1 轮、支架加回一级、明天重来。
-      撑满 6 轮 🎓 毕业，字进入长期记忆，不再占用每日复习名额。每天打开就是当天到期的字，一般 3~5 个，5 分钟内完成。
-      </p>
-      <b style="display:block;margin-top:10px">数据备份</b>
-      <p style="font-size:13px;margin-top:6px">
-        <button class="btns b-sm ghost" onclick="exportData()">导出数据(JSON)</button>
-        <input type="file" id="impfile" accept=".json" style="display:none" onchange="importData(this)">
-        <button class="btns b-sm ghost" onclick="document.getElementById('impfile').click()">导入数据</button>
-        <span style="color:#999">　未登录时数据只在本机浏览器；登录后自动多设备同步。</span>
-      </p>
-      <b style="display:block;margin-top:10px">云同步（多设备）</b>
-      <p style="font-size:13px;line-height:1.9;margin-top:6px">
-        <span id="sync_info">尚未登录，当前数据仅保存在本机。</span>
-        <button class="btns b-sm ghost" onclick="openSync()">管理云同步</button>
-      </p>
-      <p style="font-size:12px;color:#999;line-height:1.7;margin-top:4px">
-        登录后：手机拍照录入、平板复习打卡会自动互相同步；没网时照常用，联网后自动补传。首次登录可选「上传本机数据」或「用云端覆盖」。
-      </p>
-      <b style="display:block;margin-top:10px">拍照识错</b>
-      <p style="font-size:13px;line-height:1.9;margin-top:6px">
-      拍下孩子的听写纸/作业（也可从相册一次多选、批量识别），AI 视觉模型会找出写错的字，并给出拼音、词语、错因和部件提示。
-      识别结果会先列出来让你核对、修改，确认无误才加入错题本——AI 可能认错字，家长把关很重要。
-      识别需要联网，照片只在识别时使用，不会被保存。
-      </p>
+
+      <b class="about-sec-title">四级支架</b>
+      <p class="about-tip">L0 描红 → L1 部件填空 → L2 结构提示 → L3 独立默写。每过一轮自动撤一级，写错则加回一级。</p>
+
+      <b class="about-sec-title">复习节奏</b>
+      <p class="about-tip">按 1、2、4、7、15、30 天六轮复习，满 6 轮毕业；每天到期约 3~5 个字，5 分钟完成。</p>
+
+      <b class="about-sec-title">数据与安全</b>
+      <div class="about-actions">
+        <button class="about-btn" onclick="exportData()">📤 导出备份</button>
+        <button class="about-btn" onclick="document.getElementById('impfile').click()">📥 导入备份</button>
+        <button class="about-btn primary" onclick="openSync()">☁️ 云同步</button>
+      </div>
+      <input type="file" id="impfile" accept=".json" style="display:none" onchange="importData(this)">
+      <p class="about-tip" id="sync_info">尚未登录，当前数据仅保存在本机。</p>
+      <p class="about-tip">登录后多设备自动同步；照片只在识别时使用，不会被保存。</p>
     </div>
   </div>
 </div>
@@ -1420,6 +1412,8 @@ function activateTab(t){
   document.querySelectorAll('.tab-bar .tab-btn').forEach(x=>x.classList.toggle('active', x.dataset.t===t));
   const hb = document.getElementById('helpbtn');
   if(hb) hb.classList.toggle('on', t==='about');
+  const st = document.getElementById('subtip');
+  if(st) st.style.display = (t==='about')?'none':'';   // 说明页已含复习节奏，隐藏顶部副标题避免重复
   ['today','manage','scan','stats','about'].forEach(v=>{
     document.getElementById(v).style.display = (v===t)?'':'none';
   });
