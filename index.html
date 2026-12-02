@@ -463,7 +463,34 @@ const SCAN_SYS_PROMPT = '小学生听写批改助手。三步处理照片，只�
   + '①判别：非孩子手写的汉字听写/作业（风景、印刷卷、截图、广告等）→ {"errors":[],"skip":"原因"}，禁止编造。\n'
   + '②红笔：红勾=写对，一律不报；红圈/叉/划线=写错，重点查；红笔数字日期忽略。全对输出 {"errors":[]}。\n'
   + '③找错：只看没被判对的手写汉字，找确实写错的，结合拼音词语推正确字。\n'
+  + '铁律：char 填孩子本该写的【正确字】，绝不是他写错的那个字形本身！char 必须能在 word 词语里找到；note 里写"应为X"时 char 就必须=X，pinyin 要用正确字的读音。\n'
   + '格式：{"errors":[{"char":"正确单字","pinyin":"带调拼音","word":"词语","etype":"部件缺失|形近混淆|同音别字|笔顺/结构|其他","comp":"部件提示","struct":"结构","note":"错因一句话"}]}';
+/* 一致性校正：AI 有时在 note 里推理出了正确字，却把孩子写错的那个字形填进 char
+   （实测案例：char=帜 / word=帆船 / note="拼音是fàn，应为帆"）。
+   用 note 里的"应为X"交叉验证后覆盖 char，并同步拼音，避免把错字本身收进错题本。 */
+function reconcileChar(it){
+  const note = it.note || '', word = it.word || '';
+  const pats = [
+    /应为[\s'"“”]*([\u4e00-\u9fa5])/,
+    /正确字?(?:是|为)[\s'"“”]*([\u4e00-\u9fa5])/,
+    /本应(?:是|为|写)[\s'"“”]*([\u4e00-\u9fa5])/,
+    /应该(?:是|写)[\s'"“”]*([\u4e00-\u9fa5])/,
+    /应写([\u4e00-\u9fa5])/,
+    /该写([\u4e00-\u9fa5])/
+  ];
+  let want = null;
+  for(const p of pats){ const m = note.match(p); if(m){ want = m[1]; break; } }
+  if(want && want !== it.char){
+    // 交叉验证：want 应在词语里，且当前 char 不在词语里（错字本身通常不在正确词里）
+    const crossOK = word ? (word.indexOf(want)>=0 && word.indexOf(it.char)<0) : true;
+    if(crossOK){
+      it.char = want;
+      const pm = note.match(/(?:拼音|读音|读作|应读|正确读音)(?:是|为)?[\s'"“”]*([a-züàáǎāèéěēìíǐīòóǒōùúǔūǖǘǚǜ]+)/i);
+      if(pm) it.pinyin = pm[1];
+    }
+  }
+  return it;
+}
 /* 结果合法性过滤：AI 偶尔会返回词语/符号/空值，只保留单个汉字，杜绝脏数据混入核对列表 */
 function normalizeErrors(list){
   const HAN = /^[\u4e00-\u9fa5]$/;
@@ -473,7 +500,7 @@ function normalizeErrors(list){
     if(!x || typeof x!=='object') return;
     const ch = String(x.char||'').trim();
     if(!HAN.test(ch)) return;   // 只要单个汉字：过滤词语、标点、表情、空值、幻觉串
-    out.push({
+    const obj = {
       char: ch,
       pinyin: String(x.pinyin||'').trim().slice(0,12),
       word: String(x.word||'').trim().slice(0,30),
@@ -481,7 +508,9 @@ function normalizeErrors(list){
       comp: String(x.comp||'').trim().slice(0,40),
       struct: String(x.struct||'').trim().slice(0,20),
       note: String(x.note||'').trim().slice(0,80)
-    });
+    };
+    reconcileChar(obj);
+    out.push(obj);
   });
   return out;
 }
