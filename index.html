@@ -345,6 +345,18 @@ function setSyncInfo(html){
   const el = document.getElementById('sync_info');
   if(el) el.innerHTML = html;
 }
+/* 登录身份显示：微信/WorkBuddy 有 name 显示昵称；手机号登录无 name，显示脱敏手机号 */
+function maskPhone(p){
+  const s = String(p||'').replace(/\D/g,'');
+  return s.length===11 ? s.slice(0,3)+'****'+s.slice(7) : '';
+}
+function sessionLabel(){
+  const u = SYNC_SESSION && SYNC_SESSION.user;
+  if(!u) return '';
+  if(u.name) return u.name;
+  const raw = u.raw || {};
+  return maskPhone(u.phone || raw.phone_number || raw.phone || syncMeta().phone);
+}
 
 /* ---------- 微信登录 ---------- */
 async function restoreAuth(){
@@ -379,9 +391,10 @@ async function continueStartup(sessionArg){
   }
   if(ensureUid(DATA)) localStorage.setItem(KEY, JSON.stringify(DATA));
   if(SYNC_SESSION){
-    setSyncBtn('☁️ 已同步', 'on');
-    const m = syncMeta();
-    setSyncInfo('已登录' + (SYNC_SESSION.user && SYNC_SESSION.user.name ? '（'+esc(SYNC_SESSION.user.name)+'）' : '') +
+  setSyncBtn('☁️ 已同步', 'on');
+  const m = syncMeta();
+  const label = sessionLabel();
+  setSyncInfo('已登录' + (label ? '（'+esc(label)+'）' : '') +
       '，数据自动多设备同步。' + (m.last ? '上次同步：'+new Date(m.last).toLocaleString() : '正在首次同步…'));
     await pullCloud();          // 启动即拉取，合并到本地
   }else{
@@ -459,6 +472,7 @@ async function submitPhoneLogin(){
       isExistingUser: pending.isExistingUser, token: code
     });
     if(completed.error){ setPhoneTip('登录失败：'+completed.error.message); return; }
+    setSyncMeta({ phone: pending.phone });   // 缓存手机号，供登录后显示脱敏号码
     PENDING_PHONE_OTP = null;
     clearInterval(phoneResendTimer);
     setPhoneTip('登录成功', true);
@@ -473,6 +487,7 @@ async function signOut(){
   if(!confirm('退出登录后本机数据仍保留，但不再自动同步。确定退出？')) return;
   try{ const cloud = getCloud(); if(cloud) await cloud.auth.signOut(); }catch(e){}
   SYNC_SESSION = null;
+  setSyncMeta({ phone: '' });
   setSyncBtn('☁️ 未登录');
   setSyncInfo('尚未登录，当前数据仅保存在本机。');
   renderSyncDlg();                                  // 刷新弹窗为未登录状态，避免残留"已登录"
@@ -501,7 +516,7 @@ function renderSyncDlg(){
   const body = document.getElementById('syncdlg_body'); if(!body) return;
   const m = syncMeta();
   if(SYNC_SESSION){
-    const name = (SYNC_SESSION.user && SYNC_SESSION.user.name) || '已登录用户';
+    const name = sessionLabel() || '已登录用户';
     body.innerHTML = '<p style="color:#1D9E75;margin:0 0 10px">✓ 已登录：' + esc(name) + '</p>'
       + '<p style="color:#666;font-size:13px;margin:0 0 14px">上次同步：' + (m.last ? new Date(m.last).toLocaleString() : '尚未完成') + '。手机与平板的数据会自动互相同步。</p>'
       + '<div class="dlg-actions">'
