@@ -28,6 +28,14 @@
               white-space:nowrap; transition:all .15s; }
   .help-btn:active { transform:scale(.95); }
   .help-btn.on { background:#fff; color:var(--pri); border-color:#fff; }
+  @keyframes syncPulse { 0%,100%{opacity:1} 50%{opacity:.6} }
+  .help-btn.busy { background:#fff; color:var(--pri); border-color:#fff; animation:syncPulse 1.2s ease-in-out infinite; }
+  .help-btn.err { background:#e74c3c; color:#fff; border-color:#e74c3c; }
+  .dlg-state { font-size:13px; font-weight:600; padding:9px 12px; border-radius:10px; margin:0 0 12px; }
+  .dlg-state.state-off { background:#f4f4f8; color:#888; }
+  .dlg-state.state-syncing { background:#eef4ff; color:#3b6fd4; }
+  .dlg-state.state-done { background:#eaf8f0; color:#1a7f55; }
+  .dlg-state.state-error { background:#fdeaea; color:#c93a3a; }
   /* ---------- 容器 ---------- */
   .container { max-width:480px; margin:0 auto; padding:0 16px 90px; }
   .sub { font-size:12px; color:#8a8fa8; line-height:1.7; margin:14px 2px 12px; }
@@ -77,6 +85,7 @@
   .about-btn:active { transform:scale(.96); filter:brightness(.96); }
   .dlg-actions { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; }
   .about-btn.danger { background:#fdeaea; color:#c93a3a; }
+  .about-btn.warn { background:#fff3e6; color:#c4701a; }
   .dlg-close { width:32px; height:32px; border:none; border-radius:50%; background:var(--pri-soft); color:#666;
                font-size:20px; line-height:1; cursor:pointer; transition:all .15s; }
   .dlg-close:active { transform:scale(.9); }
@@ -341,6 +350,21 @@ function setSyncBtn(text, cls){
   const b = document.getElementById('syncbtn');
   if(b){ b.textContent = text; b.className = 'help-btn' + (cls ? ' ' + cls : ''); }
 }
+/* 统一同步状态：一处调用，顶栏按钮 + 弹窗状态条 + 说明页三处同步更新 */
+let syncState = 'off';
+function setSyncUI(state, timeStr){
+  const cfg = {
+    off:     { btn:'☁️ 未登录',   cls:'',     text:'尚未登录，数据仅保存在本机。' },
+    syncing: { btn:'🔄 同步中…',  cls:'busy',  text:'正在同步，请稍候…' },
+    done:    { btn:'☁️ 已同步',   cls:'on',    text:'已同步' + (timeStr ? ' · '+timeStr : '') + '，数据自动多设备同步。' },
+    error:   { btn:'⚠ 同步失败',  cls:'err',   text:'同步失败，请检查网络后点「立即同步」重试。' }
+  }[state] || cfg.off;
+  setSyncBtn(cfg.btn, cfg.cls);
+  setSyncInfo(cfg.text);
+  const st = document.getElementById('dlg_state');
+  if(st){ st.textContent = cfg.text; st.className = 'dlg-state state-' + state; }
+  syncState = state;
+}
 function setSyncInfo(html){
   const el = document.getElementById('sync_info');
   if(el) el.innerHTML = html;
@@ -391,15 +415,10 @@ async function continueStartup(sessionArg){
   }
   if(ensureUid(DATA)) localStorage.setItem(KEY, JSON.stringify(DATA));
   if(SYNC_SESSION){
-  setSyncBtn('☁️ 已同步', 'on');
-  const m = syncMeta();
-  const label = sessionLabel();
-  setSyncInfo('已登录' + (label ? '（'+esc(label)+'）' : '') +
-      '，数据自动多设备同步。' + (m.last ? '上次同步：'+new Date(m.last).toLocaleString() : '正在首次同步…'));
+    setSyncUI('syncing');
     await pullCloud();          // 启动即拉取，合并到本地
   }else{
-    setSyncBtn('☁️ 未登录');
-    setSyncInfo('尚未登录，当前数据仅保存在本机。');
+    setSyncUI('off');
   }
 }
 
@@ -407,14 +426,14 @@ async function signInWith(provider){
   try{
     const cloud = getCloud();
     if(!cloud) return alert('云同步组件未加载，请检查网络');
-    setSyncBtn('☁️ 登录中…');
+    setSyncUI('syncing');
     const back = new URL(location.href); back.pathname = '/';
     for(const k of ['code','state','provider']) back.searchParams.delete(k);
     const { data, error } = await cloud.auth.signInWithOAuth({ provider, redirectTo: back.toString() });
-    if(error){ setSyncBtn('☁️ 未登录'); return alert('登录失败：'+error.message); }
+    if(error){ setSyncUI('off'); return alert('登录失败：'+error.message); }
     if(data && data.url) location.assign(data.url);   // 必须同标签页跳转
-    else { setSyncBtn('☁️ 未登录'); alert('登录未返回跳转地址'); }
-  }catch(e){ setSyncBtn('☁️ 未登录'); alert('登录异常：'+(e && e.message || e)); }
+    else { setSyncUI('off'); alert('登录未返回跳转地址'); }
+  }catch(e){ setSyncUI('off'); alert('登录异常：'+(e && e.message || e)); }
 }
 function signIn(){ return signInWith('wechat'); }          // 微信网页登录（平台统一扫码）
 
@@ -477,7 +496,7 @@ async function submitPhoneLogin(){
     clearInterval(phoneResendTimer);
     setPhoneTip('登录成功', true);
     const dlg = document.getElementById('syncdlg'); if(dlg) dlg.style.display = 'none';
-    setSyncBtn('☁️ 同步中…');
+    setSyncUI('syncing');
     await continueStartup(completed.data);
     renderSyncDlg();
   }catch(e){ setPhoneTip('登录异常：'+(e && e.message || e)); }
@@ -488,8 +507,7 @@ async function signOut(){
   try{ const cloud = getCloud(); if(cloud) await cloud.auth.signOut(); }catch(e){}
   SYNC_SESSION = null;
   setSyncMeta({ phone: '' });
-  setSyncBtn('☁️ 未登录');
-  setSyncInfo('尚未登录，当前数据仅保存在本机。');
+  setSyncUI('off');
   renderSyncDlg();                                  // 刷新弹窗为未登录状态，避免残留"已登录"
   const dlg = document.getElementById('syncdlg');
   if(dlg) dlg.style.display = 'none';               // 退出后关闭弹窗
@@ -517,13 +535,14 @@ function renderSyncDlg(){
   const m = syncMeta();
   if(SYNC_SESSION){
     const name = sessionLabel() || '已登录用户';
-    body.innerHTML = '<p style="color:#1D9E75;margin:0 0 10px">✓ 已登录：' + esc(name) + '</p>'
-      + '<p style="color:#666;font-size:13px;margin:0 0 14px">上次同步：' + (m.last ? new Date(m.last).toLocaleString() : '尚未完成') + '。手机与平板的数据会自动互相同步。</p>'
+    body.innerHTML = '<p style="color:#1D9E75;margin:0 0 8px">✓ 已登录：' + esc(name) + '</p>'
+      + '<div id="dlg_state" class="dlg-state state-' + syncState + '"></div>'
       + '<div class="dlg-actions">'
       + '<button class="about-btn primary" onclick="manualSync()">🔄 立即同步</button>'
       + '<button class="about-btn" onclick="uploadAll()">📤 上传本机全部</button>'
-      + '<button class="about-btn" onclick="downloadAll()">📥 用云端覆盖</button>'
+      + '<button class="about-btn warn" onclick="downloadAll()">📥 用云端覆盖</button>'
       + '<button class="about-btn danger" onclick="signOut()">退出登录</button></div>';
+    setSyncUI(syncState, m.last ? new Date(m.last).toLocaleTimeString() : '');
   }else{
     body.innerHTML = '<p style="color:#666;font-size:13px;margin:0 0 12px">登录后手机、平板数据自动同步；未登录时数据只存在本机浏览器。</p>'
       + '<div class="dlg-actions" style="grid-template-columns:1fr">'
@@ -545,7 +564,7 @@ function renderSyncDlg(){
   }
 }
 
-async function manualSync(){ await pullCloud(); await pushLocal(DATA); renderSyncDlg(); setSyncInfo('已同步 · ' + new Date().toLocaleTimeString()); setSyncBtn('☁️ 已同步','on'); }
+async function manualSync(){ await pullCloud(); await pushLocal(DATA); renderSyncDlg(); setSyncUI('done', new Date().toLocaleTimeString()); }
 
 /* 首次启用：把本机全部错字上传（即使云端已有旧副本，也以本机为准） */
 async function uploadAll(){
@@ -580,7 +599,7 @@ async function pullCloud(force){
   if(!SYNC_SESSION || syncing) return;
   syncing = true;
   try{
-    setSyncBtn('☁️ 同步中…');
+    setSyncUI('syncing');
     const cloud = getCloud();
     const { data, error } = await cloud.database.from(SYNC_TABLE).select('*');
     if(error) throw error;
@@ -634,7 +653,7 @@ async function pullCloud(force){
     setSyncMeta({ last: Date.now() });
   }catch(e){
     console.warn('pullCloud', e);
-    setSyncBtn('☁️ 同步失败');
+    setSyncUI('error');
   }finally{ syncing = false; }
 }
 
@@ -675,17 +694,17 @@ async function pushLocal(d, force){
   if(!rows.length) return;
   syncing = true;
   try{
-    setSyncBtn('☁️ 同步中…');
+    setSyncUI('syncing');
     for(let i=0;i<rows.length;i+=5){
       const batch = rows.slice(i,i+5);
       const { error } = await cloud.database.from(SYNC_TABLE).upsert(batch, { onConflict:'owner_id,uid' });
       if(error) throw error;
     }
     setSyncMeta({ last: Date.now(), deletedUids: [] });
-    setSyncBtn('☁️ 已同步','on');
+    setSyncUI('done', new Date().toLocaleTimeString());
   }catch(e){
     console.warn('pushLocal', e);
-    setSyncBtn('☁️ 同步失败');
+    setSyncUI('error');
   }finally{ syncing = false; }
 }
 
