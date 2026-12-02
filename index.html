@@ -321,7 +321,29 @@ function seed(){
      etype:'部件缺失', level:0, streak:0, due:t, hist:[]}
   ];
 }
-function load(){ try{ const v=JSON.parse(localStorage.getItem(KEY)); if(Array.isArray(v)&&v.length) return v; }catch(e){} return seed(); }
+/* 数据归一化：兼容旧备份/异常云端行，补齐 uid、due、graduated 等字段，避免字永远不到期或状态丢失 */
+function normalizeItem(x){
+  const o = (x && typeof x==='object') ? x : {};
+  const streak = parseInt(o.streak,10)||0;
+  return {
+    id: o.id || (Date.now() + Math.floor(Math.random()*1000)),
+    uid: o.uid || ('c' + (o.id || Date.now())),
+    char: String(o.char||'').slice(0,4),
+    pinyin: String(o.pinyin||'').slice(0,12),
+    word: String(o.word||'').slice(0,30),
+    comp: String(o.comp||'').slice(0,40),
+    struct: String(o.struct||'').slice(0,20),
+    strokes: parseInt(o.strokes,10)||0,
+    etype: String(o.etype||'其他'),
+    level: Math.max(0,Math.min(3,parseInt(o.level,10)||0)),
+    streak: streak,
+    graduated: o.graduated===true || streak>=GRAD_AFTER,
+    due: o.due || todayStr(),
+    hist: Array.isArray(o.hist) ? o.hist : [],
+    updated_ms: o.updated_ms || 0
+  };
+}
+function load(){ try{ const v=JSON.parse(localStorage.getItem(KEY)); if(Array.isArray(v)&&v.length) return v.map(normalizeItem); }catch(e){} return seed().map(normalizeItem); }
 function save(d){ localStorage.setItem(KEY, JSON.stringify(d)); scheduleSync(d); }
 let DATA = load();
 let SYNC_SESSION = null;          // 当前登录会话（null = 未登录，纯本地模式）
@@ -329,6 +351,7 @@ let syncTimer = null;             // 上传防抖
 let autoSyncTimer = null;         // 登录后定时同步
 const AUTO_SYNC_MS = 2 * 60 * 1000; // 登录后每 2 分钟自动同步一次
 let syncing = false;
+let needPush = false;             // 同步进行中又发生本地改动，结束后补推
 let lastSyncAt = 0;
 
 function syncMeta(){ try{ return JSON.parse(localStorage.getItem(SYNC_META_KEY))||{}; }catch(e){ return {}; } }
@@ -345,7 +368,14 @@ function ensureUid(d){
 function scheduleSync(d){
   if(!SYNC_SESSION) return;
   clearTimeout(syncTimer);
+  if(syncing){ needPush = true; return; }   // 同步中先记账，结束后补推
   syncTimer = setTimeout(()=>{ pushLocal(d); }, 1200);
+}
+/* 同步期间发生的本地改动：等当前同步结束后补一次推送，避免拖到下一轮定时 */
+function flushDeferredPush(){
+  if(!needPush || !SYNC_SESSION) return;
+  needPush = false;
+  setTimeout(()=>{ pushLocal(DATA); }, 100);
 }
 
 /* 登录后定时同步：每 2 分钟拉取云端并合并；页面隐藏时跳过，回到前台补一次 */
@@ -528,6 +558,7 @@ async function signOut(){
   try{ const cloud = getCloud(); if(cloud) await cloud.auth.signOut(); }catch(e){}
   SYNC_SESSION = null;
   clearTimeout(syncTimer);
+  needPush = false;
   stopAutoSync();
   setSyncMeta({ phone: '' });
   setSyncUI('off');
@@ -613,12 +644,15 @@ function payloadOf(x){
   return {
     char:x.char||'', pinyin:x.pinyin||'', word:x.word||'', comp:x.comp||'', struct:x.struct||'',
     strokes:x.strokes||0, etype:x.etype||'', level:x.level||0, streak:x.streak||0,
-    due:x.due||'', hist:Array.isArray(x.hist)?x.hist:[]
+    graduated:x.graduated===true, due:x.due||'', hist:Array.isArray(x.hist)?x.hist:[]
   };
 }
 
 /* 合并云端行到 DATA（纯计算，无网络/无状态），供 pullCloud 与并发 syncAll 复用 */
 function applyCloudRows(rows, force){
+    // 待删除的 uid 即使被并发 SELECT 读到旧行，也不能重新合回本机（防删字复活）
+    const pendingDeleted = force ? new Set() : new Set((syncMeta().deletedUids)||[]);  // 强制覆盖时忽略本机墓碑，完整恢复云端
+    rows = (rows||[]).filter(r=>!(r && pendingDeleted.has(r.uid)));
     const cloudMap = {};
     rows.forEach(r=>{ if(r && r.uid && !r.deleted) cloudMap[r.uid] = r; });
     let changed = false;
@@ -628,8 +662,8 @@ function applyCloudRows(rows, force){
         const p = r.payload||{};
         return { id:(p.id||uidToId(r.uid)), uid:r.uid, char:p.char||'', pinyin:p.pinyin||'', word:p.word||'',
           comp:p.comp||'', struct:p.struct||'', strokes:p.strokes||0, etype:p.etype||'',
-          level:p.level||0, streak:p.streak||0, due:p.due||'', hist:mergeHist([], p.hist),
-          updated_ms:r.updated_ms||0 };
+          level:p.level||0, streak:p.streak||0, graduated:p.graduated===true || (p.streak||0)>=GRAD_AFTER,
+          due:p.due||'', hist:mergeHist([], p.hist), updated_ms:r.updated_ms||0 };
       });
       changed = true;
     }else{
@@ -642,8 +676,8 @@ function applyCloudRows(rows, force){
           const merged = {
             id:x.id, uid:x.uid, char:p.char||'', pinyin:p.pinyin||'', word:p.word||'',
             comp:p.comp||'', struct:p.struct||'', strokes:p.strokes||0, etype:p.etype||'',
-            level:p.level||0, streak:p.streak||0, due:p.due||'',
-            hist:mergeHist(x.hist, p.hist), updated_ms:rm
+            level:p.level||0, streak:p.streak||0, graduated:p.graduated===true || (p.streak||0)>=GRAD_AFTER,
+            due:p.due||'', hist:mergeHist(x.hist, p.hist), updated_ms:rm
           };
           Object.keys(merged).forEach(k=>{ x[k]=merged[k]; });
           changed = true;
@@ -659,8 +693,8 @@ function applyCloudRows(rows, force){
         const p = r.payload||{};
         DATA.push({ id:uidToId(r.uid), uid:r.uid, char:p.char||'', pinyin:p.pinyin||'', word:p.word||'',
           comp:p.comp||'', struct:p.struct||'', strokes:p.strokes||0, etype:p.etype||'',
-          level:p.level||0, streak:p.streak||0, due:p.due||'', hist:mergeHist([], p.hist),
-          updated_ms:r.updated_ms||0 });
+          level:p.level||0, streak:p.streak||0, graduated:p.graduated===true || (p.streak||0)>=GRAD_AFTER,
+          due:p.due||'', hist:mergeHist([], p.hist), updated_ms:r.updated_ms||0 });
         changed = true;
       });
     }
@@ -679,12 +713,16 @@ async function pullCloud(force){
     const rows = Array.isArray(data) ? data : [];
     const changed = applyCloudRows(rows, force);
     if(changed || force){ localStorage.setItem(KEY, JSON.stringify(DATA)); renderDataOnly(); }
-    setSyncMeta({ last: Date.now() });
+    setSyncMeta(force ? { last: Date.now(), deletedUids: [] } : { last: Date.now() });
     if(!force) setSyncUI('done', new Date().toLocaleTimeString());
   }catch(e){
     console.warn('pullCloud', e);
     setSyncUI('error');
-  }finally{ syncing = false; }
+  }finally{
+    syncing = false;
+    if(force) needPush = false;   // 用云端覆盖：本机未上传改动按用户确认丢弃
+    else flushDeferredPush();
+  }
 }
 
 function uidToId(uid){
@@ -711,11 +749,13 @@ function mergeHist(a, b){
 function buildPushRows(d){
   const now = Date.now();
   const deletedUids = (syncMeta().deletedUids)||[];
+  let dirty = false;
   const rows = (d||[]).map(x=>{
-    if(!x.uid) x.uid = 'c'+x.id;
-    if(!x.updated_ms) x.updated_ms = now;
+    if(!x.uid){ x.uid = 'c'+x.id; dirty = true; }
+    if(!x.updated_ms){ x.updated_ms = now; dirty = true; }
     return { uid:x.uid, payload:payloadOf(x), updated_ms:x.updated_ms, deleted:false };
   });
+  if(dirty) localStorage.setItem(KEY, JSON.stringify(d||[]));   // 时间戳/uid 只生成一次，避免每轮重复全量 upsert
   deletedUids.forEach(u=>{ rows.push({ uid:u, payload:{}, updated_ms:now, deleted:true }); });
   return rows;
 }
@@ -732,7 +772,8 @@ async function pushRowsNet(rows){
 }
 /* 上传包装 */
 async function pushLocal(d, force){
-  if(!SYNC_SESSION || syncing) return;
+  if(!SYNC_SESSION) return;
+  if(syncing){ needPush = true; return; }
   const rows = buildPushRows(d);
   if(!rows.length) return;
   syncing = true;
@@ -744,12 +785,16 @@ async function pushLocal(d, force){
   }catch(e){
     console.warn('pushLocal', e);
     setSyncUI('error');
-  }finally{ syncing = false; }
+  }finally{
+    syncing = false;
+    flushDeferredPush();
+  }
 }
 
 /* ---------- 并发同步：启动时读+写同时发出，一次往返完成（保持登录后立即同步） ---------- */
 async function syncAll(){
-  if(!SYNC_SESSION || syncing) return;
+  if(!SYNC_SESSION) return;
+  if(syncing){ needPush = true; return; }
   syncing = true;
   setSyncUI('syncing');
   try{
@@ -770,7 +815,10 @@ async function syncAll(){
   }catch(e){
     console.warn('syncAll', e);
     setSyncUI('error');
-  }finally{ syncing = false; }
+  }finally{
+    syncing = false;
+    flushDeferredPush();
+  }
 }
 
 /* 删除时记录墓碑 uid，下次上传时通知云端删除 */
@@ -814,10 +862,10 @@ function renderToday(){
   if(!due.length) h += '<p style="font-size:13px;color:#888;padding:10px 0">今天没有到期的字，休息一天 ☺</p>';
   due.forEach(it=>{
     h += '<div class="due-char">'
-      + '<div class="bigchar">'+it.char+'</div>'
-      + '<div class="meta"><div class="py">'+it.pinyin+'　<span style="color:#444">'+it.word+'</span></div>'
+      + '<div class="bigchar">'+esc(it.char)+'</div>'
+      + '<div class="meta"><div class="py">'+esc(it.pinyin)+'　<span style="color:#444">'+esc(it.word)+'</span></div>'
       + '<div class="info"><span class="lv lv'+it.level+'">'+LV[it.level]+'</span>'
-      + '错因：'+it.etype+'　·　艾宾浩斯 '+(ROUND_LABEL[Math.min(it.streak||0, GRAD_AFTER-1)])+'　'+dots(it.streak||0)+'　·　到期 '+it.due.slice(5)+'</div></div>'
+      + '错因：'+esc(it.etype)+'　·　艾宾浩斯 '+(ROUND_LABEL[Math.min(it.streak||0, GRAD_AFTER-1)])+'　'+dots(it.streak||0)+'　·　到期 '+esc(String(it.due||'').slice(5))+'</div></div>'
       + '<div class="btns"><button class="b-ok" onclick="markResult('+it.id+',true)">✔ 写对了</button>'
       + '<button class="b-no" onclick="markResult('+it.id+',false)">✘ 写错了</button></div>'
       + '</div>';
@@ -843,10 +891,11 @@ function renderManage(){
 function addChar(e){
   e.preventDefault();
   const v = id=>document.getElementById('f_'+id).value.trim();
-  if(!v('ch')) return false;
-  DATA.push({ id:Date.now(), char:v('ch'), pinyin:v('py')||'', word:v('wd')||'', comp:v('cp')||'', 
-    struct:v('st')||'', strokes:parseInt(v('sk'))||0, etype:document.getElementById('f_et').value,
-    level:0, streak:0, due:todayStr(), hist:[] });
+  const ch = v('ch');
+  if(!/^[\u4e00-\u9fa5]$/.test(ch)){ alert('「字」请只填一个汉字'); return false; }
+  DATA.push(normalizeItem({ id:Date.now(), char:ch, pinyin:v('py')||'', word:v('wd')||'', comp:v('cp')||'',
+    struct:v('st')||'', strokes:v('sk'), etype:document.getElementById('f_et').value,
+    level:0, streak:0, due:todayStr(), hist:[] }));
   save(DATA); renderAll(); return false;
 }
 function delChar(id){
@@ -863,7 +912,11 @@ function clearAllChars(){
   DATA.forEach(x=>tombstone(x.uid || ('c'+x.id)));
   DATA = []; save(DATA); renderAll();
 }
-function setLevel(id,lv){ const it=DATA.find(x=>x.id===id); it.level=+lv; it.streak=0; it.updated_ms=Date.now(); save(DATA); renderDataOnly(); }
+function setLevel(id,lv){
+  const it=DATA.find(x=>x.id===id); if(!it) return;
+  it.level=+lv; it.streak=0; it.graduated=false; it.due=todayStr();   // 手动调级视为重新开始练习
+  it.updated_ms=Date.now(); save(DATA); renderDataOnly();
+}
 
 /* ---------- 统计 ---------- */
 function renderStats(){
@@ -880,11 +933,11 @@ function renderStats(){
     + '<span class="stat">正确率 <b>'+(right+wrong?Math.round(right*100/(right+wrong)):0)+'%</b></span>'
     + '</div></div>';
   h += '<div class="card"><b>错因分布</b><div style="margin-top:8px">'
-    + Object.entries(byE).map(([k,v])=>'<span class="stat">'+k+' <b>'+v+'</b></span>').join('')
+    + Object.entries(byE).map(([k,v])=>'<span class="stat">'+esc(k)+' <b>'+v+'</b></span>').join('')
     + '</div><p style="font-size:12px;color:#888;margin-top:6px">错因集中在"部件缺失"→ 说明是音→形提取问题，练部件比抄整字有效。</p></div>';
   h += '<div class="card"><b>每个字的记忆进度</b><table style="margin-top:6px"><tr><th>字</th><th>支架级</th><th>艾宾浩斯轮次</th><th>状态</th></tr>';
   DATA.forEach(it=>{
-    h += '<tr><td style="font-family:KaiTi,楷体;font-size:18px">'+it.char+'</td><td>'+LV[it.level]+'</td>'
+    h += '<tr><td style="font-family:KaiTi,楷体;font-size:18px">'+esc(it.char)+'</td><td>'+LV[it.level]+'</td>'
       + '<td>'+(it.graduated?'🎓 全部 6 轮完成':dots(it.streak)+' <span style="font-size:11px;color:#777">'+ROUND_LABEL[Math.min(it.streak||0,GRAD_AFTER-1)]+'</span>')+'</td>'
       + '<td>'+(it.graduated?'<span style="color:#1D9E75">长期记忆</span>':(it.due<=todayStr()?'<span style="color:#BA7517">待练</span>':'巩固中'))+'</td></tr>';
   });
@@ -895,8 +948,8 @@ function renderStats(){
 /* ---------- 练习纸 ---------- */
 function hintOf(it){
   if(it.level===0) return '<span class="gd">第 1 格照浅灰字描，再空手写 3 个</span>';
-  if(it.level===1) return it.char+' ＝ <b>'+it.comp+'</b>　<span class="gd">（先读部件，再写整字）</span>';
-  if(it.level===2) return '<span class="gd">'+(it.struct||'')+' · '+(it.strokes||'?')+' 画</span>';
+  if(it.level===1) return esc(it.char)+' ＝ <b>'+esc(it.comp)+'</b>　<span class="gd">（先读部件，再写整字）</span>';
+  if(it.level===2) return '<span class="gd">'+esc(it.struct||'')+' · '+(it.strokes||'?')+' 画</span>';
   return '<span class="gd">只看拼音默写</span>';
 }
 function buildSheet(){
@@ -904,10 +957,10 @@ function buildSheet(){
   if(!due.length){ alert('今天没有到期的字'); return false; }
   let h = '<div class="shead"><h2>每日错字练习</h2><div class="sd">日期：'+todayStr()+'　姓名：＿＿＿＿　支架级随掌握程度自动调整</div></div>';
   due.forEach(it=>{
-    h += '<div class="grp"><div class="ghint"><span class="py">'+it.pinyin+'</span>　<b style="font-size:13pt">'+it.word+'</b>'
+    h += '<div class="grp"><div class="ghint"><span class="py">'+esc(it.pinyin)+'</span>　<b style="font-size:13pt">'+esc(it.word)+'</b>'
       + '　'+hintOf(it)+'</div><div class="cells">';
     for(let i=0;i<4;i++){
-      h += '<div class="cell">'+(it.level===0&&i===0?'<span class="trace">'+it.char+'</span>':'')+'</div>';
+      h += '<div class="cell">'+(it.level===0&&i===0?'<span class="trace">'+esc(it.char)+'</span>':'')+'</div>';
     }
     h += '</div></div>';
   });
@@ -926,7 +979,7 @@ function exportData(){
 function importData(inp){
   const f = inp.files[0]; if(!f) return;
   const r = new FileReader();
-  r.onload = ()=>{ try{ const v=JSON.parse(r.result); if(Array.isArray(v)){ DATA=v; save(DATA); renderAll(); alert('导入成功'); } }catch(e){ alert('文件格式不对'); } };
+  r.onload = ()=>{ try{ const v=JSON.parse(r.result); if(Array.isArray(v)){ DATA=v.map(normalizeItem); save(DATA); renderAll(); alert('导入成功'); } }catch(e){ alert('文件格式不对'); } };
   r.readAsText(f);
 }
 
@@ -1119,15 +1172,18 @@ function onPhoto(inp){
   const files = Array.from(inp.files || []); if(!files.length) return;
   setStatus('正在读取照片…');
   let done = 0;
-  files.forEach(f=>{
+  const base = PHOTO_SEQ;
+  files.forEach((f, idx)=>{
+    const gid = base + idx + 1;                  // 选文件时同步分配编号，不受解码快慢影响
+    PHOTO_SEQ = Math.max(PHOTO_SEQ, gid);
+    const slot = ORIGINALS.length + idx;         // 预留位置，显示顺序=相册选择顺序
+    const label = '图' + (slot + 1);
     const r = new FileReader();
     r.onload = async ()=>{
       try{
         const out = await processPhoto(r.result);
-        PHOTO_SEQ++;
-        const gid = PHOTO_SEQ;
-        ORIGINALS.push({src:out.preview, gid:gid, label:'图'+gid});   // 用户看到的：整张原照片
-        out.tiles.forEach((t,i)=>PHOTOS.push({src:t, gid:gid, label:'图'+gid, tileNo:i+1, tileCnt:out.tiles.length}));
+        ORIGINALS[slot] = {src:out.preview, gid:gid, label:label};
+        out.tiles.forEach((t,i)=>PHOTOS.push({src:t, gid:gid, label:label, tileNo:i+1, tileCnt:out.tiles.length}));
       }catch(e){
         const m = (e && e.message) || '';
         if(m === 'DECODE_BLANK'){
@@ -1138,6 +1194,9 @@ function onPhoto(inp){
       }
       done++;
       if(done === files.length){
+        ORIGINALS = ORIGINALS.filter(Boolean);   // 移除解码失败的空位
+        const okGids = {}; ORIGINALS.forEach(o=>{ okGids[o.gid]=true; });
+        PHOTOS = PHOTOS.filter(p=>okGids[p.gid]);
         renderPhotoPreviews();
         document.getElementById('btnscan').disabled = !PHOTOS.length;
         document.getElementById('scanres').style.display = 'none';
@@ -1185,9 +1244,13 @@ function showBig(i){
 }
 function hideBig(){ const lb = document.getElementById('lightbox'); if(lb) lb.classList.remove('show'); document.body.style.overflow = ''; }
 function delPhoto(i){
+  if(!ORIGINALS[i]) return;
   const gid = ORIGINALS[i].gid;
   ORIGINALS.splice(i,1);
   PHOTOS = PHOTOS.filter(p=>p.gid!==gid);   // 同时移除该照片的所有后台切片
+  PENDING = []; SEEN_CHARS = {};            // 照片变了，旧的识别结果整批作废，避免误加入
+  const res = document.getElementById('scanres'); if(res) res.style.display='none';
+  const list = document.getElementById('scanlist'); if(list) list.innerHTML='';
   renderPhotoPreviews();
   document.getElementById('btnscan').disabled = !PHOTOS.length;
 }
@@ -1435,7 +1498,8 @@ async function scanPhoto(){
         try{
           const out = await recognizeOne(i);
           if(out.skipped && !out.errors.length){
-            skippedGids.add(PHOTOS[i].gid);   // 整片判定为干扰图，无错字
+            results[i] = [];                  // 干扰图=本片确定无错字，作为完成信号参与 every()
+            skippedGids.add(PHOTOS[i].gid);   // 仅用于统计提示，不参与完成判断（防多切片照片提前 flush）
           }else{
             out.errors.forEach(x=>{ x._src = PHOTOS[i].label; x._gid = PHOTOS[i].gid; });
             results[i] = out.errors;
@@ -1446,9 +1510,9 @@ async function scanPhoto(){
         doneN++;
         // 该照片的所有切片都回来了 → 立即把结果追加进核对表
         const g = PHOTOS[i].gid;
-        if(gidTiles[g].every(idx=>results[idx]!==null || fails[idx]!==null || skippedGids.has(g))) flushGid(g);
+        if(gidTiles[g].every(idx=>results[idx]!==null || fails[idx]!==null)) flushGid(g);
         const doneGids = new Set();
-        for(let k=0;k<PHOTOS.length;k++){ if(results[k]||fails[k]||skippedGids.has(PHOTOS[k].gid)) doneGids.add(PHOTOS[k].gid); }
+        for(let k=0;k<PHOTOS.length;k++){ if(results[k]!==null || fails[k]) doneGids.add(PHOTOS[k].gid); }
         setStatus('正在识别 '+doneGids.size+'/'+totalGids+' 张照片…'+(PENDING.length?'（已发现 '+PENDING.length+' 个错字）':''));
       }
     };
@@ -1463,7 +1527,7 @@ async function scanPhoto(){
     }
     // 被判定为干扰图（非听写纸）的照片不计入失败
     const okGids = new Set([...Object.keys(gidTiles).filter(g=>flushedGids[g]), ...skippedGids]);
-    const realFails = fails.filter((f,i)=>f && !skippedGids.has(PHOTOS[i].gid));
+    const realFails = fails.filter(f=>f);   // 跳过片已写入 results[i]=[]，不会进入 fails
     renderScanResults([], skippedGids.size);   // 仅用于"零结果"兜底提示（有结果时函数内部直接返回）
     let msg = '识别完成（'+Math.round((Date.now()-t0)/1000)+' 秒），共发现 '+PENDING.length+' 个错字，请逐条核对';
     if(skippedGids.size) msg += '；'+skippedGids.size+' 张图非听写内容已忽略';
@@ -1620,14 +1684,14 @@ function renderManageList(){
     + '</div><div class="table-wrap"><table style="margin-top:6px"><tr>'
     + '<th>字</th><th>拼音/词</th><th>错因</th><th>支架级</th><th>记忆进度</th><th>到期</th><th>对/错史</th><th></th></tr>';
   DATA.forEach(it=>{
-    h += '<tr><td style="font-family:KaiTi,楷体;font-size:20px">'+it.char+'</td>'
-      + '<td>'+it.pinyin+'<br><span style="color:#888">'+it.word+'</span></td>'
-      + '<td>'+it.etype+'</td>'
+    h += '<tr><td style="font-family:KaiTi,楷体;font-size:20px">'+esc(it.char)+'</td>'
+      + '<td>'+esc(it.pinyin)+'<br><span style="color:#888">'+esc(it.word)+'</span></td>'
+      + '<td>'+esc(it.etype)+'</td>'
       + '<td><select onchange="setLevel('+it.id+',this.value)">'
       + LV.map((n,i)=>'<option value="'+i+'"'+(i===it.level?' selected':'')+'>'+n+'</option>').join('')
       + '</select></td>'
       + '<td>'+(it.graduated?'<span style="color:#1D9E75">🎓 已毕业</span>':dots(it.streak)+'<br><span style="font-size:11px;color:#777">'+ROUND_LABEL[Math.min(it.streak||0,GRAD_AFTER-1)]+'</span>')+'</td>'
-      + '<td>'+it.due+'</td>'
+      + '<td>'+esc(it.due)+'</td>'
       + '<td style="font-size:11px">'+(it.hist||[]).map(r=>r.ok?'对':'<span style="color:#c0392b">错</span>').join(' ').slice(0,30)+'</td>'
       + '<td><button class="b-sm ghost btns" onclick="delChar('+it.id+')">删除</button></td></tr>';
   });
