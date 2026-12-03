@@ -54,8 +54,8 @@
   .container { max-width:480px; margin:0 auto; padding:0 16px 90px; }
   .sub { font-size:12px; color:#8a8fa8; line-height:1.7; margin:14px 2px 12px; }
   /* ---------- 标签栏 ---------- */
-  .tab-bar { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:6px; margin-bottom:14px; }
-  .tab-bar .tab-btn { border:none; background:var(--pri-soft); color:var(--pri); font-weight:600; font-size:12px;
+  .tab-bar { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:5px; margin-bottom:14px; }
+  .tab-bar .tab-btn { border:none; background:var(--pri-soft); color:var(--pri); font-weight:600; font-size:11.5px;
             padding:9px 2px; min-height:42px; border-radius:11px; cursor:pointer; white-space:nowrap;
             display:inline-flex; align-items:center; justify-content:center; transition:all .15s; }
   .tab-bar .tab-btn.active { background:var(--grad); color:#fff; box-shadow:0 3px 10px rgba(108,99,255,.42); transform:translateY(-1px); }
@@ -76,6 +76,13 @@
   .lv { display:inline-block; font-size:11px; padding:2px 8px; border-radius:10px; margin-right:6px; font-weight:600; }
   .lv0{background:#EDEBFF;color:#5a4fd8} .lv1{background:#D8E5FF;color:#2d6bd8}
   .lv2{background:#8fa8ff;color:#fff} .lv3{background:#6c63ff;color:#fff}
+  /* ---------- 英语四级支架 ---------- */
+  .en-trace { font-family:Arial,sans-serif; font-size:28px; letter-spacing:3px; color:#c9c9d6;
+              background:#f6f7ff; border:2px dashed #dfe3ff; border-radius:10px; padding:6px 10px; text-align:center; word-break:break-all; }
+  .en-mask { font-family:Arial,sans-serif; font-size:26px; letter-spacing:3px; color:#4a4ae0;
+             background:#f6f7ff; border-radius:10px; padding:6px 10px; text-align:center; word-break:break-all; }
+  .en-ph { font-size:19px; color:#2d6bd8; font-weight:600; padding:8px 4px; }
+  .en-hintline { font-size:12px; color:#888; margin-top:6px; }
   /* ---------- 按钮 ---------- */
   .btns { display:flex; gap:8px; flex-shrink:0; }
   .btns button { padding:8px 14px; border-radius:11px; border:none; cursor:pointer; font-size:13px; font-weight:600; transition:all .15s; }
@@ -310,11 +317,13 @@
   <div class="tab-bar">
     <button class="tab-btn active" data-t="today"><span class="ico">📝</span><span>今日练习</span></button>
     <button class="tab-btn" data-t="manage"><span class="ico">✏️</span><span>错字本</span></button>
+    <button class="tab-btn" data-t="en"><span class="ico">🔤</span><span>英语错词</span></button>
     <button class="tab-btn" data-t="scan"><span class="ico">📷</span><span>拍照识错</span></button>
     <button class="tab-btn" data-t="stats"><span class="ico">📊</span><span>统计</span></button>
   </div>
   <div id="today"></div>
   <div id="manage" style="display:none"></div>
+  <div id="en" style="display:none"></div>
   <div id="scan" style="display:none"></div>
   <div id="stats" style="display:none"></div>
   <div id="about" style="display:none">
@@ -328,6 +337,9 @@
 
       <b class="about-sec-title">四级支架</b>
       <p class="about-tip">L0 描红 → L1 部件填空 → L2 结构提示 → L3 独立默写。每过一轮自动撤一级，写错则加回一级。</p>
+
+      <b class="about-sec-title">英语错词</b>
+      <p class="about-tip">单独一个「英语错词」页，和中文错字互不干扰。录入时把孩子写错的拼法也记下来（如 pencil 写成 penell），软件会优先挖这个错处让孩子补。四级支架为 L0 浅灰描红 → L1 补出错字母 → L2 看音/意思写词 → L3 无提示默写，写对撤一级、写错加回一级，同样按六轮艾宾浩斯安排复习。当前版本英语错词仅存本机，换设备请用「导出 / 导入备份」（备份已同时包含中英文）。</p>
 
       <b class="about-sec-title">复习节奏</b>
       <p class="about-tip">按 1、2、4、7、15、30 天六轮复习，满 6 轮毕业；每天到期约 3~5 个字，5 分钟完成。</p>
@@ -377,7 +389,7 @@ const INTERVALS = [1,2,4,7,15,30];                 // 艾宾浩斯每日复习�
 const ROUND_LABEL = ['第1轮·次日复习','第2轮·隔2天','第3轮·隔4天','第4轮·隔7天','第5轮·隔15天','第6轮·隔30天'];
 const GRAD_AFTER = 6;                              // 撑过 6 轮 → 进入长期记忆（毕业）
 const KEY = 'errorbook_v1';
-const APP_VERSION = '20261203l';                       // 每次发布改这里，主屏幕 App 会自动检测并更新
+const APP_VERSION = '20261203m';                       // 每次发布改这里，主屏幕 App 会自动检测并更新
 /* iOS 主屏 App（添加到主屏幕后独立窗口）：输入框弹不出键盘，登录面板只保留扫码；普通浏览器两种登录都保留 */
 function isIOSStandalone(){
   try{
@@ -447,6 +459,48 @@ function save(d){
   scheduleSync(d);                          // 即使存储失败也继续尝试云同步，避免批改后界面不刷新
 }
 let DATA = load();
+
+/* ============ 英语错词本（独立数据集，P0 仅本地，不进云同步）============
+   与中文错字本彻底隔离：独立 localStorage 键、独立归一化、独立复习循环。
+   P0 只做手动录入 + 四级支架；后续接拍照识别时再挂到 EN_DATA 上。 */
+const EN_KEY = 'enbook_v1';
+const EN_LV = ['L0 描红','L1 补字母','L2 看音写形','L3 独立默写'];
+const EN_ETYPES = ['漏中间元音','词尾辅音丛','音近字母替换','漏字母','多字母','首字母大写','词义/词形混淆','其他'];
+function enNormalize(x){
+  const o = (x && typeof x==='object') ? x : {};
+  const streak = parseInt(o.streak,10)||0;
+  const sid = Number(o.id);
+  const id = Number.isFinite(sid) && sid>0 ? Math.floor(sid) : (Date.now()+Math.floor(Math.random()*1000));
+  return {
+    id: id,
+    uid: o.uid || ('e'+id),
+    word: String(o.word||o.char||'').trim().slice(0,24).toLowerCase(),
+    wrong: String(o.wrong||'').trim().slice(0,24).toLowerCase(),   // 孩子错拼，诊断依据
+    cn: String(o.cn||o.word2||'').trim().slice(0,40),              // 中文义
+    phonetic: String(o.phonetic||'').trim().slice(0,30),           // 音标/谐音提示
+    etype: String(o.etype||'其他'),
+    unit: String(o.unit||'').trim().slice(0,20),                   // 出处 如 三上 U3
+    level: Math.max(0,Math.min(3,parseInt(o.level,10)||0)),
+    streak: streak,
+    graduated: o.graduated===true || streak>=GRAD_AFTER,
+    due: o.due || todayStr(),
+    hist: Array.isArray(o.hist) ? o.hist : [],
+    updated_ms: o.updated_ms || 0
+  };
+}
+function enLoad(){
+  try{
+    const raw = localStorage.getItem(EN_KEY);
+    if(raw!==null){ const v=JSON.parse(raw); if(Array.isArray(v)) return v.map(enNormalize); }
+  }catch(e){}
+  return [];                                   // 英语错词从零开始，不给示例
+}
+let EN_DATA = enLoad();
+function enSave(d){
+  try{ localStorage.setItem(EN_KEY, JSON.stringify(d)); }
+  catch(e){ console.warn('英语错词本地存储失败', e); }
+}
+
 let SYNC_SESSION = null;          // 当前登录会话（null = 未登录，纯本地模式）
 let syncTimer = null;             // 上传防抖
 let autoSyncTimer = null;         // 登录后定时同步
@@ -1228,14 +1282,24 @@ function openSheet(){
 
 /* ---------- 导入导出 ---------- */
 function exportData(){
-  const blob = new Blob([JSON.stringify(DATA,null,1)],{type:'application/json'});
+  // v2 备份同时含中文错字与英语错词；保留纯数组以兼容旧版导入
+  const pack = { v:2, zh:DATA, en:EN_DATA };
+  const blob = new Blob([JSON.stringify(pack,null,1)],{type:'application/json'});
   const a = document.createElement('a'); a.href=URL.createObjectURL(blob);
   a.download='错题本数据-'+todayStr()+'.json'; a.click();
 }
 function importData(inp){
   const f = inp.files[0]; if(!f) return;
   const r = new FileReader();
-  r.onload = ()=>{ try{ const v=JSON.parse(r.result); if(Array.isArray(v)){ DATA=v.map(normalizeItem); save(DATA); renderAll(); alert('导入成功'); } }catch(e){ alert('文件格式不对'); } };
+  r.onload = ()=>{ try{
+    const v = JSON.parse(r.result);
+    if(Array.isArray(v)){ DATA = v.map(normalizeItem); save(DATA); }        // 旧版纯中文备份
+    else if(v && Array.isArray(v.zh)){
+      DATA = v.zh.map(normalizeItem); save(DATA);
+      if(Array.isArray(v.en)){ EN_DATA = v.en.map(enNormalize); enSave(EN_DATA); }
+    } else throw new Error('bad format');
+    renderAll(); alert('导入成功');
+  }catch(e){ alert('文件格式不对'); } };
   r.readAsText(f);
 }
 
@@ -1941,12 +2005,13 @@ function activateTab(t){
   if(hb) hb.classList.toggle('on', t==='about');
   const st = document.getElementById('subtip');
   if(st) st.style.display = (t==='about')?'none':'';   // 说明页已含复习节奏，隐藏顶部副标题避免重复
-  ['today','manage','scan','stats','about'].forEach(v=>{
+  ['today','manage','en','scan','stats','about'].forEach(v=>{
     document.getElementById(v).style.display = (v===t)?'':'none';
   });
+  if(t==='en') renderEn();
   window.scrollTo({top:0});
 }
-function renderAll(){ renderToday(); renderManage(); renderStats(); }
+function renderAll(){ renderToday(); renderManage(); renderStats(); renderEn(); }
 
 /* ---------- 主屏幕 App 自动更新 ----------
    服务器未返回 Cache-Control，浏览器对 HTML 走启发式缓存，导致装到主屏后一直打开旧版。
@@ -2014,6 +2079,149 @@ function renderManageList(){
       + '</div><button class="zdel" onclick="delChar('+it.id+')">删除</button></div>';
   });
   h += '</div></div>';
+  box.innerHTML = h;
+}
+
+/* ==================== 英语错词本 · 四级支架（P0：手动录入）==================== */
+/* 挖空：优先挖孩子写错的字母位，没填错拼则均匀挖。返回带「＿」的显示串 */
+function enMask(word, wrong){
+  const w = String(word||'').toLowerCase();
+  if(!w) return {text:'', blanks:0};
+  const chars = w.split('');
+  const bad = new Set();
+  const wr = String(wrong||'').toLowerCase();
+  if(wr){
+    for(let i=0;i<Math.min(chars.length, wr.length);i++){
+      if(chars[i] !== wr[i] && /[a-z]/i.test(chars[i])) bad.add(i);
+    }
+    // 长度不一致（漏/多字母）时，把末尾几位也标出来
+    if(wr.length !== chars.length){
+      for(let i=Math.max(0,chars.length-2);i<chars.length;i++) bad.add(i);
+    }
+  }
+  // 保全首尾，中间元音兜底，保证至少挖 1 个、至多挖一半
+  let idx = [...bad].filter(i=>i>0 && i<chars.length-1);
+  if(!idx.length){
+    const mid = [];
+    for(let i=1;i<chars.length-1;i++) if(/[aeiou]/i.test(chars[i])) mid.push(i);
+    idx = mid.length ? mid : (chars.length>2 ? [Math.floor(chars.length/2)] : []);
+  }
+  idx = idx.slice(0, Math.max(1, Math.floor(chars.length/2)));
+  const out = chars.map((c,i)=> (idx.indexOf(i)>=0 ? '＿' : c));
+  return {text:out.join(''), blanks:idx.length};
+}
+/* 当前支架级别对应的提示（认知负荷：一屏只给这一级的线索） */
+function enHintOf(it){
+  const w = esc(it.word), cn = esc(it.cn), ph = esc(it.phonetic);
+  if(it.level===0) return '<div class="en-trace">'+w+'</div><div class="en-hintline">照着浅灰字母描一遍，再空手写一遍</div>';
+  if(it.level===1){
+    const m = enMask(it.word, it.wrong);
+    return '<div class="en-mask">'+esc(m.text)+'</div><div class="en-hintline">补出划掉处（共 '+m.blanks+' 个）'+(cn?' · '+cn:'')+'</div>';
+  }
+  if(it.level===2) return '<div class="en-ph">'+(ph||'听读音')+'</div><div class="en-hintline">看音 / 看意思写单词'+(cn?' · '+cn:'')+'</div>';
+  return '<div class="en-ph">'+(cn||'默写单词')+'</div><div class="en-hintline">无提示独立默写 · '+esc(it.unit||'')+'</div>';
+}
+/* 批改：复用六轮艾宾浩斯与支架升降级，但只写英语数据集 */
+function enMark(id, ok){
+  const it = EN_DATA.find(x=>x.id===id); if(!it) return;
+  it.hist.push({d:todayStr(), ok:ok});
+  if(ok){
+    it.streak++;
+    if(it.level>0) it.level--;                       // 写对一次，支架撤一级
+    if(it.streak>=GRAD_AFTER){ it.graduated=true; it.due=todayStr(3650); }
+    else it.due = todayStr(INTERVALS[Math.min(it.streak-1, INTERVALS.length-1)]);
+  }else{
+    it.level = Math.min(it.level+1, 3);              // 写错，支架加回一级
+    it.streak = 0; it.graduated = false; it.due = todayStr(1);
+  }
+  it.updated_ms = Date.now();
+  enSave(EN_DATA); renderEn();
+}
+function enSetLevel(id,lv){
+  const it=EN_DATA.find(x=>x.id===id); if(!it) return;
+  it.level=+lv; it.streak=0; it.graduated=false; it.due=todayStr();
+  it.updated_ms=Date.now(); enSave(EN_DATA); renderEn();
+}
+function enDel(id){
+  if(!confirm('删除这个英语错词？')) return;
+  EN_DATA = EN_DATA.filter(x=>x.id!==id); enSave(EN_DATA); renderEn();
+}
+function enClear(){
+  if(!EN_DATA.length) return;
+  if(!confirm('⚠️ 清空全部 '+EN_DATA.length+' 个英语错词？复习进度会一起删除，无法撤销。')) return;
+  const ans = window.prompt('请输入「清空」确认：');
+  if((ans||'').trim()!=='清空'){ alert('已取消'); return; }
+  EN_DATA = []; enSave(EN_DATA); renderEn();
+}
+function enAdd(e){
+  e.preventDefault();
+  const v = id=>document.getElementById('en_'+id).value.trim();
+  const word = v('word').toLowerCase().replace(/[^a-z\-' ]/g,'');
+  if(!word){ alert('请填单词'); return false; }
+  const dup = EN_DATA.find(x=>x.word===word);
+  if(dup && !confirm('「'+word+'」已在英语错词本，仍要再添加一条吗？')) return false;
+  EN_DATA.push(enNormalize({ id:Date.now(), word:word, wrong:v('wrong'), cn:v('cn'),
+    phonetic:v('ph'), etype:document.getElementById('en_etype').value, unit:v('unit'),
+    level:0, streak:0, due:todayStr(), hist:[] }));
+  enSave(EN_DATA); renderEn(); return false;
+}
+function renderEn(){
+  const box = document.getElementById('en'); if(!box) return;
+  const due = EN_DATA.filter(x=>x.due<=todayStr() && !x.graduated).sort((a,b)=>a.level-b.level);
+  let h = '<div class="card"><b>新增英语错词</b>'
+    + '<form class="addf" onsubmit="return enAdd(event)" style="margin-top:8px">'
+    + '<div><label>单词 *</label><input id="en_word" maxlength="24" required placeholder="pencil" style="font-size:16px"></div>'
+    + '<div><label>孩子错拼</label><input id="en_wrong" maxlength="24" placeholder="penell（诊断用，可不填）"></div>'
+    + '<div><label>中文义</label><input id="en_cn" maxlength="40" placeholder="铅笔"></div>'
+    + '<div><label>音标/谐音</label><input id="en_ph" maxlength="30" placeholder="/ˈpensl/"></div>'
+    + '<div><label>错因</label><select id="en_etype">'
+    + EN_ETYPES.map(x=>'<option>'+x+'</option>').join('')+'</select></div>'
+    + '<div><label>出处</label><input id="en_unit" maxlength="20" placeholder="三上 U3"></div>'
+    + '<div class="pri" style="text-align:right"><button class="btn-primary" style="padding:10px 24px">＋ 添加</button></div>'
+    + '</form></div>';
+
+  h += '<div class="card"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">'
+    + '<b>今日英语（'+due.length+' 个）</b></div>';
+  if(!due.length) h += '<p style="font-size:13px;color:#888;padding:10px 0">今天没有到期的英语错词 ☺</p>';
+  due.forEach(it=>{
+    h += '<div class="due-char" style="align-items:flex-start">'
+      + '<div style="flex:1;min-width:0">'
+      + enHintOf(it)
+      + '<div class="info" style="font-size:11.5px;color:#777;margin-top:6px">'
+      + '<span class="lv lv'+it.level+'">'+EN_LV[it.level]+'</span>'
+      + esc(it.etype)+' · '+esc(it.unit||'')+' · '+ROUND_LABEL[Math.min(it.streak||0,GRAD_AFTER-1)]
+      + ' · 到期 '+esc(String(it.due||'').slice(5))+'</div></div>'
+      + '<div class="btns" style="flex-direction:column">'
+      + '<button class="b-ok" onclick="enMark('+it.id+',true)">✔ 写对了</button>'
+      + '<button class="b-no" onclick="enMark('+it.id+',false)">✘ 写错了</button></div></div>';
+  });
+  h += '</div>';
+
+  // 错因诊断：告诉家长错在哪一类，而不是把整张卷子重做
+  const byE = {}; EN_DATA.forEach(x=>byE[x.etype]=(byE[x.etype]||0)+1);
+  const entries = Object.entries(byE).sort((a,b)=>b[1]-a[1]);
+  h += '<div class="card"><b>错因诊断</b><div style="margin-top:8px">'
+    + (entries.length ? entries.map(([k,n])=>'<span class="stat">'+esc(k)+' <b>'+n+'</b></span>').join('')
+       : '<span style="font-size:12px;color:#999">还没有数据</span>')
+    + '</div>' + (entries.length ? '<p style="font-size:12px;color:#888;margin-top:6px">错因集中在「'+esc(entries[0][0])+'」——优先练这一类，不必重刷整张卷子。</p>' : '')
+    + '</div>';
+
+  h += '<div class="card"><div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">'
+    + '<b>全部英语错词（'+EN_DATA.length+'）</b>'
+    + (EN_DATA.length?'<button class="b-sm ghost btns" style="color:#999;background:transparent;border:1px solid #e0e0e0" onclick="enClear()">清空全部</button>':'')
+    + '</div><div class="zlist">';
+  EN_DATA.forEach(it=>{
+    h += '<div class="zrow"><div class="zchar" style="font-size:15px;font-family:inherit">'+esc(it.word)+'</div><div class="zbody">'
+      + '<div class="zline1"><span class="zpy">'+(it.wrong?'<span style="color:#c0392b">曾写 '+esc(it.wrong)+'</span>':'')+'</span>'
+      + '<span class="zwd">'+esc(it.cn)+'</span><span class="zet orange">'+esc(it.etype)+'</span></div>'
+      + '<div class="zline2"><select onchange="enSetLevel('+it.id+',this.value)">'
+      + EN_LV.map((n,i)=>'<option value="'+i+'"'+(i===it.level?' selected':'')+'>'+n+'</option>').join('')
+      + '</select>' + (it.graduated ? '<span class="zprog" style="color:#1D9E75">🎓 已毕业</span>'
+        : '<span class="zprog">'+dots(it.streak)+'</span>') + '</div>'
+      + '<div class="zline3"><span>到期 <b>'+esc(it.due)+'</b></span><span>'+esc(it.unit||'')+'</span></div>'
+      + '</div><button class="zdel" onclick="enDel('+it.id+')">删除</button></div>';
+  });
+  h += '</div></div><p class="noprint-tip">英语错词目前只保存在本机；四级支架按掌握度自动升降，写对撤一级、写错加回一级。</p>';
   box.innerHTML = h;
 }
 </script>
