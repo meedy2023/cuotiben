@@ -381,7 +381,7 @@ const INTERVALS = [1,2,4,7,15,30];                 // 艾宾浩斯每日复习�
 const ROUND_LABEL = ['第1轮·次日复习','第2轮·隔2天','第3轮·隔4天','第4轮·隔7天','第5轮·隔15天','第6轮·隔30天'];
 const GRAD_AFTER = 6;                              // 撑过 6 轮 → 进入长期记忆（毕业）
 const KEY = 'errorbook_v1';
-const APP_VERSION = '20261203h';                       // 每次发布改这里，主屏幕 App 会自动检测并更新
+const APP_VERSION = '20261203i';                       // 每次发布改这里，主屏幕 App 会自动检测并更新
 
 function todayStr(off=0){
   const d = new Date(); d.setDate(d.getDate()+off);
@@ -1115,6 +1115,8 @@ function renderSheetBar(code){
   let bar = document.getElementById('sheetbar');
   if(!bar){ bar = document.createElement('div'); bar.id='sheetbar'; bar.className='sheetbar noprint';
             document.body.insertBefore(bar, document.getElementById('sheet')); }
+  // 修复：exitSheet() 会把工具条设为 display:none，再次打开必须恢复显示，否则返回按钮消失
+  bar.style.display = '';
   bar.innerHTML = '<span class="sb-title">📄 今日练习纸 · A4</span>'
     + '<span class="sb-tip">分享链接已含练习内容，对方打开即可打印</span>'
     + '<span class="sb-acts">'
