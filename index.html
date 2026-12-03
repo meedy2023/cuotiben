@@ -89,6 +89,12 @@
              background:#f6f7ff; border-radius:10px; padding:6px 10px; text-align:center; word-break:break-all; }
   .en-ph { font-size:19px; color:#2d6bd8; font-weight:600; padding:8px 4px; }
   .en-hintline { font-size:12px; color:#888; margin-top:6px; }
+  /* ---------- 句型语法四级支架（句子比单词长，单独一套字号） ---------- */
+  .gk-sent { font-family:Arial,sans-serif; font-size:17px; line-height:1.65; padding:10px 9px;
+             min-height:40px; word-break:break-word; border-radius:10px; }
+  .gk-trace { color:#c9c9d6; letter-spacing:1px; background:#f6f7ff; border:2px dashed #dfe3ff; }
+  .gk-mask  { color:#4a4ae0; letter-spacing:1px; background:#f6f7ff; }
+  .gk-ph    { color:#2d6bd8; font-weight:600; padding-left:4px; }
   /* ---------- 按钮 ---------- */
   .btns { display:flex; gap:8px; flex-shrink:0; }
   .btns button { padding:8px 14px; border-radius:11px; border:none; cursor:pointer; font-size:13px; font-weight:600; transition:all .15s; }
@@ -330,9 +336,10 @@
     <button class="tab-btn" data-t="scan"><span class="ico">📷</span><span>拍照识错</span></button>
     <button class="tab-btn" data-t="stats"><span class="ico">📊</span><span>统计</span></button>
   </div>
-  <div class="tab-bar" id="tabbar_en" style="display:none;grid-template-columns:repeat(3,minmax(0,1fr))">
+  <div class="tab-bar" id="tabbar_en" style="display:none;grid-template-columns:repeat(4,minmax(0,1fr))">
     <button class="tab-btn active" data-t="en_today"><span class="ico">📝</span><span>今日练习</span></button>
     <button class="tab-btn" data-t="en_manage"><span class="ico">📖</span><span>错词本</span></button>
+    <button class="tab-btn" data-t="en_gk"><span class="ico">✍️</span><span>句型语法</span></button>
     <button class="tab-btn" data-t="en_stats"><span class="ico">📊</span><span>诊断</span></button>
   </div>
   <div id="today"></div>
@@ -341,6 +348,7 @@
   <div id="stats" style="display:none"></div>
   <div id="en_today" style="display:none"></div>
   <div id="en_manage" style="display:none"></div>
+  <div id="en_gk" style="display:none"></div>
   <div id="en_stats" style="display:none"></div>
   <div id="about" style="display:none">
     <div class="card">
@@ -355,7 +363,9 @@
       <p class="about-tip">L0 描红 → L1 部件填空 → L2 结构提示 → L3 独立默写。每过一轮自动撤一级，写错则加回一级。</p>
 
       <b class="about-sec-title">英语错词</b>
-      <p class="about-tip">单独一个「英语错词」页，和中文错字互不干扰。录入时把孩子写错的拼法也记下来（如 pencil 写成 penell），软件会优先挖这个错处让孩子补。四级支架为 L0 浅灰描红 → L1 补出错字母 → L2 看音/意思写词 → L3 无提示默写，写对撤一级、写错加回一级，同样按六轮艾宾浩斯安排复习。当前版本英语错词仅存本机，换设备请用「导出 / 导入备份」（备份已同时包含中英文）。</p>
+      <p class="about-tip">单独一个「英语错词」页，和中文错字互不干扰。录入时把孩子写错的拼法也记下来（如 pencil 写成 penell），软件会优先挖这个错处让孩子补。四级支架为 L0 浅灰描红 → L1 补出错字母 → L2 看音/意思写词 → L3 无提示默写，写对撤一级、写错加回一级，同样按六轮艾宾浩斯安排复习。</p>
+      <b class="about-sec-title">句型语法</b>
+      <p class="about-tip">英语页里的「句型语法」专门收句子级错误，比如 <b>This is book.</b> 漏了冠词 a。录入时把孩子原句和正确句都记下来，软件按词对齐只挖出错的那个词（补 a），不挖整句。支架为 L0 描红 → L1 补空缺 → L2 看中文+句型写句 → L3 独立写句，同样按掌握度升降级。诊断按错因（漏冠词 / be 动词 / 单复数等）聚类，只练薄弱句型。当前版本英语错词与句型错题仅存本机，换设备请用「导出 / 导入备份」（备份已包含中文、英语单词、句型三类数据）。</p>
 
       <b class="about-sec-title">复习节奏</b>
       <p class="about-tip">按 1、2、4、7、15、30 天六轮复习，满 6 轮毕业；每天到期约 3~5 个字，5 分钟完成。</p>
@@ -405,7 +415,7 @@ const INTERVALS = [1,2,4,7,15,30];                 // 艾宾浩斯每日复习�
 const ROUND_LABEL = ['第1轮·次日复习','第2轮·隔2天','第3轮·隔4天','第4轮·隔7天','第5轮·隔15天','第6轮·隔30天'];
 const GRAD_AFTER = 6;                              // 撑过 6 轮 → 进入长期记忆（毕业）
 const KEY = 'errorbook_v1';
-const APP_VERSION = '20261203n';                       // 每次发布改这里，主屏幕 App 会自动检测并更新
+const APP_VERSION = '20261203o';                       // 每次发布改这里，主屏幕 App 会自动检测并更新
 /* iOS 主屏 App（添加到主屏幕后独立窗口）：输入框弹不出键盘，登录面板只保留扫码；普通浏览器两种登录都保留 */
 function isIOSStandalone(){
   try{
@@ -515,6 +525,46 @@ let EN_DATA = enLoad();
 function enSave(d){
   try{ localStorage.setItem(EN_KEY, JSON.stringify(d)); }
   catch(e){ console.warn('英语错词本地存储失败', e); }
+}
+
+/* ---------- 英语句型/语法错题：独立数据集，与单词错词、中文错字都不混 ---------- */
+const GK_KEY = 'grammarbook_v1';
+const GK_LV = ['L0 描红','L1 补空缺','L2 看提示写句','L3 独立写句'];
+const GK_ETYPES = ['漏冠词 a/an','a/an 混用','be 动词 is/am/are','语序颠倒','单复数',
+                   '问答不一致','代词 this/it','首字母/标点','其他'];
+function gkNormalize(x){
+  const o = (x && typeof x==='object') ? x : {};
+  const streak = parseInt(o.streak,10)||0;
+  const sid = Number(o.id);
+  const id = Number.isFinite(sid) && sid>0 ? Math.floor(sid) : (Date.now()+Math.floor(Math.random()*1000));
+  return {
+    id: id,
+    uid: o.uid || ('g'+id),
+    correct: String(o.correct||o.word||'').trim().slice(0,80),   // 正确句子
+    wrong: String(o.wrong||'').trim().slice(0,80),               // 孩子原句（诊断依据）
+    pattern: String(o.pattern||'').trim().slice(0,40),           // 句型标签，如 This is a ___.
+    cn: String(o.cn||'').trim().slice(0,60),                     // 中文提示
+    etype: String(o.etype||'其他'),
+    unit: String(o.unit||'').trim().slice(0,20),
+    level: Math.max(0,Math.min(3,parseInt(o.level,10)||0)),
+    streak: streak,
+    graduated: o.graduated===true || streak>=GRAD_AFTER,
+    due: o.due || todayStr(),
+    hist: Array.isArray(o.hist) ? o.hist : [],
+    updated_ms: o.updated_ms || 0
+  };
+}
+function gkLoad(){
+  try{
+    const raw = localStorage.getItem(GK_KEY);
+    if(raw!==null){ const v=JSON.parse(raw); if(Array.isArray(v)) return v.map(gkNormalize); }
+  }catch(e){}
+  return [];                                   // 从零开始，不给示例
+}
+let GK_DATA = gkLoad();
+function gkSave(d){
+  try{ localStorage.setItem(GK_KEY, JSON.stringify(d)); }
+  catch(e){ console.warn('句型错题本地存储失败', e); }
 }
 
 let SYNC_SESSION = null;          // 当前登录会话（null = 未登录，纯本地模式）
@@ -1297,8 +1347,8 @@ function openSheet(){
 
 /* ---------- 导入导出 ---------- */
 function exportData(){
-  // v2 备份同时含中文错字与英语错词；保留纯数组以兼容旧版导入
-  const pack = { v:2, zh:DATA, en:EN_DATA };
+  // v3 备份含中文错字、英语错词、英语句型错题；保留纯数组以兼容旧版导入
+  const pack = { v:3, zh:DATA, en:EN_DATA, gk:GK_DATA };
   const blob = new Blob([JSON.stringify(pack,null,1)],{type:'application/json'});
   const a = document.createElement('a'); a.href=URL.createObjectURL(blob);
   a.download='错题本数据-'+todayStr()+'.json'; a.click();
@@ -1312,6 +1362,7 @@ function importData(inp){
     else if(v && Array.isArray(v.zh)){
       DATA = v.zh.map(normalizeItem); save(DATA);
       if(Array.isArray(v.en)){ EN_DATA = v.en.map(enNormalize); enSave(EN_DATA); }
+      if(Array.isArray(v.gk)){ GK_DATA = v.gk.map(gkNormalize); gkSave(GK_DATA); }
     } else throw new Error('bad format');
     renderAll(); alert('导入成功');
   }catch(e){ alert('文件格式不对'); } };
@@ -2022,7 +2073,7 @@ if(new URLSearchParams(location.search).has('sheet')){
 let CUR_SUBJECT = 'zh';
 const SUB_TIP = {
   zh:'艾宾浩斯六轮复习：次日 → 隔2天 → 隔4天 → 隔7天 → 隔15天 → 隔30天 · 错 1 次回到第 1 轮 · 撑满 6 轮进长期记忆（🎓）',
-  en:'英语错词：按错拼定点挖空 · 四级支架写对撤一级/写错加回一级 · 同样按六轮艾宾浩斯复习'
+  en:'英语错词定点挖空 + 句型语法补错处 · 四级支架写对撤一级/写错加回一级 · 六轮艾宾浩斯复习'
 };
 function switchSubject(s){
   CUR_SUBJECT = s;
@@ -2038,13 +2089,13 @@ function switchSubject(s){
 /* 顶栏待练数跟随当前科目 */
 function updateDueBadge(){
   const tb = document.getElementById('topbar_due'); if(!tb) return;
-  const n = (CUR_SUBJECT==='en') ? enDue().length : dueList().length;
-  const unit = (CUR_SUBJECT==='en') ? '词' : '字';
+  const n = (CUR_SUBJECT==='en') ? (enDue().length + gkDue().length) : dueList().length;
+  const unit = (CUR_SUBJECT==='en') ? '条' : '字';
   tb.innerHTML = n ? '今日待练 <b>'+n+'</b> '+unit : '今日 ☺ 无到期';
 }
 function activateTab(t){
   // about 为两个科目共用的说明页；其余 tab 仅限当前科目
-  const subjectTabs = (CUR_SUBJECT==='en') ? ['en_today','en_manage','en_stats'] : ['today','manage','scan','stats'];
+  const subjectTabs = (CUR_SUBJECT==='en') ? ['en_today','en_manage','en_gk','en_stats'] : ['today','manage','scan','stats'];
   document.querySelectorAll('.tab-bar .tab-btn').forEach(x=>x.classList.toggle('active', x.dataset.t===t));
   const hb = document.getElementById('helpbtn');
   if(hb) hb.classList.toggle('on', t==='about');
@@ -2300,8 +2351,149 @@ function renderEnStats(){
   h += '</table></div>';
   box.innerHTML = h;
 }
-/* 英语统一渲染入口（数据变更后三个子页都刷新，保证切换过去是最新的） */
-function renderEnAll(){ renderEnToday(); renderEnManage(); renderEnStats(); }
+/* 英语统一渲染入口（数据变更后各子页都刷新，保证切换过去是最新的） */
+function renderEnAll(){ renderEnToday(); renderEnManage(); renderGk(); renderEnStats(); }
+
+/* ==================== 英语 · 句型 / 语法错题 ==================== */
+/* 句子挖空：按词对齐，挖掉孩子写错的那个词（如漏掉的 a）；没填原句则挖句末实词。
+   一次最多挖 2 处，控制认知负荷；返回带「＿＿」的句子。 */
+function gkMask(correct, wrong){
+  const c = String(correct||'').trim();
+  if(!c) return {text:'', blanks:0};
+  const ct = c.split(/\s+/);
+  const wt = String(wrong||'').trim().split(/\s+/).filter(Boolean);
+  let a = 0;
+  while(a<ct.length && a<wt.length && ct[a].toLowerCase()===wt[a].toLowerCase()) a++;
+  let b = 0;
+  while(b<ct.length-a && b<wt.length-a
+        && ct[ct.length-1-b].toLowerCase()===wt[wt.length-1-b].toLowerCase()) b++;
+  let end = ct.length - b;
+  if(!wt.length){ a = Math.max(0, ct.length-1); end = ct.length; }   // 没填原句：挖句末实词
+  else{
+    if(end - a > 2) end = a + 2;
+    if(end <= a){ a = Math.max(0, ct.length-1); end = ct.length; }
+  }
+  // 挖词不挖标点：This is a pencil. → This is a ＿＿.（句号保留，提示写完整句）
+  const blank = t=>{
+    const tail = t.match(/[.?!,;:]+$/);
+    const core = tail ? t.slice(0, -tail[0].length) : t;
+    return core + (tail && tail[0] ? tail[0] : '');
+  };
+  return { text: ct.map((t,i)=>(i>=a && i<end) ? blank(t).replace(/[A-Za-z0-9'_'-]+/g,'＿＿') : t).join(' '), blanks: end-a };
+}
+/* 句子级四级支架：L0 描红 → L1 补错处 → L2 看中文+句型写 → L3 独立写 */
+function gkHintOf(it){
+  const c = esc(it.correct), cn = esc(it.cn), pa = esc(it.pattern);
+  if(it.level===0) return '<div class="gk-sent gk-trace">'+c+'</div><div class="en-hintline">照着浅灰句子写一遍，注意空格和标点</div>';
+  if(it.level===1){
+    const m = gkMask(it.correct, it.wrong);
+    return '<div class="gk-sent gk-mask">'+esc(m.text)+'</div><div class="en-hintline">补出划线处（'+m.blanks+' 处）'+(cn?' · '+cn:'')+'</div>';
+  }
+  if(it.level===2) return '<div class="gk-sent gk-ph">'+(cn||'看提示写句子')+'</div><div class="en-hintline">'+(pa?'句型：'+pa:'按正确句型写完整句')+'</div>';
+  return '<div class="gk-sent gk-ph">'+(cn||'看中文写句子')+'</div><div class="en-hintline">无提示独立写完整句 · '+esc(it.unit||'')+'</div>';
+}
+function gkDue(){ return GK_DATA.filter(x=>x.due<=todayStr() && !x.graduated).sort((a,b)=>a.level-b.level); }
+/* 批改：复用六轮艾宾浩斯与支架升降级，只写句型数据集 */
+function gkMark(id, ok){
+  const it = GK_DATA.find(x=>x.id===id); if(!it) return;
+  it.hist.push({d:todayStr(), ok:ok});
+  if(ok){
+    it.streak++;
+    if(it.level>0) it.level--;
+    if(it.streak>=GRAD_AFTER){ it.graduated=true; it.due=todayStr(3650); }
+    else it.due = todayStr(INTERVALS[Math.min(it.streak-1, INTERVALS.length-1)]);
+  }else{
+    it.level = Math.min(it.level+1,3);
+    it.streak = 0; it.graduated = false; it.due = todayStr(1);
+  }
+  it.updated_ms = Date.now();
+  gkSave(GK_DATA); renderGk(); updateDueBadge();
+}
+function gkSetLevel(id,lv){
+  const it=GK_DATA.find(x=>x.id===id); if(!it) return;
+  it.level=+lv; it.streak=0; it.graduated=false; it.due=todayStr();
+  it.updated_ms=Date.now(); gkSave(GK_DATA); renderGk(); updateDueBadge();
+}
+function gkDel(id){
+  if(!confirm('删除这条句型错题？')) return;
+  GK_DATA = GK_DATA.filter(x=>x.id!==id); gkSave(GK_DATA); renderGk(); updateDueBadge();
+}
+function gkClear(){
+  if(!GK_DATA.length) return;
+  if(!confirm('⚠️ 清空全部 '+GK_DATA.length+' 条句型错题？复习进度会一起删除，无法撤销。')) return;
+  const ans = window.prompt('请输入「清空」确认：');
+  if((ans||'').trim()!=='清空'){ alert('已取消'); return; }
+  GK_DATA = []; gkSave(GK_DATA); renderGk(); updateDueBadge();
+}
+function gkAdd(e){
+  e.preventDefault();
+  const v = id=>document.getElementById('gk_'+id).value.trim();
+  const correct = v('correct');
+  if(!correct){ alert('请填正确句子'); return false; }
+  const dup = GK_DATA.find(x=>x.correct.toLowerCase()===correct.toLowerCase());
+  if(dup && !confirm('这个句子已在句型错题本，仍要再添加一条吗？')) return false;
+  GK_DATA.push(gkNormalize({ id:Date.now(), correct:correct, wrong:v('wrong'),
+    pattern:v('pattern'), cn:v('cn'), etype:document.getElementById('gk_etype').value,
+    unit:v('unit'), level:0, streak:0, due:todayStr(), hist:[] }));
+  gkSave(GK_DATA); renderGk(); updateDueBadge(); return false;
+}
+function renderGk(){
+  const box = document.getElementById('en_gk'); if(!box) return;
+  const due = gkDue();
+  let h = '<div class="card"><b>新增句型 / 语法错题</b>'
+    + '<form class="addf" onsubmit="return gkAdd(event)" style="margin-top:8px">'
+    + '<div><label>正确句子 *</label><input id="gk_correct" maxlength="80" required placeholder="This is a book." style="font-size:16px"></div>'
+    + '<div><label>孩子写的原句</label><input id="gk_wrong" maxlength="80" placeholder="This is book.（诊断用，可不填）"></div>'
+    + '<div><label>句型</label><input id="gk_pattern" maxlength="40" placeholder="This is a ___."></div>'
+    + '<div><label>中文提示</label><input id="gk_cn" maxlength="60" placeholder="这是一本书"></div>'
+    + '<div><label>错因</label><select id="gk_etype">'
+    + GK_ETYPES.map(x=>'<option>'+x+'</option>').join('')+'</select></div>'
+    + '<div><label>出处</label><input id="gk_unit" maxlength="20" placeholder="三上 U3 · P24"></div>'
+    + '<div class="pri" style="text-align:right"><button class="btn-primary" style="padding:10px 24px">＋ 添加</button></div>'
+    + '</form></div>';
+
+  h += '<div class="card"><b>今日句型（'+due.length+' 条）</b>';
+  if(!due.length) h += '<p style="font-size:13px;color:#888;padding:10px 0">今天没有到期的句型错题 ☺</p>';
+  due.forEach(it=>{
+    h += '<div class="due-char" style="align-items:flex-start">'
+      + '<div style="flex:1;min-width:0">' + gkHintOf(it)
+      + '<div class="info" style="font-size:11.5px;color:#777;margin-top:6px">'
+      + '<span class="lv lv'+it.level+'">'+GK_LV[it.level]+'</span> '
+      + esc(it.etype)+' · '+esc(it.unit||'')+' · '+ROUND_LABEL[Math.min(it.streak||0,GRAD_AFTER-1)]
+      + ' · 到期 '+esc(String(it.due||'').slice(5))+'</div></div>'
+      + '<div class="btns" style="flex-direction:column">'
+      + '<button class="b-ok" onclick="gkMark('+it.id+',true)">✔ 写对了</button>'
+      + '<button class="b-no" onclick="gkMark('+it.id+',false)">✘ 写错了</button></div></div>';
+  });
+  h += '</div>';
+
+  // 错因诊断：按语法错因聚类，而不是把整张卷子重做
+  const byE = {}; GK_DATA.forEach(x=>byE[x.etype]=(byE[x.etype]||0)+1);
+  const entries = Object.entries(byE).sort((a,b)=>b[1]-a[1]);
+  h += '<div class="card"><b>错因诊断</b><div style="margin-top:8px">'
+    + (entries.length ? entries.map(([k,n])=>'<span class="stat">'+esc(k)+' <b>'+n+'</b></span>').join('')
+       : '<span style="font-size:12px;color:#999">还没有数据</span>')
+    + '</div>' + (entries.length ? '<p style="font-size:12px;color:#888;margin-top:6px">错因集中在「'+esc(entries[0][0])+'」——优先练这一类句型，不必重刷整张卷子。</p>' : '')
+    + '</div>';
+
+  h += '<div class="card"><div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">'
+    + '<b>全部句型错题（'+GK_DATA.length+'）</b>'
+    + (GK_DATA.length?'<button class="b-sm ghost btns" style="color:#999;background:transparent;border:1px solid #e0e0e0" onclick="gkClear()">清空全部</button>':'')
+    + '</div><div class="zlist">';
+  GK_DATA.forEach(it=>{
+    h += '<div class="zrow"><div class="zchar" style="font-size:13px;font-family:inherit;max-width:48%">'+esc(it.correct)+'</div><div class="zbody">'
+      + '<div class="zline1"><span class="zpy">'+(it.wrong?'<span style="color:#c0392b">曾写 '+esc(it.wrong)+'</span>':'')+'</span>'
+      + '<span class="zwd">'+esc(it.cn)+'</span><span class="zet orange">'+esc(it.etype)+'</span></div>'
+      + '<div class="zline2"><select onchange="gkSetLevel('+it.id+',this.value)">'
+      + GK_LV.map((n,i)=>'<option value="'+i+'"'+(i===it.level?' selected':'')+'>'+n+'</option>').join('')
+      + '</select>' + (it.graduated ? '<span class="zprog" style="color:#1D9E75">🎓 已毕业</span>'
+        : '<span class="zprog">'+dots(it.streak)+'</span>') + '</div>'
+      + '<div class="zline3"><span>到期 <b>'+esc(it.due)+'</b></span><span>'+esc(it.unit||'')+'</span></div>'
+      + '</div><button class="zdel" onclick="gkDel('+it.id+')">删除</button></div>';
+  });
+  h += '</div></div><p class="noprint-tip">句型错题只保存在本机；四级支架按掌握度升降，写对撤一级、写错加回一级。</p>';
+  box.innerHTML = h;
+}
 </script>
 </body>
 </html>
