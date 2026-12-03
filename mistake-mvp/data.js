@@ -1,0 +1,189 @@
+/* MVP 数据层：一个单元的知识图谱、错因体系、种子错题、变式题库 */
+window.MVP_DATA = (function () {
+  'use strict';
+
+  var UNIT = {
+    id: 'u1',
+    title: 'Unit 1 · School things & colours',
+    subtitle: '文具、颜色与问答（复习单元）',
+    source: '种子错题来自 2026-12-03 提供的两页英语作业照片，经视觉识别 + 红笔语义复核',
+    seedNote: '参考语文生字拍照识错方案重新识别：红勾一律不收、红叉/红圈才收；confidence 为 medium/low 的条目标了 needConfirm，须家长在核对页确认。',
+    sessionSize: 4,
+    masteryP: 0.85,
+    masteryStreak: 2
+  };
+
+  var SKILLS = [
+    { id: 'S1', name: '文具名词拼写', level: 1, prereq: [], desc: 'pencil / ruler / pen / book / bag / school / pencil case / eraser' },
+    { id: 'S2', name: '功能词与固定结构', level: 2, prereq: ['S1'], desc: 'Look at... / What\'s / Let\'s / for / there / please / too' },
+    { id: 'S3', name: 'Is it a ...? 疑问句', level: 3, prereq: ['S1', 'S2'], desc: '疑问语序 + 不定冠词 a' },
+    { id: 'S4', name: 'Yes / No 问答匹配', level: 4, prereq: ['S3'], desc: '答句要与图片或语境一致' },
+    { id: 'S5', name: '书写规范', level: 2, prereq: [], desc: '首字母大写、词间空格、缩写撇号、句末标点' }
+  ];
+
+  var ERROR_TAGS = [
+    { id: 'spell.omission', name: '漏字母', skill: 'S1' },
+    { id: 'spell.substitution', name: '拼写错误', skill: 'S1' },
+    { id: 'syntax.article', name: '缺冠词 a', skill: 'S3' },
+    { id: 'syntax.preposition', name: '缺介词 at', skill: 'S2' },
+    { id: 'syntax.contraction', name: '缩写与撇号', skill: 'S2' },
+    { id: 'qa.mismatch', name: '问答与语境不符', skill: 'S4' },
+    { id: 'mechanics.capital', name: '首字母大写', skill: 'S5' },
+    { id: 'mechanics.spacing', name: '词间空格', skill: 'S5' }
+  ];
+
+  /* 种子错题：视觉识别逐题复核后的结果（详见 ocr_recognized.json）。
+     confidence: high / medium / low；needConfirm=true 的条目在核对页会高亮，家长确认后才算数。 */
+  var SEED_MISTAKES = [
+    { id: 'R01', page: '第1页 1(1)', prompt: 'This is ______.（橡皮图）', visual: 'eraser', child: 'eraxer', correct: 'eraser', tag: 'spell.substitution', skill: 'S1', confidence: 'high', needConfirm: false, mark: '叉 -8' },
+    { id: 'R02', page: '第1页 1(3)', prompt: 'This is ______.（书包图）', visual: 'bag', child: 'schllobag', correct: 'schoolbag', tag: 'spell.substitution', skill: 'S1', confidence: 'medium', needConfirm: true, mark: '划线' },
+    { id: 'R03', page: '第1页 1(5)', prompt: 'This is ______.（书图）', visual: 'book', child: 'book', correct: 'a book', tag: 'syntax.article', skill: 'S3', confidence: 'medium', needConfirm: true, mark: '叉 -2' },
+    { id: 'R04', page: '第1页 1(8)', prompt: 'This is ______.（钢笔图）', visual: 'pen', child: 'pen', correct: 'a pen', tag: 'syntax.article', skill: 'S3', confidence: 'medium', needConfirm: true, mark: '叉 -2' },
+    { id: 'R05', page: '第1页 2 对话', prompt: '— My pen is red. — How about your pen?', visual: 'pen', child: 'Mypen is green.', correct: 'My pen is green.', tag: 'mechanics.spacing', skill: 'S5', confidence: 'medium', needConfirm: true, mark: '叉 -2 + 红圈' },
+    { id: 'R06', page: '第1页 2(2)', prompt: '______ your bag.（整理书包图）', visual: 'bag', child: 'ySock（字迹待核对）', correct: 'Look at', tag: 'syntax.preposition', skill: 'S2', confidence: 'low', needConfirm: true, mark: '红圈 -1', note: '字迹潦草，正确答案需家长对照原图确认' },
+    { id: 'R07', page: '第1页 2(3)', prompt: 'I have a ______.（铅笔图）', visual: 'pencil', child: 'penell', correct: 'pencil', tag: 'spell.substitution', skill: 'S1', confidence: 'high', needConfirm: false, mark: '叉 -4' },
+    { id: 'R08', page: '第1页 2(4)', prompt: 'This is my ______.（铅笔盒图）', visual: 'pencilcase', child: 'penellcase', correct: 'pencil case', tag: 'spell.substitution', skill: 'S1', confidence: 'high', needConfirm: false, mark: '叉 -2' },
+    { id: 'R09', page: '第2页 3(2)', prompt: 'Is it ______?（猜物对话）', visual: 'pen', child: 'pen', correct: 'a pen', tag: 'syntax.article', skill: 'S3', confidence: 'high', needConfirm: false, mark: '叉 -2' },
+    { id: 'R10', page: '第2页 3(4)', prompt: '补全整句：______ a pencil?', visual: 'pencil', child: 'Issit a pencil?', correct: 'Is it a pencil?', tag: 'mechanics.spacing', skill: 'S5', confidence: 'high', needConfirm: false, mark: '叉 -3' },
+    { id: 'R11', page: '第2页 3(5)', prompt: 'Yes, ______.', visual: '', child: 'Yes, itis.', correct: 'Yes, it is.', tag: 'mechanics.spacing', skill: 'S5', confidence: 'medium', needConfirm: true, mark: '勾（连写仍待核对）' },
+    { id: 'R12', page: '第2页 4(1)', prompt: 'f _ nd 发现，找到', visual: '', child: 'fond', correct: 'find', tag: 'spell.omission', skill: 'S1', confidence: 'high', needConfirm: false, mark: '红圈' },
+    { id: 'R13', page: '第2页 4(2)', prompt: 'th _ re 在那里', visual: '', child: 'thire', correct: 'there', tag: 'spell.omission', skill: 'S1', confidence: 'high', needConfirm: false, mark: '红圈' },
+    { id: 'R14', page: '第2页 4(3)', prompt: 'pl _ ase 请', visual: '', child: 'plise', correct: 'please', tag: 'spell.omission', skill: 'S1', confidence: 'high', needConfirm: false, mark: '红圈' }
+  ];
+
+  /* 被红勾排除的候选：用于验证「红勾=写对，一律不报」这条铁律，绝不入库 */
+  var OCR_EXCLUDED = [
+    { page: '第1页 1(4/6/9)', child: 'Yes, it is. / No, it isn\'t. 圈选', reason: '三题旁均为红色长勾，答对' },
+    { page: '第2页 5(1)', child: "What's", reason: '红勾，撇号已写出' },
+    { page: '第2页 5(5)', child: "Let's", reason: '红勾，首字母大写且撇号正确' },
+    { page: '第2页 4(4)(5) / 5(2)(3)(4)', child: 'look / for / ruler / red / too', reason: '全部红勾，答对' }
+  ];
+
+  /* 本单元词表：识别结果一致性校正的锚点。AI 给出的 correct 若不在表中，
+     不直接采信，交给核对页由家长确认（对应语文版用拼音表交叉校验的做法）。 */
+  var WORD_BANK = [
+    'pencil', 'ruler', 'eraser', 'pen', 'book', 'bag', 'school', 'schoolbag',
+    'pencil case', 'find', 'there', 'please', 'look', 'look at', 'for', 'too',
+    'red', 'green', 'blue', 'a', 'an', 'is', 'it', 'this', 'my', 'your',
+    'what', "what's", "let's", "it's", "isn't", 'yes', 'no',
+    'a pen', 'a book', 'a ruler', 'a pencil', 'a bag', 'an eraser',
+    'is it a pencil?', 'is it a pen?', 'is it a ruler?', 'is it a book?',
+    'yes, it is.', "no, it isn't.", 'my pen is green.', 'my pen is red.',
+    "what's your name?", "let's play together.", 'this is my pencil case.'
+  ];
+
+  /* 变式题库：同一技能做最小差异（换词不换结构 / 换结构不换词） */
+  var RAW_ITEMS = [
+    { id: 'S1-01', skill: 'S1', level: 1, type: 'choice', prompt: '看一看，哪个是「铅笔」的正确拼写？', visual: 'pencil', answer: 'pencil', choices: ['pencil', 'pencl', 'penen'], explain: 'pencil 中间是 -ci-，结尾是 -il。' },
+    { id: 'S1-02', skill: 'S1', level: 1, type: 'choice', prompt: '哪一个拼对了？（尺子）', visual: 'ruler', answer: 'ruler', choices: ['ruler', 'rullor', 'rulor'], explain: 'ruler = rul + er，只有一个 l。' },
+    { id: 'S1-03', skill: 'S1', level: 1, type: 'choice', prompt: '「橡皮」的正确拼写是？', visual: 'eraser', answer: 'eraser', choices: ['eraser', 'erasor', 'erasar'], explain: '结尾是 -er，不是 -or 或 -ar。' },
+    { id: 'S1-04', skill: 'S1', level: 2, type: 'fill', prompt: '把单词补充完整：p _ n c _ l', visual: 'pencil', answer: 'pencil', frame: 'p _ n c _ l', explain: 'pencil 有 6 个字母。' },
+    { id: 'S1-05', skill: 'S1', level: 2, type: 'fill', prompt: 'I have a ______.（钢笔图）', visual: 'pen', answer: 'pen', frame: 'I have a ___.', explain: '钢笔是 pen，三个字母。' },
+    { id: 'S1-06', skill: 'S1', level: 2, type: 'fill', prompt: 'This is my ______.（铅笔盒图）', visual: 'pencilcase', answer: 'pencil case', frame: 'This is my ___ ___.', explain: '两个词，中间要留一个空格。' },
+    { id: 'S1-07', skill: 'S1', level: 2, type: 'fill', prompt: 'This is my ______.（书包图）', visual: 'bag', answer: 'bag', frame: 'This is my ___.', explain: '书包是 bag。' },
+    { id: 'S1-08', skill: 'S1', level: 2, type: 'fill', prompt: 'Mary and I go to ______ together.（学校图）', visual: 'school', answer: 'school', frame: 'go to ___ together', explain: 'school 开头是 sch-。' },
+
+    { id: 'S2-01', skill: 'S2', level: 2, type: 'fill', prompt: '______ your bag.（整理书包图）', visual: 'bag', answer: 'Look at', frame: '___ ___ your bag.', explain: 'look 后面接东西时要加 at。' },
+    { id: 'S2-02', skill: 'S2', level: 2, type: 'fill', prompt: 'This gift is ______ you.', visual: 'gift', answer: 'for', frame: 'This gift is ___ you.', explain: '「给你」用 for you。' },
+    { id: 'S2-03', skill: 'S2', level: 2, type: 'fill', prompt: 'f _ nd 发现，找到', visual: '', answer: 'find', frame: 'f _ n d', explain: 'find 中间是 -in-。' },
+    { id: 'S2-04', skill: 'S2', level: 2, type: 'fill', prompt: 'th _ re 在那里', visual: '', answer: 'there', frame: 't h _ r e', explain: 'there 里有 here。' },
+    { id: 'S2-05', skill: 'S2', level: 2, type: 'fill', prompt: 'pl _ ase 请', visual: '', answer: 'please', frame: 'p l _ a s e', explain: 'please 里是 -ea-。' },
+    { id: 'S2-06', skill: 'S2', level: 2, type: 'fill', prompt: '______ your name? — My name is Amy.', visual: '', answer: "What's", frame: "___ your name?", explain: "What's = What is，撇号不能丢。" },
+    { id: 'S2-07', skill: 'S2', level: 2, type: 'fill', prompt: '______ play together. — Great!', visual: '', answer: "Let's", frame: '___ play together.', explain: "Let's = Let us，句首要大写。" },
+    { id: 'S2-08', skill: 'S2', level: 2, type: 'fill', prompt: "I'm nine. — I'm nine, ______.", visual: '', answer: 'too', frame: "I'm nine, ___.", explain: '「也」放在句尾用 too。' },
+    { id: 'S2-09', skill: 'S2', level: 2, type: 'fill', prompt: 'l _ _ k 看，瞧，望', visual: '', answer: 'look', frame: 'l _ _ k', explain: 'look 中间是两个 o。' },
+
+    { id: 'S3-01', skill: 'S3', level: 3, type: 'fill', prompt: 'Is it ______ pencil?（铅笔图）', visual: 'pencil', answer: 'a', frame: 'Is it _ pencil?', explain: '单数可数名词前要加 a。' },
+    { id: 'S3-02', skill: 'S3', level: 3, type: 'choice', prompt: '哪一句问得对？', visual: 'pencil', answer: 'Is it a pencil?', choices: ['Is it a pencil?', 'It is a pencil?', 'Is it pencil?'], explain: '疑问句把 Is 放最前面，也别忘了 a。' },
+    { id: 'S3-03', skill: 'S3', level: 3, type: 'fill', prompt: '______ it a ruler?（尺子图）', visual: 'ruler', answer: 'Is', frame: '___ it a ruler?', explain: '一般疑问句用 Is 开头。' },
+    { id: 'S3-04', skill: 'S3', level: 3, type: 'fill', prompt: "Is ______ your ruler? — No, it isn't.", visual: 'ruler', answer: 'this', frame: 'Is ___ your ruler?', explain: '问「这是你的……吗」用 Is this...?' },
+    { id: 'S3-05', skill: 'S3', level: 3, type: 'fill', prompt: 'Is it a ______?（书图）', visual: 'book', answer: 'book', frame: 'Is it a ___?', explain: '书是 book。' },
+    { id: 'S3-06', skill: 'S3', level: 3, type: 'fill', prompt: '______ it a pen?（钢笔图）', visual: 'pen', answer: 'Is', frame: '___ it a pen?', explain: '把 Is 提到句子最前面。' },
+
+    { id: 'S4-01', skill: 'S4', level: 4, type: 'choice', prompt: '书包里是尺子。— Is it a pencil? — ______', visual: 'ruler', answer: "No, it isn't.", choices: ["No, it isn't.", 'Yes, it is.', 'No, it is.'], explain: '图上是尺子不是铅笔，所以先说 No。', transfer: true },
+    { id: 'S4-02', skill: 'S4', level: 4, type: 'choice', prompt: '书包里是书。— Is it a book? — ______', visual: 'book', answer: 'Yes, it is.', choices: ['Yes, it is.', "No, it isn't.", "Yes, it isn't."], explain: '图和问句一致，就答 Yes, it is.', transfer: true },
+    { id: 'S4-03', skill: 'S4', level: 4, type: 'choice', prompt: '— What is it? — Guess! — ______', visual: 'guess', answer: 'Is it a pen?', choices: ['Is it a pen?', 'It is a pen.', 'Is it pen?'], explain: '猜东西要用疑问句，还要带 a。', transfer: true },
+    { id: 'S4-04', skill: 'S4', level: 4, type: 'choice', prompt: '— My pen is blue. How about your pen? — ______', visual: 'pen', answer: 'My pen is red.', choices: ['My pen is red.', 'my pen is red.', 'My pen red.'], explain: '照着例句换颜色，句首要大写。', transfer: true },
+    { id: 'S4-05', skill: 'S4', level: 4, type: 'choice', prompt: '— What colour is it? — ______', visual: 'red', answer: "It's red.", choices: ["It's red.", 'Its red.', "It's a red."], explain: "It's = It is，颜色前不加 a。", transfer: true },
+    { id: 'S4-06', skill: 'S4', level: 4, type: 'choice', prompt: "— Is it a ruler? — No, it isn't. — ______ — Yes, it is.", visual: 'book', answer: 'Is it a book?', choices: ['Is it a book?', 'It is a book?', 'Is it book?'], explain: '再猜一次时，仍然是 Is it a ...?', transfer: true },
+
+    { id: 'S5-01', skill: 'S5', level: 2, type: 'choice', prompt: '哪一句写得最规范？', visual: '', answer: 'Yes, it is.', choices: ['Yes, it is.', 'yes, it is.', 'Yes,itis.'], explain: '句首大写，逗号后留空格，句末有句号。' },
+    { id: 'S5-02', skill: 'S5', level: 2, type: 'fill', prompt: "______, it isn't.", visual: '', answer: 'No', frame: "___, it isn't.", explain: '句子第一个字母要大写。' },
+    { id: 'S5-03', skill: 'S5', level: 2, type: 'choice', prompt: '哪一句空格是对的？', visual: '', answer: "No, it isn't.", choices: ["No, it isn't.", "No,itisn't.", "No, itisn't."], explain: '逗号后有空格，it 和 isn\'t 之间也有空格。' },
+    { id: 'S5-04', skill: 'S5', level: 2, type: 'choice', prompt: '哪一个缩写写对了？', visual: '', answer: "What's", choices: ["What's", 'Whats', "Whats'"], explain: '撇号放在 What 和 s 中间。' },
+    { id: 'S5-05', skill: 'S5', level: 3, type: 'fill', prompt: '______ is a pen.', visual: 'pen', answer: 'This', frame: '___ is a pen.', explain: '句首 This 的 T 要大写。' }
+  ];
+
+  var VISUAL_LABELS = {
+    pencil: '铅笔', ruler: '尺子', eraser: '橡皮', pen: '钢笔', book: '书',
+    bag: '书包', school: '学校', pencilcase: '铅笔盒', gift: '礼物',
+    guess: '猜一猜', red: '红色'
+  };
+
+  function svg(body) {
+    return '<svg viewBox="0 0 96 96" width="96" height="96" role="img" aria-label="题目配图">' +
+      '<g fill="#F1EFE8" stroke="#5F5E5A" stroke-width="2" stroke-linejoin="round" stroke-linecap="round">' + body + '</g></svg>';
+  }
+
+  var VISUALS = {
+    pencil: svg('<path d="M22 74 L64 20 L76 30 L34 84 Z"/><path d="M22 74 L34 84 L24 88 Z"/><path d="M60 24 L72 34"/>'),
+    ruler: svg('<rect x="14" y="38" width="68" height="22" rx="3"/><path d="M26 38 V48 M38 38 V48 M50 38 V48 M62 38 V48 M74 38 V48"/>'),
+    eraser: svg('<rect x="20" y="34" width="56" height="30" rx="6"/><path d="M20 50 H76"/>'),
+    pen: svg('<rect x="40" y="14" width="16" height="56" rx="3"/><path d="M40 70 L48 84 L56 70 Z"/><path d="M40 28 H56"/>'),
+    book: svg('<rect x="20" y="24" width="56" height="50" rx="3"/><path d="M48 24 V74 M28 38 H42 M28 48 H42 M54 38 H68"/>'),
+    bag: svg('<path d="M28 38 Q48 18 68 38"/><rect x="20" y="36" width="56" height="46" rx="8"/><path d="M38 56 H58"/>'),
+    school: svg('<path d="M14 42 L48 18 L82 42"/><rect x="22" y="42" width="52" height="40" rx="2"/><rect x="42" y="58" width="14" height="24"/><rect x="28" y="50" width="10" height="10"/>'),
+    pencilcase: svg('<rect x="14" y="34" width="68" height="30" rx="14"/><path d="M22 42 H74"/><circle cx="72" cy="49" r="3"/>'),
+    gift: svg('<rect x="24" y="40" width="48" height="40" rx="3"/><path d="M20 40 H76 V52 H20 Z M48 40 V80"/><path d="M48 40 Q34 20 28 32 Q34 42 48 40 M48 40 Q62 20 68 32 Q62 42 48 40"/>'),
+    guess: svg('<rect x="22" y="36" width="52" height="44" rx="8"/><path d="M34 36 Q48 20 62 36"/><text x="48" y="66" text-anchor="middle" font-size="28" fill="#185FA5" stroke="none">?</text>'),
+    red: svg('<circle cx="48" cy="48" r="28" fill="#F7C1C1"/><path d="M48 20 V28 M48 68 V76 M20 48 H28 M68 48 H76"/>')
+  };
+
+  function normWord(s) {
+    return String(s || '').trim().toLowerCase()
+      .replace(/[’`]/g, "'").replace(/\s+/g, ' ')
+      .replace(/[.!?]+$/, '').trim();
+  }
+  var WORD_BANK_NORM = WORD_BANK.map(normWord);
+
+  function mask(s) { return s.replace(/[A-Za-z]/g, '_'); }
+  function firstLetter(s) { var m = s.match(/[A-Za-z]/); return m ? m[0] : ''; }
+
+  function makeHints(it) {
+    var count = (it.answer.replace(/[^A-Za-z]/g, '') || '').length;
+    return [
+      '先把题目小声读一遍，看看它问的是什么。',
+      it.visual ? '看看旁边的小图，它会告诉你答案的方向。' : '看看括号里的中文，想想缺的是哪个词。',
+      '句型框：' + (it.frame || mask(it.answer)),
+      '开头是 ' + firstLetter(it.answer) + '，一共 ' + count + ' 个字母。',
+      '答案是 ' + it.answer + '。' + it.explain
+    ];
+  }
+
+  var ITEMS = RAW_ITEMS.map(function (it) {
+    var copy = Object.assign({}, it);
+    copy.hints = makeHints(it);
+    copy.transfer = !!it.transfer;
+    copy.choices = it.choices || null;
+    copy.frame = it.frame || null;
+    return copy;
+  });
+
+  return {
+    UNIT: UNIT,
+    SKILLS: SKILLS,
+    ERROR_TAGS: ERROR_TAGS,
+    SEED_MISTAKES: SEED_MISTAKES,
+    OCR_EXCLUDED: OCR_EXCLUDED,
+    WORD_BANK: WORD_BANK,
+    ITEMS: ITEMS,
+    VISUALS: VISUALS,
+    VISUAL_LABELS: VISUAL_LABELS,
+    normWord: normWord,
+    inWordBank: function (s) { return WORD_BANK_NORM.indexOf(normWord(s)) >= 0; },
+    skillById: function (id) { return SKILLS.find(function (s) { return s.id === id; }); },
+    tagById: function (id) { return ERROR_TAGS.find(function (t) { return t.id === id; }); },
+    itemById: function (id) { return ITEMS.find(function (i) { return i.id === id; }); },
+    itemsBySkill: function (id) { return ITEMS.filter(function (i) { return i.skill === id; }); }
+  };
+})();

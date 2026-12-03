@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<meta name="theme-color" content="#0F6E56">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="错题小台阶">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<title>错题小台阶 · 英语 Unit 1</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div class="app">
+  <header class="topbar">
+    <div class="brand">
+      <span class="mark" aria-hidden="true"></span>
+      <div>
+        <h1>错题小台阶</h1>
+        <p id="unitLine"></p>
+      </div>
+    </div>
+    <nav class="nav" aria-label="主导航">
+      <button class="nav-btn" data-action="nav" data-view="home">今日练习</button>
+      <button class="nav-btn" data-action="nav" data-view="capture">录入错题</button>
+      <button class="nav-btn" data-action="nav" data-view="report">家长周报</button>
+      <button class="nav-btn" data-action="nav" data-view="data">数据备份</button>
+    </nav>
+    <span class="badge" id="demoBadge"></span>
+  </header>
+
+  <main id="main" tabindex="-1"></main>
+
+  <footer class="foot">
+    <span>MVP 试点 · 单单元闭环 · 数据只保存在本机浏览器</span>
+    <span>一题一屏，不计时，不打分</span>
+  </footer>
+</div>
+<div id="paperHost"></div>
+<script src="data.js"></script>
+<script src="data-io.js"></script>
+<script src="sheet.js"></script>
+<script src="ocr.js"></script>
+<script src="sync.js"></script>
+<script src="app.js"></script>
+<script>
+/* 仅在 http(s) 下注册 Service Worker；file:// 直接打开时自动跳过 */
+if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+  navigator.serviceWorker.register('./sw.js').catch(function () {});
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,115 @@
+{
+  "meta": {
+    "task": "Unit 1 两张英语作业重新切题与逐题识别",
+    "recognizedAt": "2026-12-03",
+    "method": "参考语文生字拍照识错方案：视觉大模型逐块精读 + 红笔墨迹掩膜判别 + 印刷词表锚点校正；本地 RapidOCR 仅用于版面定位，不承担手写体识别",
+    "engineLocal": "rapidocr_onnxruntime（印体行定位，手写体置信度低，不作结论）",
+    "reference": "D:/workbuddy/2026-10-16-17-10-30/cuotiben/index.html · 拍照识错模块",
+    "pageImages": [
+      "C:/Users/omap/.workbuddy/blobs/ee/ee97e8d2956dd938ab2051170595225b814d6c6ebdf0c3f651416a8c7b7963d1.jpg",
+      "C:/Users/omap/.workbuddy/blobs/21/21989313fdc2710993f9dfc791528a264a7e84bb86e9673db7894d3225de7104.jpg"
+    ],
+    "imageSize": [1440, 1920],
+    "redPenRule": "红色长勾 ✓ / 弧线 = 写对，一律不收；红叉 X 或红圈圈住字母 = 写错，才收；红笔订正示范字不是孩子答案",
+    "confidenceRule": "high = 放大图可逐字母辨认且红笔语义明确；medium = 字迹潦草或错因需推断；low = 无法可靠转录，必须人工核对",
+    "note": "扣分数字只作定位参考，不写进产品，也不参与掌握度计算"
+  },
+  "pages": [
+    {
+      "page": 1,
+      "sections": [
+        {
+          "section": "第1大题 · Play to win 棋盘问答（外研三上复习单元）",
+          "board": "左侧棋盘 1-11 格：What's this? / Say it: pencil / Is it a pen? / Is it a ruler? / What's this? / Is it a book? / Miss a turn / Say your school things",
+          "items": [
+            { "no": 1, "printed": "This is ____.（橡皮图）", "child": "eraxer", "correct": "eraser", "mark": "叉", "deduction": -8, "confidence": "high" },
+            { "no": 2, "printed": "喇叭 pencil（印刷示例）", "child": "", "correct": "", "mark": "无", "deduction": 0, "confidence": "high" },
+            { "no": 3, "printed": "This is ____.（书包图）", "child": "schllobag", "correct": "schoolbag", "mark": "划线", "deduction": 0, "confidence": "medium" },
+            { "no": 4, "printed": "Yes, it is. / No, it isn't.", "child": "圈选", "correct": "", "mark": "勾", "deduction": 0, "confidence": "high" },
+            { "no": 5, "printed": "This is ____.", "child": "book", "correct": "a book", "mark": "叉", "deduction": -2, "confidence": "medium", "inferred": "字形可辨，但老师未写订正；按同卷系统性漏冠词推断缺 a" },
+            { "no": 6, "printed": "Yes, it is. / No, it isn't.", "child": "圈 No, it isn't.", "correct": "", "mark": "勾", "deduction": 0, "confidence": "high" },
+            { "no": 7, "printed": "喇叭 ruler（印刷示例）", "child": "", "correct": "", "mark": "无", "deduction": 0, "confidence": "high" },
+            { "no": 8, "printed": "This is ____.（钢笔图）", "child": "pen", "correct": "a pen", "mark": "叉", "deduction": -2, "confidence": "medium", "inferred": "同上，推断缺冠词 a" },
+            { "no": 9, "printed": "Yes, it is. / No, it isn't.", "child": "圈 No, it isn't.", "correct": "", "mark": "勾", "deduction": 0, "confidence": "high" }
+          ]
+        },
+        {
+          "section": "第2大题 · 看图补全句子（5 小题）+ 对话气泡",
+          "items": [
+            { "no": "对话右框", "printed": "— My pen is red.（示例）→ Nick 回答自己笔的颜色", "child": "Mypen is green.", "correct": "My pen is green.", "mark": "叉 + 红圈圈 y", "deduction": -2, "confidence": "medium" },
+            { "no": 1, "printed": "Mary and I go to ____ together.（学校图）", "child": "school", "correct": "school", "mark": "勾", "deduction": 0, "confidence": "high" },
+            { "no": 2, "printed": "____ your bag.（整理书包图）", "child": "ySock（字迹待核对）", "correct": "待家长确认", "mark": "红圈圈首字母", "deduction": -1, "confidence": "low" },
+            { "no": 3, "printed": "I have a ____.（铅笔图）", "child": "penell", "correct": "pencil", "mark": "叉", "deduction": -4, "confidence": "high" },
+            { "no": 4, "printed": "This is my ____.（铅笔盒图）", "child": "penellcase", "correct": "pencil case", "mark": "叉", "deduction": -2, "confidence": "high" },
+            { "no": 5, "printed": "This gift is ____ you.（礼物图）", "child": "for", "correct": "for", "mark": "勾", "deduction": 0, "confidence": "high" }
+          ]
+        }
+      ]
+    },
+    {
+      "page": 2,
+      "sections": [
+        {
+          "section": "第3大题 · Guess and write 猜物对话（1-5）",
+          "items": [
+            { "no": 1, "printed": "What is it? Guess!（印刷示例）", "child": "", "correct": "", "mark": "无", "deduction": 0, "confidence": "high" },
+            { "no": 2, "printed": "Is it ____?", "child": "pen", "correct": "a pen", "mark": "叉", "deduction": -2, "confidence": "high" },
+            { "no": 3, "printed": "____, it isn't.", "child": "No", "correct": "No", "mark": "勾", "deduction": 0, "confidence": "high" },
+            { "no": 4, "printed": "补全整句疑问句", "child": "Issit a pencil?", "correct": "Is it a pencil?", "mark": "叉", "deduction": -3, "confidence": "high" },
+            { "no": 5, "printed": "Yes, ____.", "child": "Yes, itis.", "correct": "Yes, it is.", "mark": "勾（但连写 itis 仍待核对）", "deduction": 0, "confidence": "medium" }
+          ]
+        },
+        {
+          "section": "第4大题 · 根据汉语意思补全单词（1-5）",
+          "items": [
+            { "no": 1, "printed": "f_nd 发现，找到", "child": "填 o → fond", "correct": "find", "mark": "红圈圈 o", "deduction": 0, "confidence": "high" },
+            { "no": 2, "printed": "th_re 在那里", "child": "填 i → thire", "correct": "there", "mark": "红圈圈 i", "deduction": 0, "confidence": "high" },
+            { "no": 3, "printed": "pl_ase 请", "child": "填 i → plise", "correct": "please", "mark": "红圈圈 i", "deduction": 0, "confidence": "high" },
+            { "no": 4, "printed": "l__k 看，瞧，望", "child": "填 oo → look", "correct": "look", "mark": "勾", "deduction": 0, "confidence": "high" },
+            { "no": 5, "printed": "f_r 为了", "child": "填 o → for", "correct": "for", "mark": "勾", "deduction": 0, "confidence": "high" }
+          ]
+        },
+        {
+          "section": "第5大题 · 选词填空（词库 too / Let's / What's / ruler / red）",
+          "items": [
+            { "no": 1, "printed": "____ your name? — My name is Amy.", "child": "What's", "correct": "What's", "mark": "勾", "deduction": 0, "confidence": "high" },
+            { "no": 2, "printed": "Is this your ____? — No, it isn't.", "child": "ruler", "correct": "ruler", "mark": "勾", "deduction": 0, "confidence": "high" },
+            { "no": 3, "printed": "What colour is it? — It's ____.", "child": "red", "correct": "red", "mark": "勾", "deduction": 0, "confidence": "high" },
+            { "no": 4, "printed": "I'm nine. — I'm nine, ____.", "child": "too", "correct": "too", "mark": "勾", "deduction": 0, "confidence": "high" },
+            { "no": 5, "printed": "____ play together. — Great!", "child": "Let's", "correct": "Let's", "mark": "勾", "deduction": 0, "confidence": "high" }
+          ]
+        }
+      ]
+    }
+  ],
+  "candidates": [
+    { "id": "R01", "page": "第1页 1(1)", "prompt": "This is ______.（橡皮图）", "visual": "eraser", "child": "eraxer", "correct": "eraser", "tag": "spell.substitution", "skill": "S1", "confidence": "high", "needConfirm": false, "mark": "叉 -8" },
+    { "id": "R02", "page": "第1页 1(3)", "prompt": "This is ______.（书包图）", "visual": "bag", "child": "schllobag", "correct": "schoolbag", "tag": "spell.substitution", "skill": "S1", "confidence": "medium", "needConfirm": true, "mark": "划线" },
+    { "id": "R03", "page": "第1页 1(5)", "prompt": "This is ______.（书图）", "visual": "book", "child": "book", "correct": "a book", "tag": "syntax.article", "skill": "S3", "confidence": "medium", "needConfirm": true, "mark": "叉 -2" },
+    { "id": "R04", "page": "第1页 1(8)", "prompt": "This is ______.（钢笔图）", "visual": "pen", "child": "pen", "correct": "a pen", "tag": "syntax.article", "skill": "S3", "confidence": "medium", "needConfirm": true, "mark": "叉 -2" },
+    { "id": "R05", "page": "第1页 2 对话", "prompt": "— My pen is red. — How about your pen?", "visual": "pen", "child": "Mypen is green.", "correct": "My pen is green.", "tag": "mechanics.spacing", "skill": "S5", "confidence": "medium", "needConfirm": true, "mark": "叉 -2 + 红圈" },
+    { "id": "R06", "page": "第1页 2(2)", "prompt": "______ your bag.（整理书包图）", "visual": "bag", "child": "ySock（字迹待核对）", "correct": "Look at", "tag": "syntax.preposition", "skill": "S2", "confidence": "low", "needConfirm": true, "mark": "红圈 -1", "note": "字迹潦草，正确答案需家长对照原图确认" },
+    { "id": "R07", "page": "第1页 2(3)", "prompt": "I have a ______.（铅笔图）", "visual": "pencil", "child": "penell", "correct": "pencil", "tag": "spell.substitution", "skill": "S1", "confidence": "high", "needConfirm": false, "mark": "叉 -4" },
+    { "id": "R08", "page": "第1页 2(4)", "prompt": "This is my ______.（铅笔盒图）", "visual": "pencilcase", "child": "penellcase", "correct": "pencil case", "tag": "spell.substitution", "skill": "S1", "confidence": "high", "needConfirm": false, "mark": "叉 -2" },
+    { "id": "R09", "page": "第2页 3(2)", "prompt": "Is it ______?（猜物对话）", "visual": "pen", "child": "pen", "correct": "a pen", "tag": "syntax.article", "skill": "S3", "confidence": "high", "needConfirm": false, "mark": "叉 -2" },
+    { "id": "R10", "page": "第2页 3(4)", "prompt": "补全整句：______ a pencil?", "visual": "pencil", "child": "Issit a pencil?", "correct": "Is it a pencil?", "tag": "mechanics.spacing", "skill": "S5", "confidence": "high", "needConfirm": false, "mark": "叉 -3" },
+    { "id": "R11", "page": "第2页 3(5)", "prompt": "Yes, ______.", "visual": "", "child": "Yes, itis.", "correct": "Yes, it is.", "tag": "mechanics.spacing", "skill": "S5", "confidence": "medium", "needConfirm": true, "mark": "勾（连写仍待核对）" },
+    { "id": "R12", "page": "第2页 4(1)", "prompt": "f _ nd 发现，找到", "visual": "", "child": "fond", "correct": "find", "tag": "spell.omission", "skill": "S1", "confidence": "high", "needConfirm": false, "mark": "红圈" },
+    { "id": "R13", "page": "第2页 4(2)", "prompt": "th _ re 在那里", "visual": "", "child": "thire", "correct": "there", "tag": "spell.omission", "skill": "S1", "confidence": "high", "needConfirm": false, "mark": "红圈" },
+    { "id": "R14", "page": "第2页 4(3)", "prompt": "pl _ ase 请", "visual": "", "child": "plise", "correct": "please", "tag": "spell.omission", "skill": "S1", "confidence": "high", "needConfirm": false, "mark": "红圈" }
+  ],
+  "excludedByRedTick": [
+    { "page": "第1页 1(4/6/9)", "child": "Yes, it is. / No, it isn't. 圈选", "reason": "三题旁均为红色长勾，表示答对；原种子 M05 误收" },
+    { "page": "第2页 5(1)", "child": "What's", "reason": "红勾，且撇号已写出；原种子 M12 误收" },
+    { "page": "第2页 5(5)", "child": "Let's", "reason": "红勾，首字母大写且撇号正确；原种子 M13 误收" },
+    { "page": "第2页 4(4)(5) / 5(2)(3)(4)", "child": "look / for / ruler / red / too", "reason": "全部红勾，答对" }
+  ],
+  "diffWithOldSeed": [
+    "修正 4 条转录：fand→fond、plise 保留但补 thire、penchencase→penellcase、penen→penell",
+    "修正 2 条题型判断：第1页 1(5)/1(8) 与 第2页 3(2) 归为漏冠词 a，而非拼写错误",
+    "新增 3 条：eraxer→eraser、schllobag→schoolbag、thire→there",
+    "删除 3 条误收：Yes/No 问答匹配、What→What's、Lets→Let's（红笔均为勾）",
+    "4 条标 needConfirm：字迹潦草或老师未写订正，交给核对页人工确认",
+    "种子条数 13 → 14；S4 问答匹配本单元无真实错题，练习题库保留供迁移题使用"
+  ]
+}

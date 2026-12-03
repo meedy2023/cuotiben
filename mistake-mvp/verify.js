@@ -1,0 +1,265 @@
+/* 闭环回归测试：无需浏览器，node verify.js 即可跑一遍完整状态机 */
+const store = {};
+global.localStorage = {
+  getItem: k => (k in store ? store[k] : null),
+  setItem: (k, v) => { store[k] = String(v); },
+  removeItem: k => { delete store[k]; }
+};
+const KEY = 'mistake_mvp_u1_v1';
+const els = {};
+function makeEl() {
+  return {
+    _attrs: {}, textContent: '', innerHTML: '', value: '', files: [], style: {}, disabled: false,
+    classList: { toggle() {} },
+    getAttribute(n) { return this._attrs[n] === undefined ? null : this._attrs[n]; },
+    focus() {}, addEventListener() {}
+  };
+}
+const listeners = {};
+global.document = {
+  body: { classList: { add() {}, remove() {} }, appendChild() {}, removeChild() {} },
+  getElementById(id) { return els[id] || (els[id] = makeEl()); },
+  querySelectorAll() { return []; },
+  addEventListener(t, fn) { listeners[t] = fn; },
+  createElement() { return { getContext() { return { drawImage() {} }; }, toDataURL() { return ''; }, style: {} }; }
+};
+global.btoa = s => Buffer.from(s, 'binary').toString('base64');
+global.atob = s => Buffer.from(s, 'base64').toString('binary');
+global.window = { confirm: () => true };
+global.Image = function () {};
+global.FileReader = function () {
+  this.readAsText = function (file) {
+    var self = this;
+    setTimeout(function () { if (self.onload) self.onload({ target: { result: file._text } }); }, 0);
+  };
+};
+global.Blob = function () {};
+global.URL = { createObjectURL: () => 'blob:mock', revokeObjectURL() {} };
+
+require('./data.js');
+require('./data-io.js');
+require('./sheet.js');
+require('./ocr.js');
+require('./sync.js');
+require('./app.js');
+const D = global.window.MVP_DATA;
+const OCR = global.window.MVP_OCR;
+
+const st = () => JSON.parse(store[KEY]);
+function click(attrs) {
+  const el = { getAttribute: n => (attrs[n] === undefined ? null : attrs[n]) };
+  listeners.click({ target: { closest: () => el } });
+}
+function answerCurrent(correct) {
+  const s = st();
+  if (!s.active || s.active.feedback) return false;
+  const item = D.itemById(s.active.current.itemId);
+  if (item.type === 'choice') {
+    click({ 'data-action': 'choice', 'data-value': correct ? item.answer : item.choices.find(c => c !== item.answer) });
+  } else {
+    listeners.input({ target: { id: 'answerInput', value: correct ? item.answer : 'zzz' } });
+  }
+  click({ 'data-action': 'submit' });
+  return true;
+}
+let failures = 0;
+function check(name, cond, extra) {
+  console.log((cond ? 'PASS  ' : 'FAIL  ') + name + (extra ? '  ' + extra : ''));
+  if (!cond) failures++;
+}
+
+const ids = new Set();
+let dup = 0, hintBad = 0, choiceBad = 0, tagBad = 0;
+D.ITEMS.forEach(i => {
+  if (ids.has(i.id)) dup++; ids.add(i.id);
+  if (!i.hints || i.hints.length !== 5) hintBad++;
+  if (i.type === 'choice' && (!i.choices || i.choices.indexOf(i.answer) < 0)) choiceBad++;
+  if (!D.skillById(i.skill)) tagBad++;
+});
+D.SEED_MISTAKES.forEach(m => { if (!D.tagById(m.tag) || !D.skillById(m.skill)) tagBad++; });
+check('题目 ID 无重复', dup === 0, '共 ' + D.ITEMS.length + ' 题');
+check('每题 5 级提示齐全', hintBad === 0);
+check('选择题包含正确答案', choiceBad === 0);
+check('错因标签与技能映射有效', tagBad === 0);
+check('种子错题已载入', st().mistakes.length === D.SEED_MISTAKES.length, st().mistakes.length + ' 条');
+check('初始视图渲染成功', els.main.innerHTML.indexOf('开始今日练习') >= 0);
+
+click({ 'data-action': 'start' });
+check('练习会话已创建', !!st().active && st().view === 'practice');
+let guard = 0;
+while (st().active && guard++ < 20) { answerCurrent(true); click({ 'data-action': 'next' }); }
+const afterB = st();
+check('会话正常结束并回到首页', !afterB.active && afterB.view === 'home');
+check('作答记录已落盘', afterB.responses.length >= 2, afterB.responses.length + ' 次');
+check('全部无提示正确', afterB.responses.every(r => r.correct && r.hintsUsed === 0));
+check('至少 1 个技能达到掌握', D.SKILLS.some(s => afterB.skills[s.id].mastered),
+  D.SKILLS.filter(s => afterB.skills[s.id].mastered).map(s => s.id).join(','));
+const masteredId = D.SKILLS.find(s => afterB.skills[s.id].mastered).id;
+check('掌握后进入 1 天复习排程', afterB.skills[masteredId].dueDay === 1);
+
+click({ 'data-action': 'advance-day' });
+click({ 'data-action': 'start-review' });
+check('复习会话可启动', !!st().active && st().active.isReview === true);
+guard = 0;
+while (st().active && guard++ < 20) { answerCurrent(true); click({ 'data-action': 'next' }); }
+const afterC = st();
+check('复习会话正常结束', !afterC.active);
+check('复习成功推进到 3 天间隔', afterC.skills[masteredId].dueDay === 4);
+check('复习含迁移题', afterC.responses.some(r => r.transfer));
+
+click({ 'data-action': 'reset' });
+click({ 'data-action': 'start' });
+const firstItemId = st().active.current.itemId;
+const queueBefore = st().active.queue.length;
+answerCurrent(false);
+const afterWrong = st();
+check('答错被记录为同类错', afterWrong.responses[0].correct === false && !!afterWrong.responses[0].tag);
+check('答错后插入降级题', afterWrong.active.queue.length === queueBefore + 1);
+check('答错后提示上调一级', afterWrong.active.autoHintNext >= 1);
+click({ 'data-action': 'next' });
+check('下一题自动展开提示', st().active.current.revealed >= 1);
+check('降级题与原題不同', st().active.current.itemId !== firstItemId);
+
+click({ 'data-action': 'nav', 'data-view': 'report' });
+check('周报视图渲染成功', els.main.innerHTML.indexOf('同类错误二次发生率') >= 0);
+check('周报含四项指标', (els.main.innerHTML.match(/class="metric"/g) || []).length === 4);
+click({ 'data-action': 'nav', 'data-view': 'capture' });
+check('录入页渲染种子错题', els.main.innerHTML.indexOf('已录入') >= 0);
+
+/* ---------- OCR 切题 / 识错回归（参考语文生字拍照识错方案） ---------- */
+check('OCR 模块已加载', !!OCR && typeof OCR.normalizeCandidates === 'function');
+check('提示词含红勾铁律', OCR.SCAN_PROMPT.indexOf('红色长勾') >= 0 && OCR.SCAN_PROMPT.indexOf('一律不报') >= 0);
+check('提示词含反面案例与严格 JSON', OCR.SCAN_PROMPT.indexOf('反面案例') >= 0 && OCR.SCAN_PROMPT.indexOf('只输出 JSON') >= 0);
+check('视觉模型优先级沿用实测结论', OCR.VISION_PRIORITY[0] === 'glm-5.3-flash');
+check('JSON 可从包裹文本提取', OCR.extractJSON('好的\n{"errors":[],"skip":"x"}\n完毕').errors.length === 0);
+check('近方形照片不切片', OCR.cutCountFor(1000, 900) === 1);
+check('长条照片切 2-3 片', OCR.cutCountFor(1000, 1900) >= 2 && OCR.cutCountFor(1000, 1900) <= 3);
+
+const bad = OCR.normalizeCandidates([
+  { child: 'pen', correct: '正确答案', tag: 'spell.omission', confidence: 'high' },
+  { child: 'pen', correct: 'pen', tag: 'spell.omission' },
+  { child: 'pen', correct: 'a pen', tag: '不存在的标签' },
+  { child: '', correct: 'pencil' }
+]);
+check('脏候选被过滤', bad.length === 1, bad.length + ' 条保留');
+check('非法标签归一并回填技能', bad[0] && bad[0].tag === 'spell.substitution' && bad[0].skill === 'S1');
+check('AI 把错拼当正确答案时不入库',
+  OCR.normalizeCandidates([{ child: 'penell', correct: 'penell', tag: 'spell.substitution', confidence: 'high' }]).length === 0);
+const near = OCR.reconcile({ child: 'penen', correct: 'pencill', tag: 'spell.substitution', confidence: 'high', note: '' });
+check('词表近形可校正', D.inWordBank(near.correct), near.correct);
+
+const off = OCR.normalizeCandidates(OCR.offlineCandidates());
+check('离线样本可完整导入核对页', off.length === D.SEED_MISTAKES.length, off.length + '/' + D.SEED_MISTAKES.length);
+check('低置信条目标记待确认', off.filter(x => x.needConfirm).length >= 4);
+check('识别结果错因与技能映射有效', off.every(x => D.tagById(x.tag) && D.skillById(x.skill)));
+check('红勾题未被误收进种子', D.SEED_MISTAKES.every(m => m.child !== "What's" && m.child !== "Let's" && m.tag !== 'qa.mismatch'));
+check('排除清单记录了红勾样本', D.OCR_EXCLUDED.length >= 4);
+check('种子含重新识别的元音错',
+  D.SEED_MISTAKES.some(m => m.child === 'fond' && m.correct === 'find') &&
+  D.SEED_MISTAKES.some(m => m.child === 'thire' && m.correct === 'there'));
+check('无错题技能仍保留在知识图谱', D.SKILLS.some(s => !D.SEED_MISTAKES.some(m => m.skill === s.id)));
+check('录入页含拍照切题入口', els.main.innerHTML.indexOf('拍照切题') >= 0 && els.main.innerHTML.indexOf('ocrHost') >= 0);
+
+/* 核对页 → 勾选确认 → 入库（含重复项跳过）的完整人在回路闭环 */
+const origQSA = global.document.querySelectorAll;
+global.document.querySelectorAll = function (sel) {
+  if (sel === '.ocr-pick') return [{ checked: true, getAttribute: () => '0' }];
+  return [];
+};
+const beforeAdd = st().mistakes.length;
+OCR.loadOffline();
+OCR.confirm();
+check('重复候选不会二次入库', st().mistakes.length === beforeAdd, st().mistakes.length + ' 条');
+click({ 'data-action': 'delete-mistake', 'data-id': 'R01' });
+const afterDelete = st().mistakes.length;
+OCR.loadOffline();
+OCR.confirm();
+const afterAdd = st();
+check('核对确认后新错题入库', afterAdd.mistakes.length === afterDelete + 1, afterDelete + ' → ' + afterAdd.mistakes.length);
+check('入库条目标记识别来源', afterAdd.mistakes.some(m => m.source === 'ocr' && m.child === 'eraxer'));
+global.document.querySelectorAll = origQSA;
+
+/* ---------- 数据备份 / 导入合并 / 去重 ---------- */
+const IO = global.window.MVP_IO;
+click({ 'data-action': 'nav', 'data-view': 'data' });
+check('数据备份页渲染成功', els.main.innerHTML.indexOf('导出备份 JSON') >= 0 && els.main.innerHTML.indexOf('确认导入并合并') >= 0);
+check('备份页显示云同步降级说明', els.main.innerHTML.indexOf('离线模式') >= 0);
+click({ 'data-action': 'export-data' });
+check('导出包含应用标识与数据', global.window.MVP_IO.lastExport.indexOf('mistake-mvp-u1') >= 0 &&
+  JSON.parse(global.window.MVP_IO.lastExport).data.mistakes.length === st().mistakes.length);
+check('非法 JSON 被拒绝', IO.parseImport('not json').ok === false);
+check('非本应用备份被拒绝', IO.parseImport('{"version":2,"skills":{},"mistakes":[]}').ok === false);
+
+const snap = JSON.parse(IO.exportJSON(st()));
+const incoming = JSON.parse(JSON.stringify(snap));
+const base = JSON.parse(JSON.stringify(snap.data));
+base.skills.S1 = { p: 0.93, streak: 2, mastered: true, reviewStage: 1, dueDay: 3, sessions: 4 };
+incoming.data.skills.S1 = { p: 0.2, mastered: false, dueDay: 99 };
+incoming.data.mistakes.push({ id: 'X1', page: '第2页 4(1)', child: 'fond', correct: 'find', tag: 'spell.omission', skill: 'S1' });
+incoming.data.mistakes.push({ id: 'X2', page: '第99页', child: 'brandnew', correct: 'brand new', tag: 'spell.substitution', skill: 'S1' });
+const merged = IO.merge(base, incoming.data);
+check('导入合并按错拼去重', merged.mistakes.filter(m => m.child === 'fond' && m.correct === 'find').length === 1);
+check('导入合并保留新错题', merged.mistakes.some(m => m.child === 'brandnew'));
+check('导入合并不回退掌握进度', merged.skills.S1.mastered === true && merged.skills.S1.p === 0.93 && merged.skills.S1.dueDay === 3);
+
+const beforeImport = st().mistakes.length;
+listeners.change({ target: { id: 'importFile', files: [{ _text: JSON.stringify(snap) }] } });
+setTimeout(function () {
+  click({ 'data-action': 'import-data' });
+  const afterImport = st();
+  check('备份文件读取并合并闭环', afterImport.mistakes.length === beforeImport && !!IO.lastExport);
+  check('导入后回到数据页', afterImport.view === 'data');
+
+  /* 数据级去重：纯函数层验证（同一错题两条应合并为一条） */
+  const sample = st().mistakes[0];
+  const dupResult = IO.dedupeMistakes([sample, Object.assign({}, sample, { id: 'DUP' })]);
+  check('重复检查能发现问题', dupResult.groups === 1 && dupResult.removed === 1);
+  check('数据级去重保留最全记录', dupResult.items.length === 1 && dupResult.items[0].id === sample.id);
+
+  /* ---------- 四线三格练习纸与分享链接 ---------- */
+  const SH = global.window.MVP_SHEET;
+  const rows = SH.dueRows(st());
+  check('练习纸从待练技能生成行', rows.length > 0 && rows[0].name && rows[0].answer);
+  const code = SH.packSheet(rows, '2026-12-03');
+  const unpacked = SH.unpackSheet(code);
+  check('练习纸打包解包还原', unpacked.date === '2026-12-03' && unpacked.rows.length === rows.length &&
+    unpacked.rows[0].answer === rows[0].answer);
+  const paper = SH.paperHTML(rows, '2026-12-03');
+  check('纸面含四线三格与描红', paper.indexOf('fourline') >= 0 && paper.indexOf('class="trace"') >= 0);
+  check('练习纸不含红叉分数', paper.indexOf('扣分') < 0 && paper.indexOf('分数') < 0);
+  click({ 'data-action': 'nav', 'data-view': 'home' });
+  check('首页含生成练习纸入口', els.main.innerHTML.indexOf('open-sheet') >= 0);
+  click({ 'data-action': 'open-sheet' });
+  check('练习纸视图可打开', st().view === 'sheet' && els.paperHost.innerHTML.indexOf('四线三格练习纸') >= 0);
+  click({ 'data-action': 'sheet-back' });
+  check('练习纸可返回应用', st().view === 'home');
+
+  /* ---------- 云同步：默认离线 / 可配置 / 失败降级 ---------- */
+  const SYNC = global.window.MVP_SYNC;
+  check('云同步模块已加载', !!SYNC && typeof SYNC.configure === 'function');
+  check('默认离线且文案明确', SYNC.configured() === false && SYNC.status().text.indexOf('离线模式') >= 0);
+  let pushed = null;
+  global.fetch = (url, opt) => {
+    if (opt && opt.method === 'POST') { pushed = JSON.parse(opt.body); return Promise.resolve({ ok: true, status: 200 }); }
+    return Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve({ data: st() }) });
+  };
+  SYNC.configure({ endpoint: 'https://example.invalid/sync', token: 't' });
+  check('配置后端点生效', SYNC.configured() === true && SYNC.status().on === true);
+  SYNC.push(st()).then(() => {
+    check('同步上传完整快照', pushed && pushed.version === 1 && pushed.data.mistakes.length === st().mistakes.length);
+    return SYNC.pull();
+  }).then((data) => {
+    check('同步下载可还原数据', !!data && Array.isArray(data.mistakes));
+    global.fetch = () => Promise.resolve({ ok: false, status: 500 });
+    const beforeFail = st().mistakes.length;
+    return SYNC.push(st()).then(
+      () => { check('同步失败应被捕获', false); },
+      () => {
+        check('同步失败不改动本地数据', st().mistakes.length === beforeFail && SYNC.status().text.indexOf('上次失败') >= 0);
+      }
+    );
+  }).then(() => {
+    console.log(failures === 0 ? '\nALL CHECKS PASSED' : '\n' + failures + ' CHECK(S) FAILED');
+    process.exit(failures === 0 ? 0 : 1);
+  });
+}, 5);
