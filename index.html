@@ -415,7 +415,7 @@ const INTERVALS = [1,2,4,7,15,30];                 // 艾宾浩斯每日复习�
 const ROUND_LABEL = ['第1轮·次日复习','第2轮·隔2天','第3轮·隔4天','第4轮·隔7天','第5轮·隔15天','第6轮·隔30天'];
 const GRAD_AFTER = 6;                              // 撑过 6 轮 → 进入长期记忆（毕业）
 const KEY = 'errorbook_v1';
-const APP_VERSION = '20261203p';                       // 每次发布改这里，主屏幕 App 会自动检测并更新
+const APP_VERSION = '20261203q';                       // 每次发布改这里，主屏幕 App 会自动检测并更新
 /* iOS 主屏 App（添加到主屏幕后独立窗口）：输入框弹不出键盘，登录面板只保留扫码；普通浏览器两种登录都保留 */
 function isIOSStandalone(){
   try{
@@ -654,22 +654,37 @@ function sessionLabel(){
 }
 
 /* ---------- 微信登录 ---------- */
+const OAUTH_PROVIDER_KEY = 'workbuddy_oauth_provider';
+let AUTH_GEN = 0;              // 会话恢复代次：避免页面启动时旧的 getSession 结果覆盖刚完成的登录
+
 async function restoreAuth(){
   try{
     const cloud = getCloud();
     if(!cloud){ return continueStartup(); }
     const url = new URL(location.href);
-    if(!url.searchParams.has('code') && !url.searchParams.has('error')) return continueStartup();
-    const provider = url.searchParams.get('provider');
+    const hasCb = url.searchParams.has('code') || url.searchParams.has('error') || url.searchParams.has('provider');
+    if(!hasCb) return continueStartup();
+    // 平台回调不一定回传 provider：优先 URL 参数，其次本地记录，最后按 wechat 兜底，确保 code 一定被消费
+    let provider = url.searchParams.get('provider') || '';
     if(provider !== 'wechat' && provider !== 'workbuddy'){
-      return continueStartup();
+      try{ provider = localStorage.getItem(OAUTH_PROVIDER_KEY) || ''; }catch(e){}
     }
-    const handler = provider === 'wechat' ? cloud.auth.handleWechatWebCallback : cloud.auth.handleWorkBuddyCallback;
-    if(typeof handler !== 'function'){ return continueStartup(); }
-    const { data: session, error } = await handler.call(cloud.auth);
-    if(error){ console.warn('登录回调失败', error.message); return continueStartup(); }
+    if(provider !== 'wechat' && provider !== 'workbuddy') provider = 'wechat';
+    let session = null;
+    if(url.searchParams.has('code')){
+      const handler = provider === 'wechat' ? cloud.auth.handleWechatWebCallback : cloud.auth.handleWorkBuddyCallback;
+      if(typeof handler === 'function'){
+        const r = await handler.call(cloud.auth);
+        if(!r.error) session = r.data || null;
+        else console.warn('登录回调失败', r.error.message);
+      }
+    }
+    // code 被 SDK 提前消费 / 平台只回传了 state 时，回退读 SDK 已保存的会话
+    if(!session){
+      try{ const g = await cloud.auth.getSession(); if(!g.error && g.data) session = g.data; }catch(e){}
+    }
     if(session){
-      for(const k of ['code','state','provider']) url.searchParams.delete(k);
+      for(const k of ['code','state','provider','error','error_description']) url.searchParams.delete(k);
       history.replaceState(null, '', url.pathname + url.search + url.hash);
     }
     continueStartup(session);
@@ -677,21 +692,29 @@ async function restoreAuth(){
 }
 
 async function continueStartup(sessionArg){
-  if(sessionArg){ SYNC_SESSION = sessionArg; }
-  else{
+  const gen = ++AUTH_GEN;
+  let session = sessionArg || null;
+  if(!session){
     try{
       const cloud = getCloud();
-      if(cloud){ const { data } = await cloud.auth.getSession(); SYNC_SESSION = data || null; }
-    }catch(e){ SYNC_SESSION = null; }
+      if(cloud){ const { data } = await cloud.auth.getSession(); if(gen !== AUTH_GEN) return; session = data || null; }
+    }catch(e){ if(gen !== AUTH_GEN) return; session = null; }
   }
+  SYNC_SESSION = session;
   if(ensureUid(DATA)) localStorage.setItem(KEY, JSON.stringify(DATA));
   if(SYNC_SESSION){
     await syncAll();            // 启动即同步：读+写并发，一次往返完成
-    startAutoSync();            // 之后每 5 分钟自动同步
+    if(gen === AUTH_GEN){
+      // 会话有效但状态残留 off（如回调竞态）→ 纠正为已同步，避免"登录成功仍显示未登录"
+      if(syncState === 'off') setSyncUI('done', syncMeta().last ? new Date(syncMeta().last).toLocaleTimeString() : '');
+      startAutoSync();
+    }
   }else{
     stopAutoSync();
     setSyncUI('off');
   }
+  // 顶栏按钮 / 弹窗 / 说明页统一按真实会话状态重绘，避免残留"未登录"
+  if(gen === AUTH_GEN) renderSyncDlg();
 }
 
 async function signInWith(provider){
@@ -700,7 +723,9 @@ async function signInWith(provider){
     if(!cloud) return alert('云同步组件未加载，请检查网络');
     setSyncUI('syncing');
     const back = new URL(location.href); back.pathname = '/';
-    for(const k of ['code','state','provider']) back.searchParams.delete(k);
+    for(const k of ['code','state','provider','error','error_description']) back.searchParams.delete(k);
+    back.searchParams.set('provider', provider);   // 关键：回调页据此识别登录方式并消费 code
+    try{ localStorage.setItem(OAUTH_PROVIDER_KEY, provider); }catch(e){}
     const { data, error } = await cloud.auth.signInWithOAuth({ provider, redirectTo: back.toString() });
     if(error){ setSyncUI('off'); return alert('登录失败：'+error.message); }
     if(data && data.url) location.assign(data.url);   // 必须同标签页跳转
@@ -804,6 +829,7 @@ function renderSyncDlg(){
   const body = document.getElementById('syncdlg_body'); if(!body) return;
   const m = syncMeta();
   if(SYNC_SESSION){
+    if(syncState === 'off') setSyncUI('done', m.last ? new Date(m.last).toLocaleTimeString() : '');
     const name = sessionLabel() || '已登录用户';
     body.innerHTML = '<p style="color:#1D9E75;margin:0 0 8px">✓ 已登录：' + esc(name) + '</p>'
       + '<div id="dlg_state" class="dlg-state state-' + syncState + '"></div>'
@@ -2178,8 +2204,10 @@ function checkAppUpdate(){
 
 /* 云同步会话恢复（微信回调 → 拉取云端 → 合并本地），失败也不影响本地使用 */
 restoreAuth();
-// 分享的练习纸是可打印的静态快照，跳过自动更新检测，避免家人打印时被重载打断
-if(!new URLSearchParams(location.search).has('sheet')) checkAppUpdate();
+// 分享的练习纸（可打印快照）与 OAuth 回调页都跳过自动更新：
+// 前者避免家人打印时被重载打断，后者避免登录 code 消费到一半被刷新导致"登录成功仍未登录"
+const _bootQ = new URLSearchParams(location.search);
+if(!_bootQ.has('sheet') && !_bootQ.has('code') && !_bootQ.has('state')) checkAppUpdate();
 /* 只刷新数据展示区，不重建「新增错字」表单——避免批改/改级时把用户正在输入的内容清空、焦点丢失 */
 function renderDataOnly(){ renderToday(); renderManageList(); renderStats(); }
 /* 管理页拆两块：表单只渲染一次；列表单独刷新，避免频繁重建输入框 */
