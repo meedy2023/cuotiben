@@ -364,8 +364,10 @@
       <b class="about-sec-title">装到手机 / 桌面</b>
       <p class="about-tip">
         iPhone / iPad：Safari 打开本页 → 底部「分享」→「添加到主屏幕」；<br>
-        安卓：Chrome 打开本页 → 右上菜单 →「添加到主屏幕 / 安装应用」；<br>
-        电脑 Chrome / Edge：地址栏右侧会出现「安装」图标，点一下就成桌面独立应用。
+        安卓 Chrome：右上菜单 →「安装应用 / 添加到主屏幕」；<br>
+        安卓 QQ / UC / 百度等浏览器：右上或底部菜单 →「添加至桌面」——名字不同，作用一样，点完桌面就有图标，以后从图标一点就能进；<br>
+        电脑 Chrome / Edge：地址栏右侧会出现「安装」图标，点一下就成桌面独立应用。<br>
+        如果菜单里这几项都找不到，换手机自带浏览器或 Chrome 打开本页再试。
       </p>
     </div>
   </div>
@@ -390,7 +392,7 @@ const INTERVALS = [1,2,4,7,15,30];                 // 艾宾浩斯每日复习�
 const ROUND_LABEL = ['第1轮·次日复习','第2轮·隔2天','第3轮·隔4天','第4轮·隔7天','第5轮·隔15天','第6轮·隔30天'];
 const GRAD_AFTER = 6;                              // 撑过 6 轮 → 进入长期记忆（毕业）
 const KEY = 'errorbook_v1';
-const APP_VERSION = '20261203e';                       // 每次发布改这里，主屏幕 App 会自动检测并更新
+const APP_VERSION = '20261203f';                       // 每次发布改这里，主屏幕 App 会自动检测并更新
 
 function todayStr(off=0){
   const d = new Date(); d.setDate(d.getDate()+off);
