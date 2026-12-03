@@ -345,7 +345,7 @@
       <b class="about-sec-title">iPhone / iPad 登录（装到主屏幕后必读）</b>
       <p class="about-tip">
         主屏 App 里输入框叫不出键盘、二维码也扫不了自己屏幕，按情况选一种：<br>
-        <b>① 一部手机</b>：链接发到微信「文件传输助手」→ 微信里打开 →「云同步」→「微信扫码登录」→ 点「允许授权」（不用打字，登录态只在微信页面，同样自动同步）。<br>
+        <b>① 一部手机</b>：链接发到微信「文件传输助手」→ 微信里打开 →「云同步」→ 用<b>手机号登录</b>收短信验证码（微信里打字正常，不用扫码）；登录态在微信页面，同样自动同步。<br>
         <b>② 让主屏 App 登录</b>：用另一台设备的微信摄像头扫主屏 App 上的二维码（登录码不能用「截图 → 相册」识别）。<br>
         <b>③ 不登录</b>：功能照常用，换设备用上面的「导出 / 导入备份」传数据。
       </p>
@@ -381,7 +381,7 @@ const INTERVALS = [1,2,4,7,15,30];                 // 艾宾浩斯每日复习�
 const ROUND_LABEL = ['第1轮·次日复习','第2轮·隔2天','第3轮·隔4天','第4轮·隔7天','第5轮·隔15天','第6轮·隔30天'];
 const GRAD_AFTER = 6;                              // 撑过 6 轮 → 进入长期记忆（毕业）
 const KEY = 'errorbook_v1';
-const APP_VERSION = '20261203g';                       // 每次发布改这里，主屏幕 App 会自动检测并更新
+const APP_VERSION = '20261203h';                       // 每次发布改这里，主屏幕 App 会自动检测并更新
 
 function todayStr(off=0){
   const d = new Date(); d.setDate(d.getDate()+off);
@@ -673,19 +673,18 @@ function renderSyncDlg(){
     setSyncUI(syncState, m.last ? new Date(m.last).toLocaleTimeString() : '');
   }else{
     body.innerHTML = '<p style="color:#666;font-size:13px;margin:0 0 12px">登录后手机、平板每 5 分钟自动同步；未登录时数据只存在本机浏览器。</p>'
-      + '<div class="dlg-actions" style="grid-template-columns:1fr">'
-      + '<button class="about-btn primary" onclick="signIn()" style="min-height:48px">微信扫码登录（推荐·不用打字）</button></div>'
-      + '<p style="font-size:12px;color:#999;line-height:1.7;margin:8px 0 14px">手机上不想打字就用微信扫码；电脑手机都可扫码。</p>'
       + '<div style="padding:12px;background:#f6f7fb;border-radius:12px">'
-      + '<b style="font-size:13px;color:#555">手机号登录（备用）</b>'
+      + '<b style="font-size:13px;color:#555">手机号登录（一部手机用这个）</b>'
       + '<input id="phone_num" type="tel" inputmode="numeric" autocomplete="tel" maxlength="11" placeholder="请输入 11 位手机号" style="width:100%;box-sizing:border-box;margin-top:8px;padding:11px 12px;font-size:16px;border:1px solid #ddd;border-radius:9px;-webkit-user-select:text;user-select:text">'
       + '<div style="display:flex;gap:8px;margin-top:8px">'
       + '<input id="phone_code" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="短信验证码" style="flex:1;min-width:0;padding:11px 12px;font-size:16px;border:1px solid #ddd;border-radius:9px;-webkit-user-select:text;user-select:text">'
       + '<button class="about-btn" id="btn_send_code" type="button" onclick="sendPhoneCode()" style="white-space:nowrap;padding:0 14px">获取验证码</button></div>'
       + '<button class="about-btn primary" type="button" onclick="submitPhoneLogin()" style="width:100%;margin-top:8px">✔ 登录</button>'
       + '<div id="phone_tip" style="font-size:12px;color:#C0392B;margin-top:6px;min-height:17px"></div>'
-      + '<p style="font-size:11px;color:#aaa;line-height:1.6;margin-top:6px">版本 '+APP_VERSION+' · 若输入框点不出键盘，请改用上方微信扫码登录。</p>'
-      + '</div>';
+      + '<p style="font-size:11px;color:#aaa;line-height:1.6;margin-top:6px">版本 '+APP_VERSION+' · 微信里打开本页可直接打字；主屏 App 里若点不出键盘，请用下面扫码。</p>'
+      + '</div>'
+      + '<div class="dlg-actions" style="grid-template-columns:1fr;margin-top:8px">'
+      + '<button class="about-btn" onclick="signIn()" style="min-height:48px">微信扫码登录（需另一台设备扫码）</button></div>';
   }
 }
 
