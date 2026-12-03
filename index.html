@@ -377,7 +377,7 @@ const INTERVALS = [1,2,4,7,15,30];                 // 艾宾浩斯每日复习�
 const ROUND_LABEL = ['第1轮·次日复习','第2轮·隔2天','第3轮·隔4天','第4轮·隔7天','第5轮·隔15天','第6轮·隔30天'];
 const GRAD_AFTER = 6;                              // 撑过 6 轮 → 进入长期记忆（毕业）
 const KEY = 'errorbook_v1';
-const APP_VERSION = '20261203k';                       // 每次发布改这里，主屏幕 App 会自动检测并更新
+const APP_VERSION = '20261203l';                       // 每次发布改这里，主屏幕 App 会自动检测并更新
 /* iOS 主屏 App（添加到主屏幕后独立窗口）：输入框弹不出键盘，登录面板只保留扫码；普通浏览器两种登录都保留 */
 function isIOSStandalone(){
   try{
@@ -411,9 +411,11 @@ function seed(){
 function normalizeItem(x){
   const o = (x && typeof x==='object') ? x : {};
   const streak = parseInt(o.streak,10)||0;
+  const safeId = Number(o.id);
+  const id = Number.isFinite(safeId) && safeId > 0 ? Math.floor(safeId) : (Date.now() + Math.floor(Math.random()*1000));
   return {
-    id: o.id || (Date.now() + Math.floor(Math.random()*1000)),
-    uid: o.uid || ('c' + (o.id || Date.now())),
+    id: id,                                 // 强制数字：id 会被拼进 onclick/onchange，杜绝字符串注入
+    uid: o.uid || ('c' + id),
     char: String(o.char||'').slice(0,4),
     pinyin: String(o.pinyin||'').slice(0,12),
     word: String(o.word||'').slice(0,30),
@@ -429,8 +431,21 @@ function normalizeItem(x){
     updated_ms: o.updated_ms || 0
   };
 }
-function load(){ try{ const v=JSON.parse(localStorage.getItem(KEY)); if(Array.isArray(v)&&v.length) return v.map(normalizeItem); }catch(e){} return seed().map(normalizeItem); }
-function save(d){ localStorage.setItem(KEY, JSON.stringify(d)); scheduleSync(d); }
+function load(){
+  try{
+    const raw = localStorage.getItem(KEY);
+    if(raw !== null){                       // 键存在即视为已初始化；空数组=用户主动清空，不能回退到种子
+      const v = JSON.parse(raw);
+      if(Array.isArray(v)) return v.map(normalizeItem);
+    }
+  }catch(e){}
+  return seed().map(normalizeItem);         // 仅首次访问（无此键）才载入示例字
+}
+function save(d){
+  try{ localStorage.setItem(KEY, JSON.stringify(d)); }
+  catch(e){ console.warn('本地存储写入失败（可能是无痕模式或配额已满）', e); }
+  scheduleSync(d);                          // 即使存储失败也继续尝试云同步，避免批改后界面不刷新
+}
 let DATA = load();
 let SYNC_SESSION = null;          // 当前登录会话（null = 未登录，纯本地模式）
 let syncTimer = null;             // 上传防抖
@@ -441,7 +456,7 @@ let needPush = false;             // 同步进行中又发生本地改动，结�
 let lastSyncAt = 0;
 
 function syncMeta(){ try{ return JSON.parse(localStorage.getItem(SYNC_META_KEY))||{}; }catch(e){ return {}; } }
-function setSyncMeta(patch){ const m = syncMeta(); Object.assign(m, patch); localStorage.setItem(SYNC_META_KEY, JSON.stringify(m)); }
+function setSyncMeta(patch){ try{ const m = syncMeta(); Object.assign(m, patch); localStorage.setItem(SYNC_META_KEY, JSON.stringify(m)); }catch(e){ console.warn('同步状态写入失败', e); } }
 
 /* 每条错字一个稳定 uid：老数据用 'c'+id 生成并回填，跨设备作为冲突合并的键 */
 function ensureUid(d){
@@ -637,6 +652,8 @@ async function signOut(){
   try{ const cloud = getCloud(); if(cloud) await cloud.auth.signOut(); }catch(e){}
   SYNC_SESSION = null;
   clearTimeout(syncTimer);
+  clearInterval(phoneResendTimer);           // 退出时停掉验证码倒计时，避免引用已隐藏的节点
+  PENDING_PHONE_OTP = null;
   needPush = false;
   stopAutoSync();
   setSyncMeta({ phone: '' });
@@ -793,7 +810,7 @@ async function pullCloud(force){
     const changed = applyCloudRows(rows, force);
     if(changed || force){ localStorage.setItem(KEY, JSON.stringify(DATA)); renderDataOnly(); }
     setSyncMeta(force ? { last: Date.now(), deletedUids: [] } : { last: Date.now() });
-    if(!force) setSyncUI('done', new Date().toLocaleTimeString());
+    setSyncUI('done', new Date().toLocaleTimeString());   // force 也要复位，否则"用云端覆盖"后一直显示同步中
   }catch(e){
     console.warn('pullCloud', e);
     setSyncUI('error');
@@ -1374,6 +1391,7 @@ let PHOTOS = [];       // 切片后的 dataURL 列表（后台识别用，对用
 let ORIGINALS = [];    // 原照片预览列表（缩略图/看大图用；用户始终看到自己选了几张）
 let PENDING = [];      // 待确认的识别结果
 let SEEN_CHARS = {};   // 本批已出现的字（流式追加时判断"本批重复"）
+const activeScanControllers = new Set();  // 进行中的 AI 请求，重置/删图时一并 abort，避免后台堆积
 
 function renderScan(){
   const officialHost = (()=>{ try{ return new URL(CLOUD_CONFIG.endpoint).host; }catch(e){ return ''; } })();
@@ -1621,14 +1639,19 @@ function fmtScanError(e){
   if(code.indexOf('gateway_')===0 || code.indexOf('model_')===0) return 'AI 服务暂时不可用，请稍后点「开始识别」重试。';
   return '识别失败：' + ((e && e.message) || '未知错误') + '，请重试。';
 }
-let _visionCache;   // undefined=未查询；null=查过但没有视觉模型（避免反复查询）
+let _visionCache;   // undefined=未查询；对象=已缓存模型；null=查过但暂时没有视觉模型
+let _visionNullAt = 0;  // null 结果的时间戳，用于短 TTL 重试
 /* 视觉模型优先级：真实对比测试（用一张有4个真错字+多红勾的已批改听写纸）发现，
    deepseek-v4.1-flash 虽快(≈2s)但会把红勾对字误认红圈、甚至幻觉出词语外的字(如"光"→"耀")；
    glm-5.3-flash(整图≈9s，切分后每片更快)能正确读出红勾/红圈、4/4命中真错字。准确率优先，故 glm 排首位。
    配合低思考强度(effort:low)与红笔语义提示词；若首选模型下架按序降级。 */
 const VISION_PRIORITY = ['glm-5.3-flash','deepseek-v4.1-flash','deepseek-v4-flash','minimax-m3.1-flash'];
 async function getVisionModel(cloud){
-  if(_visionCache !== undefined) return _visionCache;
+  // 查到模型就长期缓存；没查到(null)只缓存 5 分钟，避免模型临时不可用时永久锁死识别功能
+  if(_visionCache !== undefined){
+    if(_visionCache && _visionCache.id) return _visionCache;
+    if(_visionCache === null && _visionNullAt && Date.now() - _visionNullAt < 5*60*1000) return null;
+  }
   const models = await cloud.llm.models.list();
   try{ console.log('[错题本] 可用模型:', models.map(m=>({id:m.id, img:m.supportsImages, off:m.disabled}))); }catch(e){}
   const usable = models.filter(m=>m.enabled!==false && m.disabled!==true && m.supportsImages===true);
@@ -1636,6 +1659,7 @@ async function getVisionModel(cloud){
   for(const id of VISION_PRIORITY){ pick = usable.find(m=>m.id===id); if(pick) break; }
   if(!pick) pick = usable[0] || null;
   _visionCache = pick ? { id: pick.id, effort: 'low' } : null;
+  _visionNullAt = pick ? 0 : Date.now();
   return _visionCache;
 }
 async function scanPhoto(){
@@ -1690,11 +1714,12 @@ async function scanPhoto(){
       if(merged.length) appendScanResults(merged);
     };
     setStatus(totalGids>1?('正在识别 0/'+totalGids+' 张照片…'):'正在识别，一般 10~20 秒，最长 45 秒…');
-    const callOnce = async (i)=>{
+    const callOnce = async (i, signal)=>{
       let answer = '';
       // 注意：本云服务强制要求 stream:true（非流式会被服务端拒绝），必须流式读取
       for await (const chunk of cloud.llm.chat.completions.create({
         model: vision.id,
+        signal: signal,                    // 超时/取消时真正中止 HTTP 流，避免后台请求堆积拖慢整批
         messages: [
           { role:'system', content: SCAN_SYS_PROMPT },
           { role:'user', content: [
@@ -1717,15 +1742,22 @@ async function scanPhoto(){
     const recognizeOne = async (i)=>{
       let lastErr = null;
       for(let attempt=0; attempt<2; attempt++){
+        const ctrl = new AbortController();
+        activeScanControllers.add(ctrl);
+        let timer = null;
         try{
-          // 45 秒硬超时：慢请求不再无限等待。Promise.race 保证超时后立刻放行，避免单片拖垮整批。
+          // 45 秒硬超时：不仅 Promise.race 放行，还 abort 掉底层 HTTP 流，
+          // 否则超时的请求仍在后台消费 token、占用连接，越扫越慢。
           return await Promise.race([
-            callOnce(i),
-            new Promise((_,rej)=>setTimeout(()=>rej(new Error('单片超时')), TIMEOUT_MS))
+            callOnce(i, ctrl.signal),
+            new Promise((_,rej)=>{ timer = setTimeout(()=>{ ctrl.abort(); rej(new Error('单片超时')); }, TIMEOUT_MS); })
           ]);
         }catch(err){
           lastErr = err;
           if(!err.fast) break;   // 网络/超时类错误不重试，避免耗时翻倍
+        }finally{
+          if(timer) clearTimeout(timer);
+          activeScanControllers.delete(ctrl);
         }
       }
       throw lastErr || new Error('识别失败');
@@ -1849,7 +1881,7 @@ function toggleRow(i, on){
   const row = document.getElementById('row_'+i);
   if(row){ row.classList.toggle('row-on', on); row.classList.toggle('row-off', !on); }
 }
-function esc(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;'); }
+function esc(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;'); }
 function confirmAdd(){
   let added = 0, skipped = 0;
   PENDING.forEach((it,i)=>{
@@ -1857,7 +1889,7 @@ function confirmAdd(){
     const ch = (it.char||'').trim().slice(0,1);
     if(!ch){ skipped++; return; }
     if(DATA.some(x=>x.char===ch)){ skipped++; return; }
-    DATA.push({
+    DATA.push(normalizeItem({
       id:Date.now()+i, char:ch,
       pinyin:(it.pinyin||'').trim(),
       word:(it.word||'').trim(),
@@ -1865,7 +1897,7 @@ function confirmAdd(){
       struct:it.struct||'', strokes:0,
       etype:it.etype||'其他',
       level:0, streak:0, due:todayStr(), hist:[]
-    });
+    }));
     added++;
   });
   if(added){ save(DATA); renderAll(); }
@@ -1875,6 +1907,7 @@ function confirmAdd(){
   if(added) document.querySelector('.tab-btn[data-t="today"]').click();
 }
 function PHOTO_RESET(){
+  activeScanControllers.forEach(c=>{ try{ c.abort(); }catch(e){} }); activeScanControllers.clear();  // 中止仍在后台的识别请求
   PHOTOS = []; ORIGINALS = []; PENDING = []; SEEN_CHARS = {}; PHOTO_SEQ = 0;
   const addBtn = document.getElementById('btnaddall'); if(addBtn) addBtn.disabled = true;
   document.getElementById('phprev').innerHTML = '';
@@ -1951,7 +1984,8 @@ function checkAppUpdate(){
 
 /* 云同步会话恢复（微信回调 → 拉取云端 → 合并本地），失败也不影响本地使用 */
 restoreAuth();
-checkAppUpdate();
+// 分享的练习纸是可打印的静态快照，跳过自动更新检测，避免家人打印时被重载打断
+if(!new URLSearchParams(location.search).has('sheet')) checkAppUpdate();
 /* 只刷新数据展示区，不重建「新增错字」表单——避免批改/改级时把用户正在输入的内容清空、焦点丢失 */
 function renderDataOnly(){ renderToday(); renderManageList(); renderStats(); }
 /* 管理页拆两块：表单只渲染一次；列表单独刷新，避免频繁重建输入框 */
