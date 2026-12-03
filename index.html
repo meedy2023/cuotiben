@@ -342,6 +342,25 @@
       <p class="about-tip" id="sync_info">尚未登录，当前数据仅保存在本机。</p>
       <p class="about-tip">登录后多设备自动同步；照片只在识别时使用，不会被保存。</p>
 
+      <b class="about-sec-title">iPhone / iPad 登录指引（装到主屏幕后必读）</b>
+      <p class="about-tip">
+        装到主屏幕后 iOS 有两个限制：<b>点输入框叫不出键盘</b>、<b>登录二维码不能从相册识别</b>。所以一部 iPhone 在主屏 App 里既打不了字，也扫不了自己的码。按下面三种方式选一种即可：
+      </p>
+      <p class="about-tip">
+        <b>① 一部手机：用微信打开登录（最简单）</b><br>
+        把本页链接发到微信「文件传输助手」→ 在微信里点开 → 点「☁️ 云同步」→ 点「微信扫码登录」→ 页面会直接出现「允许授权」，点一下就登录，不用扫码也不用打字。<br>
+        提示：这样登录的是微信里的页面，日常复习就在这个微信页面里用，数据照样每 5 分钟自动同步；主屏 App 另算，仍显示未登录。
+      </p>
+      <p class="about-tip">
+        <b>② 让主屏 App 登录：需要第二台设备</b><br>
+        在 iPhone 主屏 App 点「☁️ 云同步」→「微信扫码登录」，屏幕出现二维码后，用家人手机或 iPad 的微信「扫一扫」摄像头扫，点「确认登录」，再切回 iPhone 等待几秒即可。<br>
+        提示：登录二维码不能用「截图 → 相册」识别，微信禁止这种方式，必须用另一台设备的摄像头。
+      </p>
+      <p class="about-tip">
+        <b>③ 不登录也能正常用</b><br>
+        拍照识错、复习打卡、练习纸全部照常用，数据存在本机。换设备时用上面的「📤 导出备份 / 📥 导入备份」传数据，备份文件可以用微信发给自己。
+      </p>
+
       <b class="about-sec-title">装到手机 / 桌面</b>
       <p class="about-tip">
         iPhone / iPad：Safari 打开本页 → 底部「分享」→「添加到主屏幕」；<br>
@@ -371,7 +390,7 @@ const INTERVALS = [1,2,4,7,15,30];                 // 艾宾浩斯每日复习�
 const ROUND_LABEL = ['第1轮·次日复习','第2轮·隔2天','第3轮·隔4天','第4轮·隔7天','第5轮·隔15天','第6轮·隔30天'];
 const GRAD_AFTER = 6;                              // 撑过 6 轮 → 进入长期记忆（毕业）
 const KEY = 'errorbook_v1';
-const APP_VERSION = '20261203d';                       // 每次发布改这里，主屏幕 App 会自动检测并更新
+const APP_VERSION = '20261203e';                       // 每次发布改这里，主屏幕 App 会自动检测并更新
 
 function todayStr(off=0){
   const d = new Date(); d.setDate(d.getDate()+off);
