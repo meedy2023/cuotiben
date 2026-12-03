@@ -53,8 +53,14 @@
   /* ---------- 容器 ---------- */
   .container { max-width:480px; margin:0 auto; padding:0 16px 90px; }
   .sub { font-size:12px; color:#8a8fa8; line-height:1.7; margin:14px 2px 12px; }
-  /* ---------- 标签栏 ---------- */
-  .tab-bar { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:5px; margin-bottom:14px; }
+  /* ---------- 顶层科目切换 ---------- */
+  .subject-bar { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; margin-bottom:10px; }
+  .subject-btn { border:1px solid var(--pri-soft); background:#fff; color:var(--pri); font-weight:600; font-size:14px;
+                 padding:11px 4px; min-height:44px; border-radius:12px; cursor:pointer; transition:all .15s; }
+  .subject-btn.active { background:var(--grad); color:#fff; border-color:transparent; box-shadow:0 3px 10px rgba(108,99,255,.35); }
+  .subject-btn:active { transform:scale(.98); }
+  /* ---------- 功能标签栏 ---------- */
+  .tab-bar { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:5px; margin-bottom:14px; }
   .tab-bar .tab-btn { border:none; background:var(--pri-soft); color:var(--pri); font-weight:600; font-size:11.5px;
             padding:9px 2px; min-height:42px; border-radius:11px; cursor:pointer; white-space:nowrap;
             display:inline-flex; align-items:center; justify-content:center; transition:all .15s; }
@@ -314,18 +320,28 @@
 <div class="container app noprint">
   <div class="sub" id="subtip">艾宾浩斯六轮复习：次日 → 隔2天 → 隔4天 → 隔7天 → 隔15天 → 隔30天 · 错 1 次回到第 1 轮 · 撑满 6 轮进长期记忆（🎓）</div>
 
-  <div class="tab-bar">
+  <div class="subject-bar">
+    <button class="subject-btn active" data-s="zh" onclick="switchSubject('zh')">📖 语文</button>
+    <button class="subject-btn" data-s="en" onclick="switchSubject('en')">🔤 英语</button>
+  </div>
+  <div class="tab-bar" id="tabbar_zh">
     <button class="tab-btn active" data-t="today"><span class="ico">📝</span><span>今日练习</span></button>
     <button class="tab-btn" data-t="manage"><span class="ico">✏️</span><span>错字本</span></button>
-    <button class="tab-btn" data-t="en"><span class="ico">🔤</span><span>英语错词</span></button>
     <button class="tab-btn" data-t="scan"><span class="ico">📷</span><span>拍照识错</span></button>
     <button class="tab-btn" data-t="stats"><span class="ico">📊</span><span>统计</span></button>
   </div>
+  <div class="tab-bar" id="tabbar_en" style="display:none;grid-template-columns:repeat(3,minmax(0,1fr))">
+    <button class="tab-btn active" data-t="en_today"><span class="ico">📝</span><span>今日练习</span></button>
+    <button class="tab-btn" data-t="en_manage"><span class="ico">📖</span><span>错词本</span></button>
+    <button class="tab-btn" data-t="en_stats"><span class="ico">📊</span><span>诊断</span></button>
+  </div>
   <div id="today"></div>
   <div id="manage" style="display:none"></div>
-  <div id="en" style="display:none"></div>
   <div id="scan" style="display:none"></div>
   <div id="stats" style="display:none"></div>
+  <div id="en_today" style="display:none"></div>
+  <div id="en_manage" style="display:none"></div>
+  <div id="en_stats" style="display:none"></div>
   <div id="about" style="display:none">
     <div class="card">
       <b>怎么用</b>
@@ -389,7 +405,7 @@ const INTERVALS = [1,2,4,7,15,30];                 // 艾宾浩斯每日复习�
 const ROUND_LABEL = ['第1轮·次日复习','第2轮·隔2天','第3轮·隔4天','第4轮·隔7天','第5轮·隔15天','第6轮·隔30天'];
 const GRAD_AFTER = 6;                              // 撑过 6 轮 → 进入长期记忆（毕业）
 const KEY = 'errorbook_v1';
-const APP_VERSION = '20261203m';                       // 每次发布改这里，主屏幕 App 会自动检测并更新
+const APP_VERSION = '20261203n';                       // 每次发布改这里，主屏幕 App 会自动检测并更新
 /* iOS 主屏 App（添加到主屏幕后独立窗口）：输入框弹不出键盘，登录面板只保留扫码；普通浏览器两种登录都保留 */
 function isIOSStandalone(){
   try{
@@ -1004,8 +1020,7 @@ function markResult(id, ok){
 function dueList(){ return DATA.filter(x=>x.due<=todayStr()); }
 function renderToday(){
   const due = dueList().sort((a,b)=>a.level-b.level);
-  const tb = document.getElementById('topbar_due');
-  if(tb) tb.innerHTML = due.length ? '今日待练 <b>'+due.length+'</b> 字' : '今日 ☺ 无到期';
+  updateDueBadge();
   let h = '<div class="card"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;gap:8px;flex-wrap:wrap">'
     + '<b>今天要练的字（'+due.length+' 个）</b>'
     + '<div><button class="btn-primary" style="padding:9px 18px;font-size:13px" onclick="openSheet()">🖨 生成今日练习纸</button></div></div>';
@@ -1996,22 +2011,58 @@ if(new URLSearchParams(location.search).has('sheet')){
   renderAll();
   renderScan();   // 拍照识错页只渲染一次，避免批改操作时重置识别状态
   window.__appReady = true;
-  const wantTab = new URLSearchParams(location.search).get('tab');   // 支持 ?tab=scan / ?tab=about 直达
-  if(wantTab) activateTab(wantTab);
+  const wantTab = new URLSearchParams(location.search).get('tab');   // 支持 ?tab=scan / ?tab=en_manage / ?tab=about 直达
+  if(wantTab){
+    // 英语子页需先切到英语科目，否则会被 activateTab 的科目过滤隐藏
+    if(wantTab.indexOf('en_')===0) switchSubject('en');
+    activateTab(wantTab);
+  }
+}
+/* 顶层科目切换：语文 / 英语，各自显示自己的功能 tab 与内容 */
+let CUR_SUBJECT = 'zh';
+const SUB_TIP = {
+  zh:'艾宾浩斯六轮复习：次日 → 隔2天 → 隔4天 → 隔7天 → 隔15天 → 隔30天 · 错 1 次回到第 1 轮 · 撑满 6 轮进长期记忆（🎓）',
+  en:'英语错词：按错拼定点挖空 · 四级支架写对撤一级/写错加回一级 · 同样按六轮艾宾浩斯复习'
+};
+function switchSubject(s){
+  CUR_SUBJECT = s;
+  document.querySelectorAll('.subject-btn').forEach(x=>x.classList.toggle('active', x.dataset.s===s));
+  const tbZh = document.getElementById('tabbar_zh'), tbEn = document.getElementById('tabbar_en');
+  if(tbZh) tbZh.style.display = (s==='zh')?'':'none';
+  if(tbEn) tbEn.style.display = (s==='en')?'':'none';
+  const st = document.getElementById('subtip'); if(st) st.textContent = SUB_TIP[s];
+  updateDueBadge();
+  const defaultTab = (s==='en') ? 'en_today' : 'today';
+  activateTab(defaultTab);
+}
+/* 顶栏待练数跟随当前科目 */
+function updateDueBadge(){
+  const tb = document.getElementById('topbar_due'); if(!tb) return;
+  const n = (CUR_SUBJECT==='en') ? enDue().length : dueList().length;
+  const unit = (CUR_SUBJECT==='en') ? '词' : '字';
+  tb.innerHTML = n ? '今日待练 <b>'+n+'</b> '+unit : '今日 ☺ 无到期';
 }
 function activateTab(t){
+  // about 为两个科目共用的说明页；其余 tab 仅限当前科目
+  const subjectTabs = (CUR_SUBJECT==='en') ? ['en_today','en_manage','en_stats'] : ['today','manage','scan','stats'];
   document.querySelectorAll('.tab-bar .tab-btn').forEach(x=>x.classList.toggle('active', x.dataset.t===t));
   const hb = document.getElementById('helpbtn');
   if(hb) hb.classList.toggle('on', t==='about');
   const st = document.getElementById('subtip');
   if(st) st.style.display = (t==='about')?'none':'';   // 说明页已含复习节奏，隐藏顶部副标题避免重复
-  ['today','manage','en','scan','stats','about'].forEach(v=>{
-    document.getElementById(v).style.display = (v===t)?'':'none';
+  ['today','manage','scan','stats','en_today','en_manage','en_stats','about'].forEach(v=>{
+    const el = document.getElementById(v);
+    if(!el) return;
+    // 当前科目 tab 正常显示；非当前科目的 tab 一律隐藏（说明页除外）
+    const visible = (v===t) && (t==='about' || subjectTabs.indexOf(v)>=0);
+    el.style.display = visible ? '' : 'none';
   });
-  if(t==='en') renderEn();
+  if(t==='en_today') renderEnToday();
+  if(t==='en_manage') renderEnManage();
+  if(t==='en_stats') renderEnStats();
   window.scrollTo({top:0});
 }
-function renderAll(){ renderToday(); renderManage(); renderStats(); renderEn(); }
+function renderAll(){ renderToday(); renderManage(); renderStats(); renderEnAll(); }
 
 /* ---------- 主屏幕 App 自动更新 ----------
    服务器未返回 Cache-Control，浏览器对 HTML 走启发式缓存，导致装到主屏后一直打开旧版。
@@ -2135,23 +2186,23 @@ function enMark(id, ok){
     it.streak = 0; it.graduated = false; it.due = todayStr(1);
   }
   it.updated_ms = Date.now();
-  enSave(EN_DATA); renderEn();
+  enSave(EN_DATA); renderEnAll(); updateDueBadge();
 }
 function enSetLevel(id,lv){
   const it=EN_DATA.find(x=>x.id===id); if(!it) return;
   it.level=+lv; it.streak=0; it.graduated=false; it.due=todayStr();
-  it.updated_ms=Date.now(); enSave(EN_DATA); renderEn();
+  it.updated_ms=Date.now(); enSave(EN_DATA); renderEnAll();
 }
 function enDel(id){
   if(!confirm('删除这个英语错词？')) return;
-  EN_DATA = EN_DATA.filter(x=>x.id!==id); enSave(EN_DATA); renderEn();
+  EN_DATA = EN_DATA.filter(x=>x.id!==id); enSave(EN_DATA); renderEnAll();
 }
 function enClear(){
   if(!EN_DATA.length) return;
   if(!confirm('⚠️ 清空全部 '+EN_DATA.length+' 个英语错词？复习进度会一起删除，无法撤销。')) return;
   const ans = window.prompt('请输入「清空」确认：');
   if((ans||'').trim()!=='清空'){ alert('已取消'); return; }
-  EN_DATA = []; enSave(EN_DATA); renderEn();
+  EN_DATA = []; enSave(EN_DATA); renderEnAll();
 }
 function enAdd(e){
   e.preventDefault();
@@ -2163,25 +2214,15 @@ function enAdd(e){
   EN_DATA.push(enNormalize({ id:Date.now(), word:word, wrong:v('wrong'), cn:v('cn'),
     phonetic:v('ph'), etype:document.getElementById('en_etype').value, unit:v('unit'),
     level:0, streak:0, due:todayStr(), hist:[] }));
-  enSave(EN_DATA); renderEn(); return false;
+  enSave(EN_DATA); renderEnAll(); return false;
 }
-function renderEn(){
-  const box = document.getElementById('en'); if(!box) return;
-  const due = EN_DATA.filter(x=>x.due<=todayStr() && !x.graduated).sort((a,b)=>a.level-b.level);
-  let h = '<div class="card"><b>新增英语错词</b>'
-    + '<form class="addf" onsubmit="return enAdd(event)" style="margin-top:8px">'
-    + '<div><label>单词 *</label><input id="en_word" maxlength="24" required placeholder="pencil" style="font-size:16px"></div>'
-    + '<div><label>孩子错拼</label><input id="en_wrong" maxlength="24" placeholder="penell（诊断用，可不填）"></div>'
-    + '<div><label>中文义</label><input id="en_cn" maxlength="40" placeholder="铅笔"></div>'
-    + '<div><label>音标/谐音</label><input id="en_ph" maxlength="30" placeholder="/ˈpensl/"></div>'
-    + '<div><label>错因</label><select id="en_etype">'
-    + EN_ETYPES.map(x=>'<option>'+x+'</option>').join('')+'</select></div>'
-    + '<div><label>出处</label><input id="en_unit" maxlength="20" placeholder="三上 U3"></div>'
-    + '<div class="pri" style="text-align:right"><button class="btn-primary" style="padding:10px 24px">＋ 添加</button></div>'
-    + '</form></div>';
-
-  h += '<div class="card"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">'
-    + '<b>今日英语（'+due.length+' 个）</b></div>';
+/* 英语三个子页共享的数据 */
+function enDue(){ return EN_DATA.filter(x=>x.due<=todayStr() && !x.graduated).sort((a,b)=>a.level-b.level); }
+/* 英语 · 今日练习 */
+function renderEnToday(){
+  const box = document.getElementById('en_today'); if(!box) return;
+  const due = enDue();
+  let h = '<div class="card"><b>今日英语（'+due.length+' 个）</b>';
   if(!due.length) h += '<p style="font-size:13px;color:#888;padding:10px 0">今天没有到期的英语错词 ☺</p>';
   due.forEach(it=>{
     h += '<div class="due-char" style="align-items:flex-start">'
@@ -2195,16 +2236,23 @@ function renderEn(){
       + '<button class="b-ok" onclick="enMark('+it.id+',true)">✔ 写对了</button>'
       + '<button class="b-no" onclick="enMark('+it.id+',false)">✘ 写错了</button></div></div>';
   });
-  h += '</div>';
-
-  // 错因诊断：告诉家长错在哪一类，而不是把整张卷子重做
-  const byE = {}; EN_DATA.forEach(x=>byE[x.etype]=(byE[x.etype]||0)+1);
-  const entries = Object.entries(byE).sort((a,b)=>b[1]-a[1]);
-  h += '<div class="card"><b>错因诊断</b><div style="margin-top:8px">'
-    + (entries.length ? entries.map(([k,n])=>'<span class="stat">'+esc(k)+' <b>'+n+'</b></span>').join('')
-       : '<span style="font-size:12px;color:#999">还没有数据</span>')
-    + '</div>' + (entries.length ? '<p style="font-size:12px;color:#888;margin-top:6px">错因集中在「'+esc(entries[0][0])+'」——优先练这一类，不必重刷整张卷子。</p>' : '')
-    + '</div>';
+  h += '</div><p class="noprint-tip">对着支架写完后点「写对了 / 写错了」，系统自动升降级并安排下次复习。</p>';
+  box.innerHTML = h;
+}
+/* 英语 · 错词本（录入 + 全部列表） */
+function renderEnManage(){
+  const box = document.getElementById('en_manage'); if(!box) return;
+  let h = '<div class="card"><b>新增英语错词</b>'
+    + '<form class="addf" onsubmit="return enAdd(event)" style="margin-top:8px">'
+    + '<div><label>单词 *</label><input id="en_word" maxlength="24" required placeholder="pencil" style="font-size:16px"></div>'
+    + '<div><label>孩子错拼</label><input id="en_wrong" maxlength="24" placeholder="penell（诊断用，可不填）"></div>'
+    + '<div><label>中文义</label><input id="en_cn" maxlength="40" placeholder="铅笔"></div>'
+    + '<div><label>音标/谐音</label><input id="en_ph" maxlength="30" placeholder="/ˈpensl/"></div>'
+    + '<div><label>错因</label><select id="en_etype">'
+    + EN_ETYPES.map(x=>'<option>'+x+'</option>').join('')+'</select></div>'
+    + '<div><label>出处</label><input id="en_unit" maxlength="20" placeholder="三上 U3"></div>'
+    + '<div class="pri" style="text-align:right"><button class="btn-primary" style="padding:10px 24px">＋ 添加</button></div>'
+    + '</form></div>';
 
   h += '<div class="card"><div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">'
     + '<b>全部英语错词（'+EN_DATA.length+'）</b>'
@@ -2224,6 +2272,36 @@ function renderEn(){
   h += '</div></div><p class="noprint-tip">英语错词目前只保存在本机；四级支架按掌握度自动升降，写对撤一级、写错加回一级。</p>';
   box.innerHTML = h;
 }
+/* 英语 · 诊断：按错因聚类，告诉家长错在哪一类，而不是把整张卷子重做 */
+function renderEnStats(){
+  const box = document.getElementById('en_stats'); if(!box) return;
+  const byE = {}; EN_DATA.forEach(x=>byE[x.etype]=(byE[x.etype]||0)+1);
+  const entries = Object.entries(byE).sort((a,b)=>b[1]-a[1]);
+  const right = EN_DATA.reduce((s,x)=>s+(x.hist||[]).filter(r=>r.ok).length,0);
+  const wrong = EN_DATA.reduce((s,x)=>s+(x.hist||[]).filter(r=>!r.ok).length,0);
+  const grads = EN_DATA.filter(x=>x.graduated).length;
+  let h = '<div class="card"><b>整体</b><div style="margin-top:8px">'
+    + '<span class="stat">在练错词 <b>'+(EN_DATA.length-grads)+'</b></span>'
+    + '<span class="stat">🎓 已毕业 <b style="color:#1D9E75">'+grads+'</b></span>'
+    + '<span class="stat">累计写对 <b style="color:#3B6D11">'+right+'</b></span>'
+    + '<span class="stat">累计写错 <b style="color:#A32D2D">'+wrong+'</b></span>'
+    + '<span class="stat">正确率 <b>'+(right+wrong?Math.round(right*100/(right+wrong)):0)+'%</b></span></div></div>';
+  h += '<div class="card"><b>错因诊断</b><div style="margin-top:8px">'
+    + (entries.length ? entries.map(([k,n])=>'<span class="stat">'+esc(k)+' <b>'+n+'</b></span>').join('')
+       : '<span style="font-size:12px;color:#999">还没有数据</span>')
+    + '</div>' + (entries.length ? '<p style="font-size:12px;color:#888;margin-top:6px">错因集中在「'+esc(entries[0][0])+'」——优先练这一类，不必重刷整张卷子。</p>' : '')
+    + '</div>';
+  h += '<div class="card"><b>每个词的支架进度</b><table style="margin-top:6px"><tr><th>单词</th><th>支架级</th><th>轮次</th><th>状态</th></tr>';
+  EN_DATA.forEach(it=>{
+    h += '<tr><td style="font-size:14px">'+esc(it.word)+'</td><td>'+EN_LV[it.level]+'</td>'
+      + '<td>'+(it.graduated?'🎓 6 轮完成':dots(it.streak))+'</td>'
+      + '<td>'+(it.graduated?'<span style="color:#1D9E75">长期记忆</span>':(it.due<=todayStr()?'<span style="color:#BA7517">待练</span>':'巩固中'))+'</td></tr>';
+  });
+  h += '</table></div>';
+  box.innerHTML = h;
+}
+/* 英语统一渲染入口（数据变更后三个子页都刷新，保证切换过去是最新的） */
+function renderEnAll(){ renderEnToday(); renderEnManage(); renderEnStats(); }
 </script>
 </body>
 </html>
