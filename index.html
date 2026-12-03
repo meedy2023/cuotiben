@@ -371,7 +371,7 @@ const INTERVALS = [1,2,4,7,15,30];                 // 艾宾浩斯每日复习�
 const ROUND_LABEL = ['第1轮·次日复习','第2轮·隔2天','第3轮·隔4天','第4轮·隔7天','第5轮·隔15天','第6轮·隔30天'];
 const GRAD_AFTER = 6;                              // 撑过 6 轮 → 进入长期记忆（毕业）
 const KEY = 'errorbook_v1';
-const APP_VERSION = '20261203c';                       // 每次发布改这里，主屏幕 App 会自动检测并更新
+const APP_VERSION = '20261203d';                       // 每次发布改这里，主屏幕 App 会自动检测并更新
 
 function todayStr(off=0){
   const d = new Date(); d.setDate(d.getDate()+off);
@@ -663,25 +663,19 @@ function renderSyncDlg(){
     setSyncUI(syncState, m.last ? new Date(m.last).toLocaleTimeString() : '');
   }else{
     body.innerHTML = '<p style="color:#666;font-size:13px;margin:0 0 12px">登录后手机、平板每 5 分钟自动同步；未登录时数据只存在本机浏览器。</p>'
-      + '<div style="margin-top:2px;padding:12px;background:#f6f7fb;border-radius:12px">'
-      + '<b style="font-size:13px;color:#555">手机号登录</b>'
+      + '<div class="dlg-actions" style="grid-template-columns:1fr">'
+      + '<button class="about-btn primary" onclick="signIn()" style="min-height:48px">微信扫码登录（推荐·不用打字）</button></div>'
+      + '<p style="font-size:12px;color:#999;line-height:1.7;margin:8px 0 14px">手机上不想打字就用微信扫码；电脑手机都可扫码。</p>'
+      + '<div style="padding:12px;background:#f6f7fb;border-radius:12px">'
+      + '<b style="font-size:13px;color:#555">手机号登录（备用）</b>'
       + '<input id="phone_num" type="tel" inputmode="numeric" autocomplete="tel" maxlength="11" placeholder="请输入 11 位手机号" style="width:100%;box-sizing:border-box;margin-top:8px;padding:11px 12px;font-size:16px;border:1px solid #ddd;border-radius:9px;-webkit-user-select:text;user-select:text">'
       + '<div style="display:flex;gap:8px;margin-top:8px">'
       + '<input id="phone_code" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="短信验证码" style="flex:1;min-width:0;padding:11px 12px;font-size:16px;border:1px solid #ddd;border-radius:9px;-webkit-user-select:text;user-select:text">'
       + '<button class="about-btn" id="btn_send_code" type="button" onclick="sendPhoneCode()" style="white-space:nowrap;padding:0 14px">获取验证码</button></div>'
       + '<button class="about-btn primary" type="button" onclick="submitPhoneLogin()" style="width:100%;margin-top:8px">✔ 登录</button>'
       + '<div id="phone_tip" style="font-size:12px;color:#C0392B;margin-top:6px;min-height:17px"></div>'
-      + '<p style="font-size:11px;color:#aaa;line-height:1.6;margin-top:6px">版本 '+APP_VERSION+' · 若输入框点不动，请把 App 从后台完全关闭后重开，或删除主屏图标重新添加。</p>'
-      + '</div>'
-      + '<div class="dlg-actions" style="grid-template-columns:1fr;margin-top:8px">'
-      + '<button class="about-btn" onclick="signIn()">微信登录（需扫码）</button></div>'
-      + '<p style="font-size:12px;color:#999;line-height:1.7;margin-top:10px">手机号登录无需扫码，收短信验证码即可；微信登录在当前平台统一走扫码，手机电脑都一样。</p>';
-    // iOS 主屏幕 Web App：click 合成事件可能吞掉输入框聚焦，绑定原生 pointerdown/touchstart 主动聚焦
-    body.querySelectorAll('input').forEach(inp=>{
-      const focusNow = ()=>{ try{ inp.focus(); }catch(e){} };
-      inp.addEventListener('pointerdown', focusNow);
-      inp.addEventListener('touchstart', focusNow, {passive:true});
-    });
+      + '<p style="font-size:11px;color:#aaa;line-height:1.6;margin-top:6px">版本 '+APP_VERSION+' · 若输入框点不出键盘，请改用上方微信扫码登录。</p>'
+      + '</div>';
   }
 }
 
