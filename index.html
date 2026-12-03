@@ -415,7 +415,7 @@ const INTERVALS = [1,2,4,7,15,30];                 // 艾宾浩斯每日复习�
 const ROUND_LABEL = ['第1轮·次日复习','第2轮·隔2天','第3轮·隔4天','第4轮·隔7天','第5轮·隔15天','第6轮·隔30天'];
 const GRAD_AFTER = 6;                              // 撑过 6 轮 → 进入长期记忆（毕业）
 const KEY = 'errorbook_v1';
-const APP_VERSION = '20261203o';                       // 每次发布改这里，主屏幕 App 会自动检测并更新
+const APP_VERSION = '20261203p';                       // 每次发布改这里，主屏幕 App 会自动检测并更新
 /* iOS 主屏 App（添加到主屏幕后独立窗口）：输入框弹不出键盘，登录面板只保留扫码；普通浏览器两种登录都保留 */
 function isIOSStandalone(){
   try{
@@ -2059,6 +2059,7 @@ if(new URLSearchParams(location.search).has('sheet')){
   btns.forEach(b=>{
     b.onclick = ()=>activateTab(b.dataset.t);
   });
+  tryRestoreFromUrl();   // 一键恢复链接：先还原数据再渲染
   renderAll();
   renderScan();   // 拍照识错页只渲染一次，避免批改操作时重置识别状态
   window.__appReady = true;
@@ -2101,7 +2102,7 @@ function activateTab(t){
   if(hb) hb.classList.toggle('on', t==='about');
   const st = document.getElementById('subtip');
   if(st) st.style.display = (t==='about')?'none':'';   // 说明页已含复习节奏，隐藏顶部副标题避免重复
-  ['today','manage','scan','stats','en_today','en_manage','en_stats','about'].forEach(v=>{
+  ['today','manage','scan','stats','en_today','en_manage','en_gk','en_stats','about'].forEach(v=>{
     const el = document.getElementById(v);
     if(!el) return;
     // 当前科目 tab 正常显示；非当前科目的 tab 一律隐藏（说明页除外）
@@ -2114,6 +2115,32 @@ function activateTab(t){
   window.scrollTo({top:0});
 }
 function renderAll(){ renderToday(); renderManage(); renderStats(); renderEnAll(); }
+
+/* ---------- 一键恢复：?restore= 携带备份数据，打开即还原（用于本地数据被清/换设备） ----------
+   数据以 base64(UTF-8) 内嵌在 URL，兼容分享到微信/主屏 App。按 uid 合并：已有则取较新进度，没有则追加。
+   只在显式打开恢复链接时执行，执行后清除 URL 参数，避免刷新重复导入。 */
+function tryRestoreFromUrl(){
+  let code;
+  try{ code = new URLSearchParams(location.search).get('restore'); }catch(e){ return; }
+  if(!code) return;
+  try{
+    const o = JSON.parse(decodeURIComponent(escape(atob(code))));
+    const incoming = (Array.isArray(o.zh)?o.zh:[]).map(normalizeItem);
+    if(!incoming.length) return;
+    let added = 0, updated = 0;
+    incoming.forEach(it=>{
+      const i = DATA.findIndex(x=>x.uid===it.uid);
+      if(i<0){ DATA.push(it); added++; }
+      else if((it.updated_ms||0) > (DATA[i].updated_ms||0)){ DATA[i] = it; updated++; }
+    });
+    save(DATA); renderAll();
+    try{
+      const u = new URL(location.href); u.searchParams.delete('restore');
+      history.replaceState(null,'',u.pathname+u.search+u.hash);
+    }catch(e){}
+    alert('恢复完成：新增 '+added+' 个字'+(updated?'，更新 '+updated+' 个字的进度':'')+'。');
+  }catch(e){ console.warn('restore', e); alert('恢复数据格式不对，请确认链接完整。'); }
+}
 
 /* ---------- 主屏幕 App 自动更新 ----------
    服务器未返回 Cache-Control，浏览器对 HTML 走启发式缓存，导致装到主屏后一直打开旧版。
