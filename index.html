@@ -415,7 +415,7 @@ const INTERVALS = [1,2,4,7,15,30];                 // 艾宾浩斯每日复习�
 const ROUND_LABEL = ['第1轮·次日复习','第2轮·隔2天','第3轮·隔4天','第4轮·隔7天','第5轮·隔15天','第6轮·隔30天'];
 const GRAD_AFTER = 6;                              // 撑过 6 轮 → 进入长期记忆（毕业）
 const KEY = 'errorbook_v1';
-const APP_VERSION = '20261203q';                       // 每次发布改这里，主屏幕 App 会自动检测并更新
+const APP_VERSION = '20261203r';                       // 每次发布改这里，主屏幕 App 会自动检测并更新
 /* iOS 主屏 App（添加到主屏幕后独立窗口）：输入框弹不出键盘，登录面板只保留扫码；普通浏览器两种登录都保留 */
 function isIOSStandalone(){
   try{
@@ -2121,6 +2121,20 @@ function updateDueBadge(){
   tb.innerHTML = n ? '今日待练 <b>'+n+'</b> '+unit : '今日 ☺ 无到期';
 }
 function activateTab(t){
+  // 防御：目标 tab 与当前科目不匹配时，先把科目切过去，避免所有内容页都被隐藏导致白屏
+  // （例如分享练习纸退出、跨科目直达链接等路径会走到这里）
+  if(t!=='about'){
+    const needSubject = (t.indexOf('en_')===0) ? 'en' : 'zh';
+    if(CUR_SUBJECT!==needSubject){
+      // 目标 tab 与当前科目不符：就地同步科目状态，避免所有内容页被过滤掉而白屏
+      CUR_SUBJECT = needSubject;
+      document.querySelectorAll('.subject-btn').forEach(x=>x.classList.toggle('active', x.dataset.s===needSubject));
+      const tbZh = document.getElementById('tabbar_zh'), tbEn = document.getElementById('tabbar_en');
+      if(tbZh) tbZh.style.display = (needSubject==='zh')?'':'none';
+      if(tbEn) tbEn.style.display = (needSubject==='en')?'':'none';
+      const stp = document.getElementById('subtip'); if(stp) stp.textContent = SUB_TIP[needSubject];
+    }
+  }
   // about 为两个科目共用的说明页；其余 tab 仅限当前科目
   const subjectTabs = (CUR_SUBJECT==='en') ? ['en_today','en_manage','en_gk','en_stats'] : ['today','manage','scan','stats'];
   document.querySelectorAll('.tab-bar .tab-btn').forEach(x=>x.classList.toggle('active', x.dataset.t===t));
@@ -2137,6 +2151,7 @@ function activateTab(t){
   });
   if(t==='en_today') renderEnToday();
   if(t==='en_manage') renderEnManage();
+  if(t==='en_gk') renderGk();
   if(t==='en_stats') renderEnStats();
   window.scrollTo({top:0});
 }
