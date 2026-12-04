@@ -271,9 +271,11 @@ setTimeout(function () {
     rows.every(r => r.exercises.length > 0 && r.kindName.indexOf('专项') >= 0));
   check('每道练习题都标注了精确错因', D.ITEMS.every(it => tagIds.indexOf(it.tag) >= 0) &&
     tagIds.every(t => D.itemsByTag(t).some(it => it.type === 'fill' && it.frame)));
-  check('同一专项内练习题不重复', rows.every(r => {
-    const ans = r.exercises.map(e => e.answer.toLowerCase());
-    return new Set(ans).size === ans.length;
+  /* 同一专项按句型框去重：归一化去掉挖空下划线与空格后，句子骨架不能重复。
+     只按答案去重会漏掉「Is it _ pencil?」与「Is it ___ pencil?」这类视觉重复题 */
+  check('同一专项内练习题句型不重复', rows.every(r => {
+    const keys = r.exercises.map(e => e.frame.replace(/[＿_\s]/g, '').toLowerCase());
+    return new Set(keys).size === keys.length;
   }));
   const vocab = D.ITEMS.filter(it => it.fromVocab);
   check('词汇题都有可读的英文句子语境', vocab.length > 0 && vocab.every(it =>
@@ -290,12 +292,12 @@ setTimeout(function () {
   check('练习纸词汇题框为完整句子', rows.every(r => r.exercises.every(e =>
     e.frame && e.frame.indexOf('@@') < 0 && /[A-Za-z_]/.test(e.frame) &&
     e.frame.replace(/[＿_\s]/g, '').length > 0)));
-  /* 整句选择题进练习纸时必须给定型框：只挖目标词，不能整句逐字母挖空；
-     提示给中文释义，不能是脱敏后看不懂的英文残句 */
+  /* 整句选择题进题库时必须给定型框：只挖目标词，不能整句逐字母挖空；
+     提示给中文释义，不能是脱敏后看不懂的英文残句（该题若被句型去重换掉，仍校验题库定义） */
   check('整句选择题用句型框且提示为中文释义', (() => {
-    const e = rows.flatMap(r => r.exercises).find(x => x.answer === 'Is it a pencil?');
-    return e && e.frame === 'Is it ___ pencil?' && /[\u4e00-\u9fa5]/.test(e.hint) &&
-      !/＿/.test(e.hint);
+    const it = D.itemById('S3-02');
+    return it && it.frame === 'Is it ___ pencil?' && /[\u4e00-\u9fa5]/.test(it.explain) &&
+      !/[A-Za-z]/.test(it.explain);
   })());
   check('答题错因归类覆盖 8 类而非技能默认', D.ITEMS.some(it => it.tag === 'spell.omission') &&
     D.ITEMS.some(it => it.tag === 'syntax.contraction') &&

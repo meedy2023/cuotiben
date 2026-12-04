@@ -118,12 +118,28 @@
     var byTag = D.itemsByTag ? D.itemsByTag(tag) : [];
     var pool = byTag.length ? byTag : (D.ITEMS || []).filter(function (it) { return itemKind(it) === kind; });
     if (!pool.length) pool = (D.ITEMS || []).slice();
-    /* 同一专项里答案相同的题只留一道，避免练习纸出现重复题 */
+    /* 同一专项里句型框相同的题只留一道：避免「Is it _ pencil?」和
+       「Is it ___ pencil?」这种视觉重复的题同时出现在练习纸上。
+       归一化时去掉挖空下划线与空格，只比对句子骨架 */
+    function frameKey(it) {
+      return String(it.frame || maskAnswer(it.answer || ''))
+        .replace(/[＿_\s]/g, '').toLowerCase();
+    }
     var seen = {}, unique = [];
     pool.forEach(function (it) {
-      var key = String(it.answer || '').toLowerCase();
+      var key = frameKey(it);
       if (!seen[key]) { seen[key] = true; unique.push(it); }
     });
+    /* 去重后不足 3 道时按答案不同的题补足，保证每组题量（句型相同但词不同的题可补） */
+    if (unique.length < 3) {
+      var seenAns = {};
+      unique.forEach(function (it) { seenAns[String(it.answer || '').toLowerCase()] = true; });
+      pool.forEach(function (it) {
+        if (unique.length >= 3) return;
+        var ak = String(it.answer || '').toLowerCase();
+        if (!seenAns[ak]) { seenAns[ak] = true; unique.push(it); }
+      });
+    }
     /* 教材词题优先（覆盖 U1-5 必掌握词）；不足 3 道时用老题补足，
        避免冠词这类答案高度重合的专项只剩 1 题 */
     var vocab = unique.filter(function (it) { return it.fromVocab; });
