@@ -244,6 +244,8 @@ setTimeout(function () {
   ], '2026-12-04');
   check('练习纸用示意图替换图注占位', (iconPaper.match(/class="picon"/g) || []).length === 2 &&
     iconPaper.indexOf('<svg') >= 0 && iconPaper.indexOf('（橡皮图）') < 0 && iconPaper.indexOf('（书图）') < 0);
+  check('示意图全部为彩色具象图', Object.keys(D.VISUALS).every(k => D.VISUALS[k].indexOf('fill=') >= 0) &&
+    D.VISUALS.eraser.indexOf('#F26D8B') >= 0 && D.VISUALS.eraser.indexOf('#F1EFE8') < 0);
   check('练习纸不含红叉分数', paper.indexOf('扣分') < 0 && paper.indexOf('分数') < 0);
   click({ 'data-action': 'nav', 'data-view': 'home' });
   check('首页不再放生成练习纸入口', els.main.innerHTML.indexOf('open-sheet') < 0);

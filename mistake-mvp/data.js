@@ -120,23 +120,68 @@ window.MVP_DATA = (function () {
     guess: '猜一猜', red: '红色'
   };
 
+  /* 彩色具象示意图：练习页大图与练习纸小图共用这一套 */
   function svg(body) {
     return '<svg viewBox="0 0 96 96" width="96" height="96" role="img" aria-label="题目配图">' +
-      '<g fill="#F1EFE8" stroke="#5F5E5A" stroke-width="2" stroke-linejoin="round" stroke-linecap="round">' + body + '</g></svg>';
+      '<g stroke="#33424A" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round">' + body + '</g></svg>';
   }
 
   var VISUALS = {
-    pencil: svg('<path d="M22 74 L64 20 L76 30 L34 84 Z"/><path d="M22 74 L34 84 L24 88 Z"/><path d="M60 24 L72 34"/>'),
-    ruler: svg('<rect x="14" y="38" width="68" height="22" rx="3"/><path d="M26 38 V48 M38 38 V48 M50 38 V48 M62 38 V48 M74 38 V48"/>'),
-    eraser: svg('<rect x="20" y="34" width="56" height="30" rx="6"/><path d="M20 50 H76"/>'),
-    pen: svg('<rect x="40" y="14" width="16" height="56" rx="3"/><path d="M40 70 L48 84 L56 70 Z"/><path d="M40 28 H56"/>'),
-    book: svg('<rect x="20" y="24" width="56" height="50" rx="3"/><path d="M48 24 V74 M28 38 H42 M28 48 H42 M54 38 H68"/>'),
-    bag: svg('<path d="M28 38 Q48 18 68 38"/><rect x="20" y="36" width="56" height="46" rx="8"/><path d="M38 56 H58"/>'),
-    school: svg('<path d="M14 42 L48 18 L82 42"/><rect x="22" y="42" width="52" height="40" rx="2"/><rect x="42" y="58" width="14" height="24"/><rect x="28" y="50" width="10" height="10"/>'),
-    pencilcase: svg('<rect x="14" y="34" width="68" height="30" rx="14"/><path d="M22 42 H74"/><circle cx="72" cy="49" r="3"/>'),
-    gift: svg('<rect x="24" y="40" width="48" height="40" rx="3"/><path d="M20 40 H76 V52 H20 Z M48 40 V80"/><path d="M48 40 Q34 20 28 32 Q34 42 48 40 M48 40 Q62 20 68 32 Q62 42 48 40"/>'),
-    guess: svg('<rect x="22" y="36" width="52" height="44" rx="8"/><path d="M34 36 Q48 20 62 36"/><text x="48" y="66" text-anchor="middle" font-size="28" fill="#185FA5" stroke="none">?</text>'),
-    red: svg('<circle cx="48" cy="48" r="28" fill="#F7C1C1"/><path d="M48 20 V28 M48 68 V76 M20 48 H28 M68 48 H76"/>')
+    pencil: svg('<g transform="rotate(-45 48 48)">' +
+      '<rect x="20" y="40" width="50" height="16" fill="#F6B93B"/>' +
+      '<path d="M20 40 H14 a4 4 0 0 0 -4 4 v8 a4 4 0 0 0 4 4 h6 Z" fill="#F26D8B"/>' +
+      '<rect x="24" y="40" width="4" height="16" fill="#C7CCD1"/>' +
+      '<path d="M70 40 L86 48 L70 56 Z" fill="#EBC99B"/>' +
+      '<path d="M80 44 L86 48 L80 52 Z" fill="#33424A" stroke="none"/>' +
+      '<path d="M32 40 V56" stroke="#D99015" stroke-width="1.2" fill="none"/></g>'),
+    ruler: svg('<g transform="rotate(-12 48 48)">' +
+      '<rect x="10" y="36" width="76" height="24" rx="3" fill="#FFD166"/>' +
+      '<path d="M18 36 V46 M27 36 V42 M36 36 V46 M45 36 V42 M54 36 V46 M63 36 V42 M72 36 V46" stroke="#9A7B1F" stroke-width="2" fill="none"/></g>'),
+    eraser: svg('<g transform="rotate(-8 48 48)">' +
+      '<rect x="18" y="34" width="60" height="30" rx="6" fill="#F26D8B"/>' +
+      '<path d="M48 34 H72 a6 6 0 0 1 6 6 v18 a6 6 0 0 1 -6 6 H48 Z" fill="#5AB4E8"/>' +
+      '<path d="M48 34 V64" stroke="#33424A" stroke-width="1.5" fill="none"/></g>'),
+    pen: svg('<g transform="rotate(28 48 48)">' +
+      '<rect x="42" y="12" width="12" height="50" fill="#2E86DE"/>' +
+      '<rect x="42" y="14" width="12" height="6" fill="#1B4F72"/>' +
+      '<rect x="42" y="28" width="12" height="3" fill="#F1C40F" stroke="none"/>' +
+      '<path d="M42 62 L48 82 L54 62 Z" fill="#C7CCD1"/>' +
+      '<path d="M46 74 L48 82 L50 74 Z" fill="#33424A" stroke="none"/></g>'),
+    book: svg('<path d="M14 32 Q31 24 48 32 Q65 24 82 32 V72 Q65 64 48 72 Q31 64 14 72 Z" fill="#FFFFFF"/>' +
+      '<path d="M14 32 Q31 24 48 32 V72 Q31 64 14 72 Z" fill="#FFF1CC"/>' +
+      '<path d="M48 32 Q65 24 82 32 V72 Q65 64 48 72 Z" fill="#FFF1CC"/>' +
+      '<path d="M48 32 V72" stroke="#E74C3C" stroke-width="2.5" fill="none"/>' +
+      '<path d="M22 44 Q33 40 43 44 M22 52 Q33 48 43 52 M53 44 Q63 40 74 44 M53 52 Q63 48 74 52" stroke="#AEB6BF" stroke-width="1.6" fill="none"/>' +
+      '<path d="M14 72 Q31 64 48 72 Q65 64 82 72 V76 Q65 68 48 76 Q31 68 14 76 Z" fill="#27AE60" stroke="none"/>'),
+    bag: svg('<path d="M34 36 Q48 22 62 36" stroke="#1B4F72" stroke-width="3" fill="none"/>' +
+      '<path d="M18 40 Q18 34 24 34 H72 Q78 34 78 40 V78 Q78 84 72 84 H24 Q18 84 18 78 Z" fill="#27AE60"/>' +
+      '<path d="M18 62 H78 V78 Q78 84 72 84 H24 Q18 84 18 78 Z" fill="#1E8449" stroke="none"/>' +
+      '<rect x="34" y="58" width="28" height="20" rx="4" fill="#F1C40F"/>' +
+      '<circle cx="48" cy="68" r="2.5" fill="#1E8449" stroke="none"/>'),
+    school: svg('<path d="M8 42 L48 14 L88 42 Z" fill="#E74C3C"/>' +
+      '<rect x="16" y="42" width="64" height="40" fill="#F8D9A0"/>' +
+      '<rect x="42" y="58" width="14" height="24" fill="#8E44AD"/>' +
+      '<rect x="24" y="50" width="12" height="12" fill="#5DADE2"/>' +
+      '<rect x="60" y="50" width="12" height="12" fill="#5DADE2"/>' +
+      '<path d="M48 14 V6" stroke="#7F8C8D" stroke-width="2"/>' +
+      '<path d="M48 6 L64 11 L48 16 Z" fill="#F1C40F" stroke="none"/>'),
+    pencilcase: svg('<g transform="rotate(-6 48 48)">' +
+      '<rect x="12" y="34" width="72" height="32" rx="12" fill="#8E44AD"/>' +
+      '<path d="M18 38 H78" stroke="#F1C40F" stroke-width="2.5" stroke-dasharray="3 2" fill="none"/>' +
+      '<rect x="60" y="42" width="10" height="8" rx="2" fill="#F1C40F" stroke="none"/></g>'),
+    gift: svg('<rect x="24" y="42" width="48" height="38" rx="3" fill="#E74C3C"/>' +
+      '<rect x="20" y="34" width="56" height="12" rx="2" fill="#C0392B"/>' +
+      '<rect x="44" y="34" width="8" height="46" fill="#F1C40F" stroke="none"/>' +
+      '<path d="M48 34 Q30 14 24 26 Q30 38 48 34 M48 34 Q66 14 72 26 Q66 38 48 34" fill="#F1C40F"/>' +
+      '<circle cx="48" cy="34" r="4" fill="#F39C12"/>'),
+    guess: svg('<circle cx="48" cy="42" r="25" fill="#5DADE2"/>' +
+      '<circle cx="34" cy="64" r="7" fill="#5DADE2"/>' +
+      '<circle cx="48" cy="72" r="4" fill="#5DADE2"/>' +
+      '<text x="48" y="58" text-anchor="middle" font-size="40" font-weight="bold" fill="#FFFFFF" stroke="none">?</text>'),
+    red: svg('<path d="M48 30 C32 22 20 34 22 50 C24 68 38 78 48 78 C58 78 72 68 74 50 C76 34 64 22 48 30 Z" fill="#E74C3C"/>' +
+      '<path d="M48 30 Q46 20 54 16" stroke="#6E2C00" stroke-width="3" fill="none"/>' +
+      '<path d="M54 22 Q64 14 70 20 Q62 28 54 22 Z" fill="#27AE60"/>' +
+      '<ellipse cx="36" cy="44" rx="5" ry="8" fill="#FFFFFF" opacity="0.35" stroke="none"/>')
   };
 
   function normWord(s) {

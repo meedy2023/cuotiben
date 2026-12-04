@@ -274,9 +274,9 @@ body.sheetmode .topbar { display: none; }
 #sheet .ghint .wd { color: var(--teal); }
 #sheet .ghint .gd { color: #777; font-size: 10.5pt; }
 #sheet .ghint .picon { display: inline-flex; align-items: center; justify-content: center;
-  width: 34px; height: 34px; margin-left: 4px; vertical-align: middle;
-  background: #fff; border: 1px solid #D7DBE1; border-radius: 6px; box-sizing: border-box; }
-#sheet .ghint .picon svg { width: 32px; height: 32px; }
+  width: 44px; height: 44px; margin-left: 5px; vertical-align: middle;
+  background: #fff; border: 1px solid #D7DBE1; border-radius: 8px; box-sizing: border-box; }
+#sheet .ghint .picon svg { width: 40px; height: 40px; }
 .fourline {
   height: 18mm; position: relative; margin-bottom: 3mm;
   background: repeating-linear-gradient(to bottom,
