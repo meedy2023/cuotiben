@@ -4,6 +4,13 @@
 
   var D = window.MVP_DATA;
 
+  /* 选题轮换种子：优先用当天日期 daySeed（每天自动换题），
+     旧存档没有该字段时回退到 demoDay，保证兼容。 */
+  function rotSeed(state) {
+    return (state && typeof state.daySeed === 'number' && state.daySeed > 0)
+      ? state.daySeed : ((state && state.demoDay) || 0);
+  }
+
   /* 题型：优先由错题的错因标签决定，回退到技能默认题型 */
   var KIND_BY_SKILL = { S1: 'spell', S2: 'phrase', S3: 'question', S4: 'qa', S5: 'mechanic' };
   var KIND_NAME = {
@@ -230,7 +237,7 @@
         var k = String(it.answer || '').toLowerCase();
         if (!seenAns[k]) { seenAns[k] = true; uniq.push(it); }
       });
-      var off = (state.demoDay || 0) % Math.max(1, uniq.length);
+      var off = rotSeed(state) % Math.max(1, uniq.length);
       var picks = [];
       for (var u = 0; u < Math.min(6, uniq.length); u++) picks.push(uniq[(off + u) % uniq.length]);
       var us = D.skillById(skillId) || {};
@@ -265,7 +272,7 @@
         focus: skill.desc || '',
         kind: cfg.kind,
         kindName: cfg.name + '专项',
-        exercises: pickExercises(t.id, cfg.kind, state.demoDay || 0, skillId)
+        exercises: pickExercises(t.id, cfg.kind, rotSeed(state), skillId)
       };
     });
   }

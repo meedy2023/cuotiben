@@ -28,11 +28,20 @@
   function pct(n) { return Math.round(n * 100) + '%'; }
   function uniq(a) { return Array.from(new Set(a)); }
 
+  /* 选题轮换种子：取当天本地日期（YYYYMMDD），每天自动换一批题。
+     与 demoDay 解耦——demoDay 每次启动清零（复习排程/演示用），
+     daySeed 始终按真实当天日期生成，保证「进度清空但每天换新题」。 */
+  function todaySeed() {
+    var d = new Date();
+    return d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate();
+  }
+
   function initState() {
     var s = {
       version: 1,
       view: 'home',
       demoDay: 0,
+      daySeed: todaySeed(),
       mistakes: D.SEED_MISTAKES.map(function (m) { return Object.assign({ source: 'seed' }, m); }),
       responses: [],
       skills: {},
