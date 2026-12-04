@@ -388,8 +388,8 @@
       '<span class="step">第 ' + step + ' / ' + ses.queue.length + ' 题' +
       (ses.isReview ? ' · 复习' : '') + '</span>' +
       (item.transfer ? '<span class="pill">迁移题</span>' : '') +
-      '<div class="track" style="flex:1;min-width:120px"><div class="fill" style="width:' + progress + '%"></div></div>' +
-      '<button class="btn btn-quiet" data-action="open-sheet">生成练习纸</button></div>';
+      '<div class="track"><div class="fill" style="width:' + progress + '%"></div></div>' +
+      '<button class="btn btn-quiet sheet-btn" data-action="open-sheet">生成练习纸</button></div>';
 
     html += '<div class="card"><div class="question">' + visualHTML(item.visual) +
       '<p class="prompt"><span class="en">' + esc(item.prompt) + '</span></p>';

@@ -249,6 +249,8 @@ setTimeout(function () {
   check('首页不再放生成练习纸入口', els.main.innerHTML.indexOf('open-sheet') < 0);
   click({ 'data-action': 'start' });
   check('练一练答题页含返回首页按钮', st().view === 'practice' && els.main.innerHTML.indexOf('data-action="practice-back"') >= 0);
+  check('答题页进度条走样式类布局', els.main.innerHTML.indexOf('class="track"><div class="fill"') >= 0 &&
+    els.main.innerHTML.indexOf('sheet-btn') >= 0 && els.main.innerHTML.indexOf('min-width:120px') < 0);
   check('答题按钮文案已统一', els.main.innerHTML.indexOf('提交答案') >= 0 && els.main.innerHTML.indexOf('退出练习') >= 0 &&
     els.main.innerHTML.indexOf('我写好了') < 0 && els.main.innerHTML.indexOf('先休息一下') < 0);
   click({ 'data-action': 'practice-back' });
