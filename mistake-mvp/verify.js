@@ -245,9 +245,13 @@ setTimeout(function () {
   check('专项小题含句型框与答案', rows.every(r => r.exercises.every(e => e.frame && e.answer)));
   check('题型与分享链接一致保留', unpacked.rows.every(r => r.kind && r.exercises && r.exercises.length > 0));
   const paper = SH.paperHTML(rows, '2026-12-03');
+  const writingBlocks = paper.split('<div class="lines4">').slice(1);
   check('纸面四线三格留白且不含答案描红', paper.indexOf('fourline') >= 0 &&
-    paper.indexOf('class="trace"') < 0 && (paper.match(/class="fourline"/g) || []).length >= 3 &&
+    paper.indexOf('class="trace"') < 0 &&
     rows.every(r => r.exercises.every(e => paper.indexOf('>' + e.answer + '<') < 0)));
+  check('每题只保留一行练习格', writingBlocks.length > 0 &&
+    writingBlocks.every(b => (b.match(/class="fourline"/g) || []).length === 1) &&
+    paper.indexOf('照题写一遍') >= 0 && paper.indexOf('照题写三遍') < 0);
   check('纸面渲染题型标签与专项小题', paper.indexOf('class="kindtag"') >= 0 &&
     paper.indexOf('class="exblank"') >= 0 && (paper.match(/class="ex"/g) || []).length > 1);
   /* 提示只给线索：脱敏后不含完整答案，旧链接带的 explain 也要现场脱敏 */
@@ -265,6 +269,9 @@ setTimeout(function () {
   ], '2026-12-04');
   check('练习纸用示意图替换图注占位', (iconPaper.match(/class="picon"/g) || []).length === 2 &&
     iconPaper.indexOf('<svg') >= 0 && iconPaper.indexOf('（橡皮图）') < 0 && iconPaper.indexOf('（书图）') < 0);
+  check('旧格式链接同样只保留一行练习格',
+    (oldLinkPaper.match(/class="fourline"/g) || []).length === 1 &&
+    (iconPaper.match(/class="fourline"/g) || []).length === 2);
   check('示意图全部为彩色具象图', Object.keys(D.VISUALS).every(k => D.VISUALS[k].indexOf('fill=') >= 0) &&
     D.VISUALS.eraser.indexOf('#F26D8B') >= 0 && D.VISUALS.eraser.indexOf('#F1EFE8') < 0);
   check('练习纸不含红叉分数', paper.indexOf('扣分') < 0 && paper.indexOf('分数') < 0);

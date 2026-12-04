@@ -185,7 +185,7 @@
   /* 四线三格：题干按专项题型呈现，格内全部留白，不显示答案 */
   function paperHTML(rows, date) {
     var html = '<div class="shead"><h2>每日英语练习纸</h2>' +
-      '<div class="sd">日期：' + esc(date) + '　姓名：＿＿＿＿　照题写三遍</div></div>';
+      '<div class="sd">日期：' + esc(date) + '　姓名：＿＿＿＿　照题写一遍</div></div>';
     rows.forEach(function (r, i) {
       html += '<div class="grp"><div class="ghint">' +
         '<span class="no">' + (i + 1) + '.</span> ' + esc(r.name) +
@@ -202,17 +202,14 @@
             (ex.visual && D.VISUALS[ex.visual] ? visualIcon(ex.visual) : '') +
             (hint ? '<span class="exhint">' + esc(hint) + '</span>' : '') +
             '</div><div class="lines4">' +
-            '<div class="fourline"></div><div class="fourline"></div><div class="fourline"></div></div></div>';
+            '<div class="fourline"></div></div></div>';
         });
       } else {
         /* 兼容旧分享链接：没有专项小题时按原来的看词书写呈现，同样不显示答案 */
         html += '<div class="ghint old">' +
           (cleanWord(r.word, !!r.visual) ? '<span class="wd">' + esc(cleanWord(r.word, !!r.visual)) + '</span>' : '') +
-          '　<span class="gd">' + esc(r.focus) + '</span></div><div class="lines4">';
-        for (var j2 = 0; j2 < 3; j2++) {
-          html += '<div class="fourline"></div>';
-        }
-        html += '</div>';
+          '　<span class="gd">' + esc(r.focus) + '</span></div><div class="lines4">' +
+          '<div class="fourline"></div></div>';
       }
       html += '</div>';
     });
