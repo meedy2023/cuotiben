@@ -437,9 +437,8 @@
     }).join('');
 
     var html = '<div class="card"><h2>录入一条错题</h2>' +
-      '<p class="small muted">识别只给候选，不下结论：拍照切题后由视觉模型读手写与红笔，' +
-      '<b>红色长勾一律不收</b>，只有红叉/红圈才进核对页，家长勾选确认后才入库。' +
-      '选好错因标签后，系统会自动匹配技能节点。</p>' +
+      '<p class="small muted">手动填写这一条错题。选好错因标签后，系统会自动匹配技能节点；' +
+      '拍照切题请到独立的「拍照识别」页。</p>' +
       '<div class="grid-2">' +
       '<div class="field"><label>题目</label><input type="text" id="fPrompt" placeholder="例如：Is it ______ pencil?"></div>' +
       '<div class="field"><label>页码 / 位置</label><input type="text" id="fPage" placeholder="例如：第2页 3(2)"></div>' +
@@ -448,12 +447,11 @@
       '<div class="field"><label>错因标签</label><select id="fTag">' + tags + '</select></div>' +
       '<div class="field"><label>技能节点</label><select id="fSkill">' + skills + '</select></div>' +
       '</div>' +
-      '<div class="field"><label>附上作业照片（可选，会自动缩小后存本机）</label><input type="file" id="fPhoto" accept="image/*"></div>' +
+      '<div class="field"><label>附上作业照片（可选，仅随本条错题保存在本机）</label><input type="file" id="fPhoto" accept="image/*"></div>' +
       '<div class="btn-row"><button class="btn btn-primary" data-action="add-mistake">加入错题库</button>' +
+      '<button class="btn" data-action="nav" data-view="ocr">去拍照识别</button>' +
       '<button class="btn" data-action="import-seed">重新导入样例错题</button></div>' +
       '<p class="form-msg" id="msg"></p></div>';
-
-    html += '<div id="ocrHost"></div>';
 
     html += '<div class="card"><h3>已录入 ' + state.mistakes.length + ' 条</h3>';
     html += state.mistakes.map(function (m) {
@@ -471,6 +469,14 @@
     }).join('');
     html += '</div>';
     return html;
+  }
+
+  function viewOCR() {
+    return '<div class="card"><h2>拍照识别</h2>' +
+      '<p class="small muted">识别只给候选，不下结论：拍照切题后由视觉模型读手写与红笔，' +
+      '<b>红色长勾一律不收</b>，只有红叉/红圈才进核对页，家长勾选确认后才入库。</p>' +
+      '<div class="btn-row"><button class="btn" data-action="nav" data-view="capture">手动录入一条</button></div>' +
+      '</div><div id="ocrHost"></div>';
   }
 
   function barRow(name, count, max) {
@@ -615,10 +621,11 @@
     if (document.body && document.body.classList) document.body.classList.remove('sheetmode');
     if (state.view === 'practice' && state.active) main.innerHTML = viewPractice();
     else if (state.view === 'capture') main.innerHTML = viewCapture();
+    else if (state.view === 'ocr') main.innerHTML = viewOCR();
     else if (state.view === 'report') main.innerHTML = viewReport();
     else if (state.view === 'data') main.innerHTML = viewData();
     else { state.view = 'home'; main.innerHTML = viewHome(); }
-    if (state.view === 'capture' && window.MVP_OCR) {
+    if (state.view === 'ocr' && window.MVP_OCR) {
       window.MVP_OCR.mount(document.getElementById('ocrHost'));
     }
     if (state.view === 'practice' && state.active && !state.active.feedback) {
