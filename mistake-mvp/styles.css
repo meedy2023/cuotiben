@@ -287,18 +287,20 @@ body.sheetmode .topbar { display: none; }
 #sheet .ex .exhint { color: #888; font-size: 9.5pt; margin-left: 6px; }
 #sheet .ex .picon { width: 30px; height: 30px; }
 #sheet .ex .picon svg { width: 26px; height: 26px; }
-/* 四线三格：四条等距横线、三个等高的格；用百分比定位，窄屏缩放后仍等距；格内不显示答案 */
+/* 规范四线三格：第一线(顶线)/第四线(底线)浅虚线，第二线(中线)实线，第三线(基准线)红色加粗实线；三格等高 */
 .lines4 { width: 100%; }
 .fourline {
-  height: 26mm; position: relative; margin-bottom: 3mm;
-  background: linear-gradient(to bottom,
-    #9AA0A6 0, #9AA0A6 1.5px,
-    transparent 1.5px, transparent 33.333%,
-    #9AA0A6 33.333%, #9AA0A6 calc(33.333% + 1.5px),
-    transparent calc(33.333% + 1.5px), transparent 66.667%,
-    #9AA0A6 66.667%, #9AA0A6 calc(66.667% + 1.5px),
-    transparent calc(66.667% + 1.5px), transparent calc(100% - 1.5px),
-    #9AA0A6 calc(100% - 1.5px), #9AA0A6 100%);
+  --flh: 26mm;
+  height: var(--flh); position: relative; margin-bottom: 3mm;
+  background-image:
+    repeating-linear-gradient(to right, #AEB4BD 0 4px, transparent 4px 9px),
+    linear-gradient(#5F6368, #5F6368),
+    linear-gradient(#D24B4B, #D24B4B),
+    repeating-linear-gradient(to right, #AEB4BD 0 4px, transparent 4px 9px);
+  background-size: 100% 1.5px, 100% 1.5px, 100% 2px, 100% 1.5px;
+  background-position: 0 0, 0 calc(var(--flh) / 3 - 0.75px),
+    0 calc(var(--flh) * 2 / 3 - 1px), 0 100%;
+  background-repeat: repeat-x, no-repeat, no-repeat, repeat-x;
 }
 .sheetbar { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
   max-width: 210mm; margin: 0 auto 12px; padding: 10px 14px; background: #fff; border: 1px solid var(--line);
@@ -324,7 +326,7 @@ body.sheetmode .topbar { display: none; }
 }
 @media (max-width: 620px) {
   body.sheetmode #sheet { padding: 8mm 5mm 14mm; }
-  .fourline { height: 22mm; }
+  .fourline { --flh: 22mm; }
   .prompt { font-size: 20px; }
   .app { padding: 18px 14px 32px; }
   .topbar { gap: 10px; }

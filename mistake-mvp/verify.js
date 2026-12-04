@@ -253,10 +253,14 @@ setTimeout(function () {
     writingBlocks.every(b => (b.match(/class="fourline"/g) || []).length === 1) &&
     paper.indexOf('照题写一遍') >= 0 && paper.indexOf('照题写三遍') < 0);
   const css = require('fs').readFileSync(__dirname + '/styles.css', 'utf8');
-  check('书写区拉长加宽且题干空更长', /\.fourline\s*\{[^}]*height:\s*26mm/.test(css) &&
-    /\.fourline\s*\{\s*height:\s*22mm/.test(css) &&
+  check('书写区拉长加宽且题干空更长', /\.fourline\s*\{[^}]*--flh:\s*26mm/.test(css) &&
+    /\.fourline\s*\{\s*--flh:\s*22mm/.test(css) &&
     /\.lines4\s*\{[^}]*width:\s*100%/.test(css) &&
     /\.exblank\s*\{[^}]*min-width:\s*5ch/.test(css));
+  check('四线三格按规范区分虚线实线与基准线', /repeating-linear-gradient/.test(css) &&
+    css.indexOf('#5F6368') >= 0 && css.indexOf('#D24B4B') >= 0 &&
+    /background-position:\s*0 0,\s*0 calc\(var\(--flh\) \/ 3/.test(css) &&
+    /calc\(var\(--flh\) \* 2 \/ 3/.test(css));
   check('纸面渲染题型标签与专项小题', paper.indexOf('class="kindtag"') >= 0 &&
     paper.indexOf('class="exblank"') >= 0 && (paper.match(/class="ex"/g) || []).length > 1);
   /* 提示只给线索：脱敏后不含完整答案，旧链接带的 explain 也要现场脱敏 */
