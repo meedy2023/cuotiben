@@ -579,7 +579,7 @@ window.MVP_DATA = (function () {
       } else if (isPhrase) {
         addItem({ prompt: '读句子，补全短语（注意空格）：' + sent.replace('@@', '___') + ctx,
           answer: word, frame: sent.replace('@@', '___'),
-          explain: zh + '，两个词之间要留空格。', tag: 'mechanics.spacing' });
+          explain: zh + '，词与词之间要留空格。', tag: 'mechanics.spacing' });
       } else if (cat === 'num' || /^[a-z]{1,3}$/.test(word)) {
         addItem({ type: 'choice', prompt: '读句子，选出正确的词：' + sent.replace('@@', '___') + ctx,
           answer: word, choices: [word].concat(distractors(word)), frame: sent.replace('@@', '___'),
