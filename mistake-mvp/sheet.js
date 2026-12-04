@@ -8,7 +8,20 @@
   var KIND_BY_SKILL = { S1: 'spell', S2: 'phrase', S3: 'question', S4: 'qa', S5: 'mechanic' };
   var KIND_NAME = {
     spell: '拼写专项', article: '冠词专项', phrase: '固定搭配专项',
-    question: '疑问句专项', qa: '问答专项', mechanic: '书写规范专项', copy: '抄写练习'
+    question: '疑问句专项', qa: '问答专项', mechanic: '书写规范专项', copy: '抄写练习',
+    contraction: '缩写撇号专项', capital: '首字母大写专项', spacing: '词间空格专项'
+  };
+
+  /* 错因专项：练习纸按错因体系逐类生成，保证 8 类错因都有对应练习 */
+  var KIND_BY_TAG = {
+    'spell.omission': { kind: 'spell', name: '漏字母' },
+    'spell.substitution': { kind: 'spell', name: '拼写错误' },
+    'syntax.article': { kind: 'article', name: '缺冠词 a' },
+    'syntax.preposition': { kind: 'phrase', name: '缺介词 at' },
+    'syntax.contraction': { kind: 'contraction', name: '缩写与撇号' },
+    'qa.mismatch': { kind: 'qa', name: '问答与语境不符' },
+    'mechanics.capital': { kind: 'capital', name: '首字母大写' },
+    'mechanics.spacing': { kind: 'spacing', name: '词间空格' }
   };
 
   function tagKind(tag) {
@@ -60,6 +73,9 @@
     question: '注意疑问句的词序和冠词。',
     qa: '看清图片和问句，写出合适的答语。',
     mechanic: '注意大小写、空格和标点。',
+    contraction: '注意缩写里的撇号，别丢掉。',
+    capital: '注意句子第一个字母要大写。',
+    spacing: '注意词与词之间要留空格。',
     copy: '看例句，把句子写规范。'
   };
 
@@ -95,15 +111,20 @@
     return text;
   }
 
-  /* 按题型从变式题库挑同专项的小题：填空题优先，最多 3 道 */
-  function pickExercises(skillId, kind) {
-    var all = (D.ITEMS || []).filter(function (it) { return it.skill === skillId; });
-    if (!all.length) return [];
-    var matched = all.filter(function (it) { return itemKind(it) === kind; });
-    var pool = matched.length ? matched : all;
+  /* 按错因从变式题库挑同专项的小题：填空题优先，最多 3 道 */
+  function pickExercises(tag, kind) {
+    var byTag = D.itemsByTag ? D.itemsByTag(tag) : [];
+    var pool = byTag.length ? byTag : (D.ITEMS || []).filter(function (it) { return itemKind(it) === kind; });
+    if (!pool.length) pool = (D.ITEMS || []).slice();
     var fills = pool.filter(function (it) { return it.type === 'fill' && it.frame; });
     if (fills.length) pool = fills;
-    return pool.slice(0, 3).map(function (it) {
+    /* 同一专项里答案相同的题只留一道，避免练习纸出现重复题 */
+    var seen = {}, unique = [];
+    pool.forEach(function (it) {
+      var key = String(it.answer || '').toLowerCase();
+      if (!seen[key]) { seen[key] = true; unique.push(it); }
+    });
+    return unique.slice(0, 3).map(function (it) {
       return {
         frame: it.frame || maskAnswer(it.answer),
         answer: it.answer || '',
@@ -145,30 +166,34 @@
     return svg ? '<span class="picon">' + svg + '</span>' : '';
   }
 
-  /* 从 state 里挑出今天要练的技能，按各自题型生成专项小题 */
+  /* 按错因体系逐类生成专项：8 类错因各有练习，有错题的排前面 */
   function dueRows(state) {
+    var mistakes = state.mistakes || [];
     var counts = {};
-    (state.mistakes || []).forEach(function (m) { counts[m.skill] = (counts[m.skill] || 0) + 1; });
-    return D.SKILLS.filter(function (s) {
-      var k = state.skills[s.id];
-      return k && !k.mastered;
-    }).sort(function (a, b) { return (counts[b.id] || 0) - (counts[a.id] || 0); })
-      .map(function (s) {
-        var related = (state.mistakes || []).filter(function (m) { return m.skill === s.id; });
-        var sample = related[0] || {};
-        var kind = kindOf(s.id, state.mistakes || []);
-        return {
-          id: s.id,
-          name: s.name,
-          answer: sample.correct || '',
-          word: (sample.prompt || '').replace(/_{2,}/g, '____').slice(0, 60),
-          visual: inferVisual(sample, sample.correct || ''),
-          focus: s.desc || '',
-          kind: kind,
-          kindName: KIND_NAME[kind] || KIND_NAME.copy,
-          exercises: pickExercises(s.id, kind)
-        };
-      });
+    mistakes.forEach(function (m) { if (m.tag) counts[m.tag] = (counts[m.tag] || 0) + 1; });
+    return D.ERROR_TAGS.filter(function (t) {
+      return !!(D.itemsByTag && D.itemsByTag(t.id).length);
+    }).sort(function (a, b) {
+      return (counts[b.id] || 0) - (counts[a.id] || 0) || a.skill.localeCompare(b.skill);
+    }).map(function (t) {
+      var cfg = KIND_BY_TAG[t.id] || { kind: 'copy', name: t.name };
+      var related = mistakes.filter(function (m) { return m.tag === t.id; });
+      var bank = D.itemsByTag(t.id);
+      var sample = related[0] || bank[0] || {};
+      var skill = D.skillById(t.skill) || {};
+      var ans = sample.correct || sample.answer || '';
+      return {
+        id: t.id,
+        name: (skill.name ? skill.name + ' · ' : '') + cfg.name,
+        answer: ans,
+        word: (sample.prompt || '').replace(/_{2,}/g, '____').slice(0, 60),
+        visual: inferVisual(sample, ans),
+        focus: skill.desc || '',
+        kind: cfg.kind,
+        kindName: cfg.name + '专项',
+        exercises: pickExercises(t.id, cfg.kind)
+      };
+    });
   }
 
   function packSheet(rows, date) {

@@ -111,7 +111,18 @@ window.MVP_DATA = (function () {
     { id: 'S5-02', skill: 'S5', level: 2, type: 'fill', prompt: "______, it isn't.", visual: '', answer: 'No', frame: "___, it isn't.", explain: '句子第一个字母要大写。' },
     { id: 'S5-03', skill: 'S5', level: 2, type: 'choice', prompt: '哪一句空格是对的？', visual: '', answer: "No, it isn't.", choices: ["No, it isn't.", "No,itisn't.", "No, itisn't."], explain: '逗号后有空格，it 和 isn\'t 之间也有空格。' },
     { id: 'S5-04', skill: 'S5', level: 2, type: 'choice', prompt: '哪一个缩写写对了？', visual: '', answer: "What's", choices: ["What's", 'Whats', "Whats'"], explain: '撇号放在 What 和 s 中间。' },
-    { id: 'S5-05', skill: 'S5', level: 3, type: 'fill', prompt: '______ is a pen.', visual: 'pen', answer: 'This', frame: '___ is a pen.', explain: '句首字母要大写。' }
+    { id: 'S5-05', skill: 'S5', level: 3, type: 'fill', prompt: '______ is a pen.', visual: 'pen', answer: 'This', frame: '___ is a pen.', explain: '句首字母要大写。' },
+
+    /* 补齐错因覆盖：以下错因原先只有识别错题、没有对应的书写练习题 */
+    { id: 'S2-10', skill: 'S2', level: 2, type: 'fill', prompt: '______ the picture.（看图片）', visual: '', answer: 'Look at', frame: '___ ___ the picture.', explain: '看某样东西时 look 后面要加 at。' },
+    { id: 'S2-11', skill: 'S2', level: 2, type: 'fill', prompt: '______ this? — It\'s a pen.', visual: 'pen', answer: "What's", frame: '___ this?', explain: 'What is 的缩写，撇号不能丢。' },
+    { id: 'S4-07', skill: 'S4', level: 4, type: 'fill', prompt: '— Is it a book? — Yes, ______.', visual: 'book', answer: 'it is', frame: 'Yes, ___ ___.', explain: '图和问句一致，答语要写完整。', transfer: true },
+    { id: 'S4-08', skill: 'S4', level: 4, type: 'fill', prompt: '— Is it a pencil? — No, ______.', visual: 'ruler', answer: "it isn't", frame: 'No, ___ ___.', explain: '图和问句不一致，先说 No。', transfer: true },
+    { id: 'S4-09', skill: 'S4', level: 4, type: 'fill', prompt: '— What colour is it? — ______ red.', visual: 'red', answer: "It's", frame: '___ red.', explain: '回答颜色时用 It is 的缩写。', transfer: true },
+    { id: 'S5-06', skill: 'S5', level: 2, type: 'fill', prompt: '______ name is Amy.', visual: '', answer: 'My', frame: '___ name is Amy.', explain: '句子第一个字母要大写。' },
+    { id: 'S5-07', skill: 'S5', level: 2, type: 'fill', prompt: '______ ______ is green.', visual: '', answer: 'My pen', frame: '___ ___ is green.', explain: '两个词之间要留一个空格。' },
+    { id: 'S5-08', skill: 'S5', level: 3, type: 'fill', prompt: '______ ______ a pencil?（铅笔图）', visual: 'pencil', answer: 'Is it', frame: '___ ___ a pencil?', explain: '疑问句的两个词之间要留空格。' },
+    { id: 'S5-09', skill: 'S5', level: 2, type: 'fill', prompt: 'Yes, ______ ______.', visual: '', answer: 'it is', frame: 'Yes, ___ ___.', explain: '逗号后和词与词之间都要留空格。' }
   ];
 
   var VISUAL_LABELS = {
@@ -205,12 +216,29 @@ window.MVP_DATA = (function () {
     ];
   }
 
+  /* 逐题标注错因：优先用显式特例（同一技能下混有不同错因），其余按技能默认归类 */
+  var TAG_EXCEPTION = {
+    'S1-04': 'spell.omission',
+    'S2-03': 'spell.omission', 'S2-04': 'spell.omission', 'S2-05': 'spell.omission', 'S2-09': 'spell.omission',
+    'S2-06': 'syntax.contraction', 'S2-07': 'syntax.contraction', 'S2-11': 'syntax.contraction',
+    'S5-02': 'mechanics.capital', 'S5-05': 'mechanics.capital', 'S5-06': 'mechanics.capital',
+    'S5-04': 'syntax.contraction'
+  };
+  var TAG_BY_SKILL = {
+    S1: 'spell.substitution', S2: 'syntax.preposition', S3: 'syntax.article',
+    S4: 'qa.mismatch', S5: 'mechanics.spacing'
+  };
+  function inferItemTag(it) {
+    return TAG_EXCEPTION[it.id] || TAG_BY_SKILL[it.skill] || 'spell.substitution';
+  }
+
   var ITEMS = RAW_ITEMS.map(function (it) {
     var copy = Object.assign({}, it);
     copy.hints = makeHints(it);
     copy.transfer = !!it.transfer;
     copy.choices = it.choices || null;
     copy.frame = it.frame || null;
+    copy.tag = inferItemTag(it);
     return copy;
   });
 
@@ -229,6 +257,8 @@ window.MVP_DATA = (function () {
     skillById: function (id) { return SKILLS.find(function (s) { return s.id === id; }); },
     tagById: function (id) { return ERROR_TAGS.find(function (t) { return t.id === id; }); },
     itemById: function (id) { return ITEMS.find(function (i) { return i.id === id; }); },
-    itemsBySkill: function (id) { return ITEMS.filter(function (i) { return i.skill === id; }); }
+    itemsBySkill: function (id) { return ITEMS.filter(function (i) { return i.skill === id; }); },
+    itemsByTag: function (tag) { return ITEMS.filter(function (i) { return i.tag === tag; }); },
+    inferItemTag: inferItemTag
   };
 })();

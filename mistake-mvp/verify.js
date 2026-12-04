@@ -264,6 +264,22 @@ setTimeout(function () {
   check('示意图标识随分享链接保留', unpacked.rows.some(r => r.visual));
   check('每行按题型生成专项小题', rows.every(r => r.kind && r.kindName && r.exercises && r.exercises.length > 0));
   check('不同技能呈现不同题型', new Set(rows.map(r => r.kind)).size >= 2);
+  /* 练习纸必须覆盖错因体系全部 8 类，不能有错因只被识别却没有对应练习 */
+  const tagIds = D.ERROR_TAGS.map(t => t.id);
+  const tagSet = new Set(rows.map(r => r.id));
+  check('练习纸覆盖全部错因类型', tagIds.every(t => tagSet.has(t)) && rows.length === D.ERROR_TAGS.length &&
+    rows.every(r => r.exercises.length > 0 && r.kindName.indexOf('专项') >= 0));
+  check('每道练习题都标注了精确错因', D.ITEMS.every(it => tagIds.indexOf(it.tag) >= 0) &&
+    tagIds.every(t => D.itemsByTag(t).some(it => it.type === 'fill' && it.frame)));
+  check('同一专项内练习题不重复', rows.every(r => {
+    const ans = r.exercises.map(e => e.answer.toLowerCase());
+    return new Set(ans).size === ans.length;
+  }));
+  check('答题错因归类覆盖 8 类而非技能默认', D.ITEMS.some(it => it.tag === 'spell.omission') &&
+    D.ITEMS.some(it => it.tag === 'syntax.contraction') &&
+    D.ITEMS.some(it => it.tag === 'mechanics.capital') &&
+    D.ITEMS.filter(it => it.skill === 'S5').some(it => it.tag === 'mechanics.spacing') &&
+    D.ITEMS.filter(it => it.skill === 'S5').some(it => it.tag === 'mechanics.capital'));
   check('专项小题含句型框与答案', rows.every(r => r.exercises.every(e => e.frame && e.answer)));
   check('题型与分享链接一致保留', unpacked.rows.every(r => r.kind && r.exercises && r.exercises.length > 0));
   const paper = SH.paperHTML(rows, '2026-12-03');

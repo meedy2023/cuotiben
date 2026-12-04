@@ -140,8 +140,8 @@
   }
 
   function inferTag(item) {
-    var map = { S1: 'spell.substitution', S2: 'syntax.preposition', S3: 'syntax.article', S4: 'qa.mismatch', S5: 'mechanics.spacing' };
-    return map[item.skill] || 'spell.substitution';
+    /* 每题已带精确错因标签；旧数据没有时用技能默认兜底，保证 8 类错因都能被正确归类 */
+    return item.tag || (D.inferItemTag && D.inferItemTag(item)) || 'spell.substitution';
   }
 
   function remediate(item, hints) {
