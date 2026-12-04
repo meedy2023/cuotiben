@@ -220,12 +220,20 @@ setTimeout(function () {
   const SH = global.window.MVP_SHEET;
   const rows = SH.dueRows(st());
   check('练习纸从待练技能生成行', rows.length > 0 && rows[0].name && rows[0].answer);
+  check('练习纸行携带示意图标识', rows.some(r => r.visual));
   const code = SH.packSheet(rows, '2026-12-03');
   const unpacked = SH.unpackSheet(code);
   check('练习纸打包解包还原', unpacked.date === '2026-12-03' && unpacked.rows.length === rows.length &&
     unpacked.rows[0].answer === rows[0].answer);
+  check('示意图标识随分享链接保留', unpacked.rows.some(r => r.visual));
   const paper = SH.paperHTML(rows, '2026-12-03');
   check('纸面含四线三格与描红', paper.indexOf('fourline') >= 0 && paper.indexOf('class="trace"') >= 0);
+  const iconPaper = SH.paperHTML([
+    { id: 'X1', name: '文具名词拼写', answer: 'eraser', word: 'This is ____（橡皮图）', focus: '', visual: 'eraser' },
+    { id: 'X2', name: 'Is it a ...? 疑问句', answer: 'a book', word: 'This is ____（书图）', focus: '疑问句 + 不定冠词 a', visual: 'book' }
+  ], '2026-12-04');
+  check('练习纸用示意图替换图注占位', (iconPaper.match(/class="picon"/g) || []).length === 2 &&
+    iconPaper.indexOf('<svg') >= 0 && iconPaper.indexOf('（橡皮图）') < 0 && iconPaper.indexOf('（书图）') < 0);
   check('练习纸不含红叉分数', paper.indexOf('扣分') < 0 && paper.indexOf('分数') < 0);
   click({ 'data-action': 'nav', 'data-view': 'home' });
   check('首页不再放生成练习纸入口', els.main.innerHTML.indexOf('open-sheet') < 0);
