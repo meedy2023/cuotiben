@@ -45,8 +45,9 @@
     return s;
   }
 
-  state = load();
-  if (!state || state.version !== 1 || !state.skills) { state = initState(); save(); }
+  /* 每次启动都重新初始化：退出后再次进入等价于全新开始，不保留上次进度与错题 */
+  state = initState();
+  save();
 
   /* 分享链接：?sheet=<code> 直接展示纸面，对方无需本地数据 */
   try {

@@ -346,6 +346,25 @@ setTimeout(function () {
       }
     );
   }).then(() => {
+    /* 独立子进程：预置「已掌握、无错题」的旧存档，模拟退出后再次打开程序 */
+    const { execFileSync } = require('child_process');
+    const bootScript = [
+      "const KEY='mistake_mvp_u1_v1';",
+      "const store={}; store[KEY]=JSON.stringify({version:1,view:'data',demoDay:99,mistakes:[],responses:[],skills:{S1:{p:0.9,streak:5,mastered:true,reviewStage:3,dueDay:99,sessions:9}},sessions:[],active:null});",
+      "global.localStorage={getItem:k=>(k in store?store[k]:null),setItem:(k,v)=>{store[k]=String(v)},removeItem:k=>{delete store[k]}};",
+      "const els={};function mk(){return {_attrs:{},textContent:'',innerHTML:'',value:'',files:[],style:{},disabled:false,classList:{toggle(){}},getAttribute(n){return this._attrs[n]===undefined?null:this._attrs[n]},focus(){},addEventListener(){}}};",
+      "global.document={body:{classList:{add(){},remove(){}},appendChild(){},removeChild(){}},getElementById(id){return els[id]||(els[id]=mk())},querySelectorAll(){return []},addEventListener(){},createElement(){return {getContext(){return {drawImage(){}}},toDataURL(){return ''},style:{}}}};",
+      "global.btoa=s=>Buffer.from(s,'binary').toString('base64');global.atob=s=>Buffer.from(s,'base64').toString('binary');",
+      "global.window={confirm:()=>true};global.Image=function(){};global.Blob=function(){};",
+      "global.FileReader=function(){this.readAsText=function(f){setTimeout(()=>{if(this.onload)this.onload({target:{result:f._text}})},0)}};",
+      "global.URL={createObjectURL:()=>'blob:mock',revokeObjectURL(){}};",
+      "require('./data.js');require('./data-io.js');require('./sheet.js');require('./ocr.js');require('./sync.js');require('./app.js');",
+      "const s=JSON.parse(store[KEY]);",
+      "console.log(JSON.stringify({view:s.view,demoDay:s.demoDay,mistakes:s.mistakes.length,mastered:s.skills.S1.mastered,p:s.skills.S1.p}));"
+    ].join('\n');
+    const boot = JSON.parse(execFileSync(process.execPath, ['-e', bootScript], { cwd: __dirname, encoding: 'utf8' }).trim());
+    check('带旧存档重新启动会重置为初始', boot.view === 'home' && boot.demoDay === 0 &&
+      boot.mistakes === 14 && boot.mastered === false && boot.p === 0.20);
     console.log(failures === 0 ? '\nALL CHECKS PASSED' : '\n' + failures + ' CHECK(S) FAILED');
     process.exit(failures === 0 ? 0 : 1);
   });
