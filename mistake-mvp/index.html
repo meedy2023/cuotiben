@@ -1241,7 +1241,9 @@ window.MVP_DATA = (function () {
     var fallback = HINT_BY_KIND[kind] || '';
     var text = String(explain || '').trim();
     var ans = String(answer || '').trim();
-    if (!text || !ans || ans.length <= 2) return fallback;
+    /* 两字母答案（OK/no/to 等）的中文释义本身是合规线索，不该整条丢弃；
+       只有单字母答案（a/an/I）或空文案才回退通用提示 */
+    if (!text || !ans || ans.length <= 1) return fallback;
     var parts = ans.split(/[\s,.'!?]+/).filter(function (w) { return w.length > 1; });
     var forms = [ans].concat(parts).concat(parts.map(function (w) { return w.toLowerCase(); }));
     forms.forEach(function (w) {
