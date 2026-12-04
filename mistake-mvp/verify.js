@@ -134,6 +134,21 @@ check('录入页无照片附件控件与说明', els.main.innerHTML.indexOf('fPh
 check('OCR 模块已加载', !!OCR && typeof OCR.normalizeCandidates === 'function');
 check('提示词含红勾铁律', OCR.SCAN_PROMPT.indexOf('红色长勾') >= 0 && OCR.SCAN_PROMPT.indexOf('一律不报') >= 0);
 check('提示词含反面案例与严格 JSON', OCR.SCAN_PROMPT.indexOf('反面案例') >= 0 && OCR.SCAN_PROMPT.indexOf('只输出 JSON') >= 0);
+check('提示词含无红笔按答案比对给结论的分支', OCR.SCAN_PROMPT.indexOf('情况B 整题没有任何红笔批改') >= 0 &&
+  OCR.SCAN_PROMPT.indexOf('逐字母比对孩子手写') >= 0 && OCR.SCAN_PROMPT.indexOf('answer-compare') >= 0 &&
+  OCR.SCAN_PROMPT.indexOf('"basis":"red-mark 或 answer-compare"') >= 0);
+check('无红笔判错强制低置信且待确认', (function () {
+  var r = OCR.normalizeCandidates([{ child: 'fond', correct: 'find', tag: 'spell.substitution',
+    confidence: 'high', basis: 'answer-compare' }]);
+  return r.length === 1 && r[0].basis === 'answer-compare' && r[0].confidence === 'low' &&
+    r[0].needConfirm === true && r[0].mark.indexOf('无红笔') >= 0;
+})());
+check('有红笔判错保持原置信度', (function () {
+  var r = OCR.normalizeCandidates([{ child: 'fond', correct: 'find', tag: 'spell.substitution',
+    confidence: 'high', basis: 'red-mark', mark: '红圈' }]);
+  return r.length === 1 && r[0].basis === 'red-mark' && r[0].confidence === 'high' &&
+    r[0].needConfirm === false && r[0].mark === '红圈';
+})());
 check('视觉模型优先级沿用实测结论', OCR.VISION_PRIORITY[0] === 'glm-5.3-flash');
 check('JSON 可从包裹文本提取', OCR.extractJSON('好的\n{"errors":[],"skip":"x"}\n完毕').errors.length === 0);
 check('近方形照片不切片', OCR.cutCountFor(1000, 900) === 1);
@@ -173,6 +188,13 @@ check('拍照识别页无本机样本导入按钮与演示文案', els.ocrHost.i
   els.ocrHost.innerHTML.indexOf('data-ocr="offline"') < 0 &&
   els.ocrHost.innerHTML.indexOf('导入本机已识别样本') < 0 &&
   els.ocrHost.innerHTML.indexOf('本机演示') < 0);
+check('拍照页说明含无红笔结论逻辑', els.ocrHost.innerHTML.indexOf('无红笔时按答案比对给结论') >= 0);
+check('核对页显示判定依据且区分两种结论', (function () {
+  OCR.loadOffline();
+  var h = els.ocrResults.innerHTML;
+  return h.indexOf('红笔批改') >= 0 && h.indexOf('无红笔的结论一律待确认') >= 0 &&
+    h.indexOf('红笔：无红笔') < 0;
+})());
 
 /* 核对页 → 勾选确认 → 入库（含重复项跳过）的完整人在回路闭环 */
 const origQSA = global.document.querySelectorAll;

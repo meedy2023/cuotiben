@@ -815,6 +815,7 @@
             page: p.page, prompt: p.prompt, visual: p.visual || '',
             child: p.child, correct: p.correct, tag: p.tag, skill: p.skill,
             confidence: p.confidence || 'medium', needConfirm: !!p.needConfirm,
+            basis: p.basis || 'red-mark',
             mark: p.mark || '', note: p.note || '',
             source: 'ocr', photo: null
           });

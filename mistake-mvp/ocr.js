@@ -27,9 +27,14 @@
   var SCAN_PROMPT = [
     '小学三年级英语作业批改助手（Unit 1 School things & colours）。只输出 JSON，不要解释。',
     '第一步 判定图片：不是孩子手写的英语作业/练习 → {"errors":[],"skip":"原因"}，禁止编造。',
-    '第二步 读红笔（铁律）：红色长勾 ✓ 或弧线 = 写对，一律不报，哪怕字迹看着不规范；',
-    '红叉 X 或红圈圈住某个字母/词 = 写错，才报；红笔写在旁边的订正示范不是孩子的答案；',
-    '-2 / -4 之类扣分数字只用于定位，不要写进输出，也不要用来推断错因。',
+    '第二步 判定对错（分两种情况，每题必须输出 basis 字段）：',
+    '情况A 有红笔批改：红色长勾 ✓ 或弧线 = 写对，一律不报，哪怕字迹看着不规范；',
+    '  红叉 X 或红圈圈住某个字母/词 = 写错，才报；basis="red-mark"，mark 填实际红笔标记；',
+    '  红笔写在旁边的订正示范不是孩子的答案；-2 / -4 之类扣分数字只用于定位，不要写进输出，也不要用来推断错因。',
+    '情况B 整题没有任何红笔批改：改用答案比对给结论——按印刷题干、配图物品与中文释义推出本单元标准答案，',
+    '  逐字母比对孩子手写，只有明确写错才报；basis="answer-compare"，mark 填"无红笔·答案比对"；',
+    '  写得潦草但字母齐全且正确的不报；问答/造句等没有唯一答案的题不报；手写无法辨认的不报并在 skip 说明；',
+    '  这类结论 confidence 一律填 low、needConfirm 填 true，绝不能给 high，也不自动入库。',
     '第三步 取正确答案（防串词、防把错拼当正确形式）：',
     '- 先照抄印刷题干（含图片物品与中文释义）到 prompt；child 逐字母还原孩子手写原样，保留连写、漏撇号、大小写。',
     '- correct 必须是教材里的正确形式，绝不能填 child，也不能填形近词或别的题的答案。',
@@ -43,7 +48,9 @@
     '- "f_nd" 里孩子填 o 被红圈 → child="fond", correct="find", tag="spell.omission"。',
     '- "This is my penellcase." 被叉 → correct="pencil case"（两个词中间要空格）。',
     '- "Issit a pencil?" 被叉 → correct="Is it a pencil?", tag="mechanics.spacing"。',
-    '输出格式：{"errors":[{"page":"第2页 4(1)","prompt":"印刷题干","child":"孩子原样","correct":"正确形式","tag":"标签","confidence":"high","note":"一句话"}]}'
+    '- 没有红笔时 "ruler" 写得潦草但字母齐全 → 不报，不能靠答案比对判成错；没有唯一答案的造句题也不报。',
+    '- 没有红笔时 "I have a pencil." 与图中铅笔一致 → 不报，不要为了凑错题而报。',
+    '输出格式：{"errors":[{"page":"第2页 4(1)","prompt":"印刷题干","child":"孩子原样","correct":"正确形式","tag":"标签","confidence":"high","basis":"red-mark 或 answer-compare","mark":"红笔标记或 无红笔·答案比对","needConfirm":false,"note":"一句话"}]}'
   ].join('\n');
 
   var TAG_IDS = D.ERROR_TAGS.map(function (t) { return t.id; });
@@ -84,6 +91,7 @@
      AI 常在 note 里推对了、结构化字段却填了孩子错拼，这里用词表锚点兜底。 */
   function reconcile(it) {
     var marks = [];
+    var basis = String(it.basis || '').trim() === 'answer-compare' ? 'answer-compare' : 'red-mark';
     var child = String(it.child || '').trim();
     var correct = String(it.correct || '').trim();
     var note = String(it.note || '').trim();
@@ -124,6 +132,15 @@
     it.note = note.slice(0, 100);
     it.tag = it.tag;
     it.skill = TAG_SKILL[it.tag];
+    it.basis = basis;
+    /* 无红笔、按答案比对得出的结论：一律降级为 low + 待确认，绝不自动入库。
+       有红笔仍按原置信度走，保持既有链路不变。 */
+    if (basis === 'answer-compare') {
+      it.confidence = 'low';
+      it.needConfirm = true;
+      if (!it.mark || it.mark.indexOf('无红笔') < 0) it.mark = '无红笔·答案比对';
+      marks.push('无红笔按答案比对');
+    }
     it._fixed = marks.join('+');
     it.needConfirm = it.needConfirm || it.confidence !== 'high' ||
       marks.some(function (x) { return x.indexOf('待确认') >= 0 || x.indexOf('清除') >= 0; });
@@ -150,6 +167,7 @@
         correct: correct,
         tag: String(x.tag || '').trim(),
         confidence: conf,
+        basis: String(x.basis || '').trim(),
         needConfirm: !!x.needConfirm,
         mark: String(x.mark || '').trim().slice(0, 24),
         note: String(x.note || '').trim()
@@ -359,7 +377,7 @@
     box.style.display = 'block';
     var need = PENDING.filter(function (p) { return p.needConfirm; }).length;
     box.innerHTML = '<h3>核对识别结果</h3>' +
-      '<p class="small muted">勾选加入，取消跳过，内容不可改。' +
+      '<p class="small muted">勾选加入，取消跳过，内容不可改。无红笔的结论一律待确认。' +
       (need ? '<b>' + need + ' 条待确认</b>，请对照原图。' : '') + '</p>' +
       PENDING.map(function (p, i) {
         var t = D.tagById(p.tag);
@@ -367,8 +385,10 @@
           '<input type="checkbox" class="ocr-pick" data-i="' + i + '" checked>' +
           '<div class="ocr-body"><b>' + esc(p.page) + ' · ' + esc(p.prompt) + '</b>' +
           '<div class="line">写成「' + esc(p.child) + '」，应为「' + esc(p.correct) + '」' +
-          (p.mark ? ' · 红笔：' + esc(p.mark) : '') + '</div>' +
+          (p.mark ? ' · ' + esc(p.mark) : '') + '</div>' +
           '<div class="line"><span class="pill">' + esc(t ? t.name : p.tag) + '</span> ' +
+          '<span class="tiny ' + (p.basis === 'answer-compare' ? 'ocr-warn' : 'muted') + '">' +
+          (p.basis === 'answer-compare' ? '无红笔·按答案比对' : '红笔批改') + '</span> ' +
           '<span class="tiny muted">置信度 ' + esc(p.confidence) + '</span>' +
           (p.needConfirm ? ' <span class="tiny ocr-warn">待确认</span>' : '') +
           (p._fixed ? ' <span class="tiny muted">已自动校正：' + esc(p._fixed) + '</span>' : '') + '</div>' +
@@ -383,7 +403,7 @@
     if (!hostEl) return;
     hostEl.innerHTML =
       '<div class="card"><h3>拍照切题</h3>' +
-      '<p class="small muted">整页作业自动切片后逐题识别。<b>红色长勾一律不收</b>，只有红叉或红圈算错题。</p>' +
+      '<p class="small muted">整页作业自动切片后逐题识别。<b>红色长勾一律不收</b>，红叉/红圈算错；无红笔时按答案比对给结论，一律需家长确认。</p>' +
       '<input type="file" id="ocrFile" accept="image/*" multiple style="display:none">' +
       '<div class="btn-row"><button class="btn" data-ocr="choose">选择作业照片</button>' +
       '<button class="btn btn-primary" data-ocr="scan" id="ocrScan" disabled>开始 AI 识别</button>' +
