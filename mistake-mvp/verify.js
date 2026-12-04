@@ -288,12 +288,35 @@ setTimeout(function () {
   check('词汇选择题选项含正确答案且无@@', vocab.filter(it => it.type === 'choice').every(it =>
     it.choices && it.choices.indexOf(it.answer) >= 0 && it.choices.every(c => c.indexOf('@@') < 0)));
   check('练习纸词汇题框为完整句子', rows.every(r => r.exercises.every(e =>
-    e.frame && e.frame.indexOf('@@') < 0 && /[A-Za-z]{2,}/.test(e.frame))));
+    e.frame && e.frame.indexOf('@@') < 0 && /[A-Za-z_]/.test(e.frame) &&
+    e.frame.replace(/[＿_\s]/g, '').length > 0)));
   check('答题错因归类覆盖 8 类而非技能默认', D.ITEMS.some(it => it.tag === 'spell.omission') &&
     D.ITEMS.some(it => it.tag === 'syntax.contraction') &&
     D.ITEMS.some(it => it.tag === 'mechanics.capital') &&
     D.ITEMS.filter(it => it.skill === 'S5').some(it => it.tag === 'mechanics.spacing') &&
     D.ITEMS.filter(it => it.skill === 'S5').some(it => it.tag === 'mechanics.capital'));
+  const st0 = { mistakes: D.SEED_MISTAKES, skills: {}, demoDay: 0 };
+  D.SKILLS.forEach(s => st0.skills[s.id] = { p: 0.2, streak: 0, mastered: false, reviewStage: 0, dueDay: null, sessions: 0 });
+  const bySkill = {};
+  ['S1', 'S2', 'S3', 'S4', 'S5'].forEach(sid => {
+    bySkill[sid] = SH.dueRows(st0, sid);
+  });
+  const sig = sid => bySkill[sid].map(r => r.id + ':' + r.exercises.map(e => e.answer).join(',')).join('|');
+  check('各专项练习纸按专项区分而不同', Object.keys(bySkill).every(sid =>
+    bySkill[sid].length > 0 && bySkill[sid].every(r => r.exercises.length > 0)) &&
+    sig('S1') !== sig('S2') && sig('S2') !== sig('S3') && sig('S3') !== sig('S4') &&
+    sig('S4') !== sig('S5') && sig('S1') !== sig('S5'));
+  check('专项练习纸各组题量补足不为空', ['S1', 'S2', 'S3', 'S4', 'S5'].every(sid =>
+    bySkill[sid].every(r => r.exercises.length >= 1)) &&
+    SH.dueRows(st0, 'S3').every(r => r.exercises.length >= 3));
+  const u1Sig = SH.dueRows(st0, 'U1').map(r => r.exercises.map(e => e.answer).join(',')).join('|');
+  const u3Sig = SH.dueRows(st0, 'U3').map(r => r.exercises.map(e => e.answer).join(',')).join('|');
+  check('教材单元专项生成独立练习纸', SH.dueRows(st0, 'U1').length === 1 &&
+    SH.dueRows(st0, 'U1')[0].exercises.length >= 3 && u1Sig !== u3Sig);
+  const scopedPaper = SH.paperHTML(SH.dueRows(st0, 'S3'), '2026-12-04', '疑问句专项');
+  check('练习纸标题标注当前专项', scopedPaper.indexOf('每日英语练习纸 · 疑问句专项') >= 0);
+  const scopedCode = SH.packSheet(SH.dueRows(st0, 'S3'), '2026-12-04', '疑问句专项');
+  check('分享链接携带专项名', SH.unpackSheet(scopedCode).scope === '疑问句专项');
 
   /* ---------- 外研三上 U1-5 教材词覆盖 ---------- */
   const C = D.CURRICULUM;

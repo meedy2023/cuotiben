@@ -525,8 +525,8 @@
   }
 
   function viewSheet() {
-    var d = sheetData || { date: todayStr(), rows: SH.dueRows(state) };
-    var code = SH.packSheet(d.rows, d.date);
+    var d = sheetData || { date: todayStr(), rows: SH.dueRows(state), scope: '今日综合' };
+    var code = SH.packSheet(d.rows, d.date, d.scope);
     var share = window.location && window.location.href ? window.location.href.split('?')[0] + '?sheet=' + code : '';
     var bar = '<div class="sheetbar noprint">' +
       '<div><div class="sb-title">四线三格练习纸</div><div class="sb-tip">可直接打印 A4，或复制链接发给家人</div></div>' +
@@ -535,7 +535,7 @@
       '<button class="btn" data-action="sheet-share">复制链接</button>' +
       '<button class="btn" data-action="sheet-back">返回应用</button>' +
       '</div></div>';
-    var paper = SH.paperHTML(d.rows, d.date) +
+    var paper = SH.paperHTML(d.rows, d.date, d.scope) +
       '<div class="sheetmodal" id="sheetModal"><div class="sm-box">' +
       '<div class="sm-title">分享链接</div>' +
       '<textarea id="shareText" rows="4" readonly>' + esc(share) + '</textarea>' +
@@ -552,8 +552,12 @@
   }
 
   function openSheet() {
-    sheetData = { date: todayStr(), rows: SH.dueRows(state) };
-    if (!sheetData.rows.length) { setMsg('今天没有待练技能，先去练一题再生成练习纸。'); return; }
+    /* 从哪个专项练一练进来，就生成哪个专项的练习纸 */
+    var skillId = (state.view === 'practice' && state.active) ? state.active.skillId : null;
+    var skill = skillId ? D.skillById(skillId) : null;
+    var rows = SH.dueRows(state, skillId);
+    if (!rows.length) { setMsg('这个专项暂时没有可生成的练习题。'); return; }
+    sheetData = { date: todayStr(), rows: rows, scope: skill ? skill.name : '今日综合' };
     sheetBackView = (state.view === 'practice' && state.active) ? 'practice' : 'home';
     state.view = 'sheet'; save(); render();
   }

@@ -122,9 +122,17 @@
       var key = String(it.answer || '').toLowerCase();
       if (!seen[key]) { seen[key] = true; unique.push(it); }
     });
-    /* 教材词题优先（覆盖 U1-5 必掌握词），老题作为补充 */
+    /* 教材词题优先（覆盖 U1-5 必掌握词）；不足 3 道时用老题补足，
+       避免冠词这类答案高度重合的专项只剩 1 题 */
     var vocab = unique.filter(function (it) { return it.fromVocab; });
-    var base = vocab.length ? vocab : unique;
+    var base = vocab.slice();
+    if (base.length < 3) {
+      unique.forEach(function (it) {
+        if (base.length >= 3) return;
+        if (base.indexOf(it) < 0) base.push(it);
+      });
+    }
+    if (!base.length) base = unique;
     /* 按天轮转起点，让不同日子练到不同单词，逐步覆盖全部教材词 */
     var start = base.length ? ((offset || 0) % base.length + base.length) % base.length : 0;
     var picked = [];
@@ -173,14 +181,45 @@
     return svg ? '<span class="picon">' + svg + '</span>' : '';
   }
 
-  /* 按错因体系逐类生成专项：8 类错因各有练习，有错题的排前面 */
-  function dueRows(state) {
+  /* 按错因体系逐类生成专项：8 类错因各有练习，有错题的排前面。
+     skillId 传入时只生成该专项对应的错因（如 S1→拼写、S3→冠词），实现各专项练习纸不同。 */
+  function dueRows(state, skillId) {
     var mistakes = state.mistakes || [];
     var counts = {};
     mistakes.forEach(function (m) { if (m.tag) counts[m.tag] = (counts[m.tag] || 0) + 1; });
-    return D.ERROR_TAGS.filter(function (t) {
-      return !!(D.itemsByTag && D.itemsByTag(t.id).length);
-    }).sort(function (a, b) {
+    var onlyTags = skillId ? D.ERROR_TAGS.filter(function (t) {
+      return t.skill === skillId || (D.itemsByTag(t.id) || []).some(function (it) { return it.skill === skillId; });
+    }).map(function (t) { return t.id; }) : null;
+    var bank = D.ERROR_TAGS.filter(function (t) {
+      return !!(D.itemsByTag && D.itemsByTag(t.id).length) &&
+        (!onlyTags || onlyTags.indexOf(t.id) >= 0);
+    });
+    /* 教材单元专项：该单元的词直接作为一组练习，不套用 S1-S5 错因 */
+    if (skillId && /^U[1-5]$/.test(skillId)) {
+      var unitItems = (D.ITEMS || []).filter(function (it) { return it.skill === skillId; });
+      var seenAns = {}, uniq = [];
+      unitItems.forEach(function (it) {
+        var k = String(it.answer || '').toLowerCase();
+        if (!seenAns[k]) { seenAns[k] = true; uniq.push(it); }
+      });
+      var off = (state.demoDay || 0) % Math.max(1, uniq.length);
+      var picks = [];
+      for (var u = 0; u < Math.min(6, uniq.length); u++) picks.push(uniq[(off + u) % uniq.length]);
+      var us = D.skillById(skillId) || {};
+      return [{
+        id: skillId, name: us.name || skillId, answer: '', word: '', visual: '',
+        focus: us.desc || '', kind: 'spell', kindName: (us.name || '教材') + '专项',
+        exercises: picks.map(function (it) {
+          return {
+            frame: it.frame || maskAnswer(it.answer),
+            answer: it.answer || '',
+            visual: it.visual || '',
+            hint: paperHint(it.explain, it.answer, 'spell')
+          };
+        })
+      }];
+    }
+    return bank.sort(function (a, b) {
       return (counts[b.id] || 0) - (counts[a.id] || 0) || a.skill.localeCompare(b.skill);
     }).map(function (t) {
       var cfg = KIND_BY_TAG[t.id] || { kind: 'copy', name: t.name };
@@ -203,8 +242,8 @@
     });
   }
 
-  function packSheet(rows, date) {
-    var raw = JSON.stringify({ d: date || '', r: rows.map(function (r) {
+  function packSheet(rows, date, scope) {
+    var raw = JSON.stringify({ d: date || '', s: scope || '', r: rows.map(function (r) {
       return [r.id, r.name, r.answer, r.word, r.focus, r.visual || '',
         r.kind || '', r.kindName || '', r.exercises || []];
     }) });
@@ -216,6 +255,7 @@
       var o = JSON.parse(b64decode(code));
       return {
         date: o.d || '',
+        scope: o.s || '',
         rows: (o.r || []).map(function (r) {
           return { id: r[0], name: r[1], answer: r[2], word: r[3] || '',
             focus: r[4] || '', visual: r[5] || '',
@@ -236,8 +276,9 @@
   }
 
   /* 四线三格：题干按专项题型呈现，格内全部留白，不显示答案 */
-  function paperHTML(rows, date) {
-    var html = '<div class="shead"><h2>每日英语练习纸</h2>' +
+  function paperHTML(rows, date, scope) {
+    var html = '<div class="shead"><h2>每日英语练习纸' +
+      (scope ? ' · ' + esc(scope) : '') + '</h2>' +
       '<div class="sd">日期：' + esc(date) + '　姓名：＿＿＿＿　照题写一遍</div></div>';
     rows.forEach(function (r, i) {
       html += '<div class="grp"><div class="ghint">' +
