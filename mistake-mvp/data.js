@@ -6,8 +6,8 @@ window.MVP_DATA = (function () {
     id: 'u1',
     title: 'Unit 1 · School things & colours',
     subtitle: '文具、颜色与问答（复习单元）',
-    source: '种子错题来自 2026-12-03 提供的两页英语作业照片，经视觉识别 + 红笔语义复核',
-    seedNote: '参考语文生字拍照识错方案重新识别：红勾一律不收、红叉/红圈才收；confidence 为 medium/low 的条目标了 needConfirm，须家长在核对页确认。',
+    source: '两页作业照片识别复核',
+    seedNote: '红勾不收、红叉/红圈才收；低置信条目需家长确认。',
     sessionSize: 4,
     masteryP: 0.85,
     masteryStreak: 2
