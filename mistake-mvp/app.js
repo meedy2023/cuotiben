@@ -437,8 +437,7 @@
     }).join('');
 
     var html = '<div class="card"><h2>录入一条错题</h2>' +
-      '<p class="small muted">手动填写这一条错题。选好错因标签后，系统会自动匹配技能节点；' +
-      '拍照切题请到独立的「拍照识别」页。</p>' +
+      '<p class="small muted">手动填写这一条错题。选好错因标签后，系统会自动匹配技能节点。</p>' +
       '<div class="grid-2">' +
       '<div class="field"><label>题目</label><input type="text" id="fPrompt" placeholder="例如：Is it ______ pencil?"></div>' +
       '<div class="field"><label>页码 / 位置</label><input type="text" id="fPage" placeholder="例如：第2页 3(2)"></div>' +
@@ -449,7 +448,6 @@
       '</div>' +
       '<div class="field"><label>附上作业照片（可选，仅随本条错题保存在本机）</label><input type="file" id="fPhoto" accept="image/*"></div>' +
       '<div class="btn-row"><button class="btn btn-primary" data-action="add-mistake">加入错题库</button>' +
-      '<button class="btn" data-action="nav" data-view="ocr">去拍照识别</button>' +
       '<button class="btn" data-action="import-seed">重新导入样例错题</button></div>' +
       '<p class="form-msg" id="msg"></p></div>';
 

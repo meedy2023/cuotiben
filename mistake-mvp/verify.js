@@ -158,8 +158,9 @@ check('种子含重新识别的元音错',
   D.SEED_MISTAKES.some(m => m.child === 'fond' && m.correct === 'find') &&
   D.SEED_MISTAKES.some(m => m.child === 'thire' && m.correct === 'there'));
 check('无错题技能仍保留在知识图谱', D.SKILLS.some(s => !D.SEED_MISTAKES.some(m => m.skill === s.id)));
-check('录入页单独成页且不含 OCR 容器', els.main.innerHTML.indexOf('已录入') >= 0 &&
-  els.main.innerHTML.indexOf('ocrHost') < 0 && els.main.innerHTML.indexOf('去拍照识别') >= 0);
+check('录入页单独成页且不含拍照识别功能', els.main.innerHTML.indexOf('已录入') >= 0 &&
+  els.main.innerHTML.indexOf('ocrHost') < 0 && els.main.innerHTML.indexOf('去拍照识别') < 0 &&
+  els.main.innerHTML.indexOf('data-view="ocr"') < 0 && els.main.innerHTML.indexOf('拍照切题') < 0);
 click({ 'data-action': 'nav', 'data-view': 'ocr' });
 check('拍照识别独立页含 OCR 容器', st().view === 'ocr' && els.main.innerHTML.indexOf('ocrHost') >= 0);
 
