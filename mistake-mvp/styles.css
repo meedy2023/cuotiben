@@ -49,8 +49,10 @@ body {
   border: 1px solid transparent; background: transparent; color: var(--muted);
   padding: 8px 14px; border-radius: 999px; font-size: 14px; cursor: pointer;
   font-family: inherit;
+  transition: background .15s, color .15s, border-color .15s, transform .08s;
 }
-.nav-btn:hover { background: var(--surface-2); }
+.nav-btn:hover { background: var(--surface-2); color: var(--text); }
+.nav-btn:active { transform: translateY(1px); }
 .nav-btn.active { background: var(--teal-soft); color: var(--teal); border-color: var(--teal); }
 .badge {
   font-size: 12px; color: var(--muted); background: var(--surface-2);
@@ -72,16 +74,25 @@ p { margin: 0 0 12px; }
 .card.soft { background: var(--surface-2); }
 
 .btn {
-  font-family: inherit; font-size: 15px; cursor: pointer;
+  font-family: inherit; font-size: 15px; cursor: pointer; line-height: 1.4;
   border: 1px solid var(--line); background: var(--surface); color: var(--text);
-  padding: 10px 18px; border-radius: 10px;
+  padding: 10px 18px; border-radius: 10px; min-height: 42px;
+  transition: background .15s, border-color .15s, color .15s, transform .08s;
 }
-.btn:hover { border-color: var(--muted); }
-.btn-primary { background: var(--teal); color: #fff; border-color: var(--teal); font-size: 17px; padding: 12px 24px; }
-.btn-primary:hover { background: #085041; }
-.btn-quiet { background: transparent; border-color: transparent; color: var(--blue); padding: 6px 8px; }
+.btn:hover { border-color: var(--muted); background: var(--surface-2); }
+.btn:active { transform: translateY(1px); }
+.btn:focus-visible, .nav-btn:focus-visible, .file-btn:focus-visible, .choice:focus-visible {
+  outline: 3px solid var(--blue); outline-offset: 2px;
+}
+.btn-primary { background: var(--teal); color: #fff; border-color: var(--teal); font-size: 16px; padding: 12px 24px; min-height: 46px; }
+.btn-primary:hover { background: #085041; border-color: #085041; }
+.btn-quiet { background: transparent; border-color: transparent; color: var(--blue); padding: 8px 10px; min-height: 36px; }
+.btn-quiet:hover { background: var(--blue-soft); border-color: transparent; }
 .btn-danger { color: var(--amber); }
-.btn:disabled { opacity: .45; cursor: default; }
+.btn-danger:hover { background: var(--amber-soft); border-color: var(--amber); }
+.btn:disabled, .btn-primary:disabled { opacity: .45; cursor: not-allowed; transform: none; }
+.btn:disabled:hover, .btn-primary:disabled:hover { background: var(--surface); border-color: var(--line); }
+.btn-primary:disabled:hover { background: var(--teal); border-color: var(--teal); }
 .btn-row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-top: 14px; }
 
 .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; }
@@ -123,8 +134,10 @@ p { margin: 0 0 12px; }
   font-family: Georgia, "Times New Roman", serif; font-size: 20px; text-align: left;
   padding: 12px 18px; border-radius: 10px; border: 1px solid var(--line);
   background: var(--surface); color: var(--text); cursor: pointer;
+  transition: background .15s, border-color .15s, transform .08s;
 }
 .choice:hover { border-color: var(--blue); background: var(--blue-soft); }
+.choice:active { transform: translateY(1px); }
 .choice.selected { border-color: var(--teal); background: var(--teal-soft); }
 
 .lined {
@@ -220,17 +233,19 @@ input[type="file"] { font-size: 13px; }
 .ocr-body b { font-weight: 500; }
 .ocr-body .line { font-size: 13px; color: var(--muted); margin-top: 2px; }
 .ocr-warn { color: var(--amber); font-weight: 500; }
-.btn:disabled, .btn-primary:disabled { opacity: .48; cursor: not-allowed; }
 #ocrStatus { min-height: 20px; }
 #ocrStatus .ok { color: var(--teal); }
 #ocrStatus .ocr-warn { color: var(--amber); }
 
 /* ---------- 数据备份 ---------- */
 .file-btn {
-  display: inline-block; font-size: 15px; cursor: pointer;
+  display: inline-block; font-size: 15px; cursor: pointer; line-height: 1.4;
   border: 1px solid var(--line); background: var(--surface); color: var(--text);
-  padding: 10px 18px; border-radius: 10px;
+  padding: 10px 18px; border-radius: 10px; min-height: 42px;
+  transition: background .15s, border-color .15s, transform .08s;
 }
+.file-btn:hover { border-color: var(--muted); background: var(--surface-2); }
+.file-btn:active { transform: translateY(1px); }
 .file-btn input { display: none; }
 
 /* ---------- 四线三格练习纸 ---------- */

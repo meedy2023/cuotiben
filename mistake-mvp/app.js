@@ -410,18 +410,18 @@
       hints += '<div class="hint-item"><span class="num">' + (i + 1) + '</span><span>' + esc(item.hints[i]) + '</span></div>';
     }
     html += '<div class="hints">' +
-      (cur.revealed < 5 && !ses.feedback ? '<button class="btn btn-quiet" data-action="hint">需要一点帮助？' +
-        (cur.revealed ? '（已给 ' + cur.revealed + ' 级）' : '') + '</button>' : '') + hints + '</div>';
+      (cur.revealed < 5 && !ses.feedback ? '<button class="btn btn-quiet" data-action="hint">提示' +
+        (cur.revealed ? '（' + cur.revealed + '/5）' : '') + '</button>' : '') + hints + '</div>';
     html += '</div>';
 
     if (ses.feedback) {
       html += '<div class="feedback' + (ses.feedback.ok ? '' : ' retry') + '">' +
         '<span class="lead">' + esc(ses.feedback.lead) + '</span>' + esc(ses.feedback.text) + '</div>' +
         '<div class="submit-row"><button class="btn btn-primary" data-action="next">下一题</button>' +
-        '<button class="btn" data-action="quit">先休息一下</button></div>';
+        '<button class="btn" data-action="quit">退出练习</button></div>';
     } else {
-      html += '<div class="submit-row"><button class="btn btn-primary" data-action="submit">我写好了</button>' +
-        '<button class="btn" data-action="quit">先休息一下</button></div>';
+      html += '<div class="submit-row"><button class="btn btn-primary" data-action="submit">提交答案</button>' +
+        '<button class="btn" data-action="quit">退出练习</button></div>';
     }
     html += '<p class="form-msg" id="msg"></p></div>';
     return html;
@@ -447,7 +447,7 @@
       '</div>' +
       '<div class="field"><label>附上作业照片（可选，仅随本条错题保存在本机）</label><input type="file" id="fPhoto" accept="image/*"></div>' +
       '<div class="btn-row"><button class="btn btn-primary" data-action="add-mistake">加入错题库</button>' +
-      '<button class="btn" data-action="import-seed">重新导入样例错题</button></div>' +
+      '<button class="btn" data-action="import-seed">导入样例</button></div>' +
       '<p class="form-msg" id="msg"></p></div>';
 
     html += '<div class="card"><h3>已录入 ' + state.mistakes.length + ' 条</h3>';
@@ -534,7 +534,7 @@
       '<div><div class="sb-title">四线三格练习纸</div><div class="sb-tip">可直接打印 A4，或复制链接发给家人</div></div>' +
       '<div class="sb-acts">' +
       '<button class="btn" data-action="sheet-print">打印 / 保存 PDF</button>' +
-      '<button class="btn" data-action="sheet-share">复制分享链接</button>' +
+      '<button class="btn" data-action="sheet-share">复制链接</button>' +
       '<button class="btn" data-action="sheet-back">返回应用</button>' +
       '</div></div>';
     var paper = SH.paperHTML(d.rows, d.date) +

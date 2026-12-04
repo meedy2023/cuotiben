@@ -376,7 +376,7 @@
           '</div></label>';
       }).join('') +
       '<div class="btn-row" style="margin-top:12px"><button class="btn btn-primary" data-ocr="confirm">加入错题库</button>' +
-      '<button class="btn" data-ocr="clear">清空本次结果</button></div>';
+      '<button class="btn" data-ocr="clear">清空结果</button></div>';
   }
 
   function render() {
