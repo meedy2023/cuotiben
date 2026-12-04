@@ -287,14 +287,18 @@ body.sheetmode .topbar { display: none; }
 #sheet .ex .exhint { color: #888; font-size: 9.5pt; margin-left: 6px; }
 #sheet .ex .picon { width: 30px; height: 30px; }
 #sheet .ex .picon svg { width: 26px; height: 26px; }
+/* 四线三格：四条等距横线、三个等高的格；用百分比定位，窄屏缩放后仍等距；格内不显示答案 */
 .fourline {
   height: 18mm; position: relative; margin-bottom: 3mm;
-  background: repeating-linear-gradient(to bottom,
-    transparent 0, transparent 5.6mm, #9AA0A6 5.6mm, #9AA0A6 5.8mm,
-    transparent 5.8mm, transparent 6mm, #C7CBD1 6mm, #C7CBD1 6.15mm);
-  border-top: 1px solid #9AA0A6; border-bottom: 1px solid #9AA0A6;
+  background: linear-gradient(to bottom,
+    #9AA0A6 0, #9AA0A6 1.5px,
+    transparent 1.5px, transparent 33.333%,
+    #9AA0A6 33.333%, #9AA0A6 calc(33.333% + 1.5px),
+    transparent calc(33.333% + 1.5px), transparent 66.667%,
+    #9AA0A6 66.667%, #9AA0A6 calc(66.667% + 1.5px),
+    transparent calc(66.667% + 1.5px), transparent calc(100% - 1.5px),
+    #9AA0A6 calc(100% - 1.5px), #9AA0A6 100%);
 }
-.fourline .trace { position: absolute; left: 12px; top: 4.5mm; font-size: 15pt; color: #CBCBCB; line-height: 1; }
 .sheetbar { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
   max-width: 210mm; margin: 0 auto 12px; padding: 10px 14px; background: #fff; border: 1px solid var(--line);
   border-radius: 12px; font-size: 13px; box-sizing: border-box; }

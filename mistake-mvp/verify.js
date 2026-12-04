@@ -245,7 +245,9 @@ setTimeout(function () {
   check('专项小题含句型框与答案', rows.every(r => r.exercises.every(e => e.frame && e.answer)));
   check('题型与分享链接一致保留', unpacked.rows.every(r => r.kind && r.exercises && r.exercises.length > 0));
   const paper = SH.paperHTML(rows, '2026-12-03');
-  check('纸面含四线三格与描红', paper.indexOf('fourline') >= 0 && paper.indexOf('class="trace"') >= 0);
+  check('纸面四线三格留白且不含答案描红', paper.indexOf('fourline') >= 0 &&
+    paper.indexOf('class="trace"') < 0 && (paper.match(/class="fourline"/g) || []).length >= 3 &&
+    rows.every(r => r.exercises.every(e => paper.indexOf('>' + e.answer + '<') < 0)));
   check('纸面渲染题型标签与专项小题', paper.indexOf('class="kindtag"') >= 0 &&
     paper.indexOf('class="exblank"') >= 0 && (paper.match(/class="ex"/g) || []).length > 1);
   const iconPaper = SH.paperHTML([
