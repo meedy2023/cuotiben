@@ -230,6 +230,10 @@ setTimeout(function () {
   click({ 'data-action': 'nav', 'data-view': 'home' });
   check('首页不再放生成练习纸入口', els.main.innerHTML.indexOf('open-sheet') < 0);
   click({ 'data-action': 'start' });
+  check('练一练答题页含返回首页按钮', st().view === 'practice' && els.main.innerHTML.indexOf('data-action="practice-back"') >= 0);
+  click({ 'data-action': 'practice-back' });
+  check('练一练返回按钮回到首页', st().view === 'home' && !st().active);
+  click({ 'data-action': 'start' });
   check('练一练答题页含生成练习纸入口', st().view === 'practice' && els.main.innerHTML.indexOf('open-sheet') >= 0);
   click({ 'data-action': 'open-sheet' });
   check('练习纸视图可打开', st().view === 'sheet' && els.paperHost.innerHTML.indexOf('四线三格练习纸') >= 0);

@@ -384,7 +384,9 @@
     var progress = Math.round(((ses.idx + 1) / Math.max(ses.queue.length, 1)) * 100);
     var html = '';
 
-    html += '<div class="session-head"><span class="pill info">' + esc(skill.name) + '</span>' +
+    html += '<div class="session-head">' +
+      '<button class="btn btn-quiet" data-action="practice-back">← 返回首页</button>' +
+      '<span class="pill info">' + esc(skill.name) + '</span>' +
       '<span class="step">第 ' + step + ' / ' + ses.queue.length + ' 题' +
       (ses.isReview ? ' · 复习' : '') + '</span>' +
       (item.transfer ? '<span class="pill">迁移题</span>' : '') +
@@ -724,8 +726,10 @@
       case 'submit': submitAnswer(); break;
       case 'next': nextItem(); break;
       case 'quit':
-        if (state.active) { state.active = null; state.view = 'home'; save(); render(); }
-        break;
+      case 'practice-back':
+        state.active = null;
+        state.view = 'home';
+        save(); render(); break;
       case 'add-mistake': addMistake(); break;
       case 'delete-mistake':
         state.mistakes = state.mistakes.filter(function (m) { return m.id !== el.getAttribute('data-id'); });
