@@ -4,11 +4,11 @@
 
   var D = window.MVP_DATA;
 
-  /* 选题轮换种子：优先用当天日期 daySeed（每天自动换题），
+  /* 选题轮换种子：由「换一批」按钮驱动（paperBatch 递增），
      旧存档没有该字段时回退到 demoDay，保证兼容。 */
   function rotSeed(state) {
-    return (state && typeof state.daySeed === 'number' && state.daySeed > 0)
-      ? state.daySeed : ((state && state.demoDay) || 0);
+    return (state && typeof state.paperBatch === 'number')
+      ? state.paperBatch : ((state && state.demoDay) || 0);
   }
 
   /* 题型：优先由错题的错因标签决定，回退到技能默认题型 */

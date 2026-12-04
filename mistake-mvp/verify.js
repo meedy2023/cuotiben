@@ -351,9 +351,9 @@ setTimeout(function () {
     D.ITEMS.some(it => it.fromVocab && it.tag === t)));
   check('五个单元词都进入题库', C.units.every(u =>
     D.ITEMS_BY_UNIT(u.id).length >= u.words.length));
-  const rotatedA = SH.dueRows(Object.assign({}, st(), { daySeed: 20261204 }));
-  const rotatedB = SH.dueRows(Object.assign({}, st(), { daySeed: 20261205 }));
-  check('练习纸按天轮换覆盖不同教材词', JSON.stringify(rotatedA[0].exercises) !== JSON.stringify(rotatedB[0].exercises));
+  const rotatedA = SH.dueRows(Object.assign({}, st(), { paperBatch: 0 }));
+  const rotatedB = SH.dueRows(Object.assign({}, st(), { paperBatch: 1 }));
+  check('换一批可覆盖不同教材词', JSON.stringify(rotatedA[0].exercises) !== JSON.stringify(rotatedB[0].exercises));
   check('专项小题含句型框与答案', rows.every(r => r.exercises.every(e => e.frame && e.answer)));
   check('题型与分享链接一致保留', unpacked.rows.every(r => r.kind && r.exercises && r.exercises.length > 0));
   const paper = SH.paperHTML(rows, '2026-12-03');
@@ -447,6 +447,12 @@ setTimeout(function () {
   check('练一练答题页含生成练习纸入口', st().view === 'practice' && els.main.innerHTML.indexOf('open-sheet') >= 0);
   click({ 'data-action': 'open-sheet' });
   check('练习纸视图可打开', st().view === 'sheet' && els.paperHost.innerHTML.indexOf('四线三格练习纸') >= 0);
+  check('练习纸工具栏含换一批按钮', els.paperHost.innerHTML.indexOf('sheet-refresh') >= 0);
+  const batchBefore = st().paperBatch;
+  const paperBefore = els.paperHost.innerHTML;
+  click({ 'data-action': 'sheet-refresh' });
+  check('换一批递增批次且仍停在练习纸', st().view === 'sheet' && st().paperBatch === batchBefore + 1);
+  check('换一批后题目内容改变', els.paperHost.innerHTML !== paperBefore);
   click({ 'data-action': 'sheet-back' });
   check('从练习页生成纸后返回练习现场', st().view === 'practice' && !!st().active);
   click({ 'data-action': 'quit' });
@@ -480,7 +486,7 @@ setTimeout(function () {
     const { execFileSync } = require('child_process');
     const bootScript = [
       "const KEY='mistake_mvp_u1_v1';",
-      "const store={}; store[KEY]=JSON.stringify({version:1,view:'data',demoDay:99,mistakes:[],responses:[],skills:{S1:{p:0.9,streak:5,mastered:true,reviewStage:3,dueDay:99,sessions:9}},sessions:[],active:null});",
+      "const store={}; store[KEY]=JSON.stringify({version:1,view:'data',demoDay:99,paperBatch:9,mistakes:[],responses:[],skills:{S1:{p:0.9,streak:5,mastered:true,reviewStage:3,dueDay:99,sessions:9}},sessions:[],active:null});",
       "global.localStorage={getItem:k=>(k in store?store[k]:null),setItem:(k,v)=>{store[k]=String(v)},removeItem:k=>{delete store[k]}};",
       "const els={};function mk(){return {_attrs:{},textContent:'',innerHTML:'',value:'',files:[],style:{},disabled:false,classList:{toggle(){}},getAttribute(n){return this._attrs[n]===undefined?null:this._attrs[n]},focus(){},addEventListener(){}}};",
       "global.document={body:{classList:{add(){},remove(){}},appendChild(){},removeChild(){}},getElementById(id){return els[id]||(els[id]=mk())},querySelectorAll(){return []},addEventListener(){},createElement(){return {getContext(){return {drawImage(){}}},toDataURL(){return ''},style:{}}}};",
@@ -490,16 +496,14 @@ setTimeout(function () {
       "global.URL={createObjectURL:()=>'blob:mock',revokeObjectURL(){}};",
       "require('./data.js');require('./data-io.js');require('./sheet.js');require('./ocr.js');require('./sync.js');require('./app.js');",
       "const s=JSON.parse(store[KEY]);",
-      "console.log(JSON.stringify({view:s.view,demoDay:s.demoDay,daySeed:s.daySeed,mistakes:s.mistakes.length,mastered:s.skills.S1.mastered,p:s.skills.S1.p}));"
+      "console.log(JSON.stringify({view:s.view,demoDay:s.demoDay,paperBatch:s.paperBatch,mistakes:s.mistakes.length,mastered:s.skills.S1.mastered,p:s.skills.S1.p}));"
     ].join('\n');
     const boot = JSON.parse(execFileSync(process.execPath, ['-e', bootScript], { cwd: __dirname, encoding: 'utf8' }).trim());
-    /* 进度重置为初始，但选题种子按当天真实日期生成（旧存档 daySeed=99 被覆盖），
-       保证每天打开都是新一批题 */
-    const today = new Date();
-    const expectSeed = today.getFullYear() * 10000 + (today.getMonth() + 1) * 100 + today.getDate();
+    /* 进度重置为初始，换批计数也归零（旧存档 paperBatch=9 被覆盖），
+       选题不再按天，完全由「换一批」按钮手动控制 */
     check('带旧存档重新启动会重置为初始', boot.view === 'home' && boot.demoDay === 0 &&
       boot.mistakes === 14 && boot.mastered === false && boot.p === 0.20);
-    check('重新启动选题种子按当天日期生成而非固定值', boot.daySeed === expectSeed && boot.daySeed !== 99);
+    check('重新启动换批计数归零', boot.paperBatch === 0 && boot.paperBatch !== 9);
     console.log(failures === 0 ? '\nALL CHECKS PASSED' : '\n' + failures + ' CHECK(S) FAILED');
     process.exit(failures === 0 ? 0 : 1);
   });

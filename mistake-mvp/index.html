@@ -1076,7 +1076,7 @@ window.MVP_DATA = (function () {
       version: 1,
       view: 'home',
       demoDay: Math.max(0, Number(s.demoDay) || 0),
-      daySeed: Math.max(0, Number(s.daySeed) || 0),
+      paperBatch: Math.max(0, Number(s.paperBatch) || 0),
       mistakes: Array.isArray(s.mistakes) ? s.mistakes.slice() : [],
       responses: Array.isArray(s.responses) ? s.responses.slice() : [],
       skills: {},
@@ -1163,11 +1163,11 @@ window.MVP_DATA = (function () {
 
   var D = window.MVP_DATA;
 
-  /* 选题轮换种子：优先用当天日期 daySeed（每天自动换题），
+  /* 选题轮换种子：由「换一批」按钮驱动（paperBatch 递增），
      旧存档没有该字段时回退到 demoDay，保证兼容。 */
   function rotSeed(state) {
-    return (state && typeof state.daySeed === 'number' && state.daySeed > 0)
-      ? state.daySeed : ((state && state.demoDay) || 0);
+    return (state && typeof state.paperBatch === 'number')
+      ? state.paperBatch : ((state && state.demoDay) || 0);
   }
 
   /* 题型：优先由错题的错因标签决定，回退到技能默认题型 */
@@ -2264,6 +2264,7 @@ window.MVP_DATA = (function () {
   var pendingImport = null;
   var sheetData = null;
   var sheetBackView = 'home';
+  var sheetSkillId = null;
 
   function clone(o) { return JSON.parse(JSON.stringify(o)); }
   function load() { try { var r = localStorage.getItem(KEY); return r ? JSON.parse(r) : null; } catch (e) { return null; } }
@@ -2281,20 +2282,12 @@ window.MVP_DATA = (function () {
   function pct(n) { return Math.round(n * 100) + '%'; }
   function uniq(a) { return Array.from(new Set(a)); }
 
-  /* 选题轮换种子：取当天本地日期（YYYYMMDD），每天自动换一批题。
-     与 demoDay 解耦——demoDay 每次启动清零（复习排程/演示用），
-     daySeed 始终按真实当天日期生成，保证「进度清空但每天换新题」。 */
-  function todaySeed() {
-    var d = new Date();
-    return d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate();
-  }
-
   function initState() {
     var s = {
       version: 1,
       view: 'home',
       demoDay: 0,
-      daySeed: todaySeed(),
+      paperBatch: 0,
       mistakes: D.SEED_MISTAKES.map(function (m) { return Object.assign({ source: 'seed' }, m); }),
       responses: [],
       skills: {},
@@ -2793,6 +2786,7 @@ window.MVP_DATA = (function () {
     var bar = '<div class="sheetbar noprint">' +
       '<div><div class="sb-title">四线三格练习纸</div><div class="sb-tip">可直接打印 A4，或复制链接发给家人</div></div>' +
       '<div class="sb-acts">' +
+      '<button class="btn btn-primary" data-action="sheet-refresh">换一批</button>' +
       '<button class="btn" data-action="sheet-print">打印 / 保存 PDF</button>' +
       '<button class="btn" data-action="sheet-share">复制链接</button>' +
       '<button class="btn" data-action="sheet-back">返回应用</button>' +
@@ -2819,9 +2813,26 @@ window.MVP_DATA = (function () {
     var skill = skillId ? D.skillById(skillId) : null;
     var rows = SH.dueRows(state, skillId);
     if (!rows.length) { setMsg('这个专项暂时没有可生成的练习题。'); return; }
+    sheetSkillId = skillId;
     sheetData = { date: todayStr(), rows: rows, scope: skill ? skill.name : '今日综合' };
     sheetBackView = (state.view === 'practice' && state.active) ? 'practice' : 'home';
     state.view = 'sheet'; save(); render();
+  }
+
+  function refreshSheet() {
+    /* 点「换一批」只换题目、不换专项：沿用当前纸的专项与技能，递增批次重新抽题 */
+    var scope = sheetData ? sheetData.scope : '今日综合';
+    var skillId = sheetSkillId;
+    if (!skillId && scope && scope !== '今日综合') {
+      var found = (D.SKILLS || []).filter(function (s) { return s.name === scope; })[0];
+      if (found) skillId = found.id;
+    }
+    state.paperBatch = (state.paperBatch || 0) + 1;
+    var rows = SH.dueRows(state, skillId);
+    if (!rows.length) { state.paperBatch -= 1; setMsg('这个专项暂时没有可换的练习题。'); return; }
+    sheetSkillId = skillId;
+    sheetData = { date: todayStr(), rows: rows, scope: scope };
+    save(); render();
   }
 
   function viewData() {
@@ -2995,6 +3006,7 @@ window.MVP_DATA = (function () {
         setMsg('已合并 ' + dd.groups + ' 组重复错题，删除 ' + dd.removed + ' 条多余记录。');
         break;
       case 'open-sheet': openSheet(); break;
+      case 'sheet-refresh': refreshSheet(); break;
       case 'sheet-print': if (window.print) window.print(); break;
       case 'sheet-share':
         var mdl = document.getElementById('sheetModal');

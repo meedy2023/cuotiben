@@ -45,7 +45,7 @@
       version: 1,
       view: 'home',
       demoDay: Math.max(0, Number(s.demoDay) || 0),
-      daySeed: Math.max(0, Number(s.daySeed) || 0),
+      paperBatch: Math.max(0, Number(s.paperBatch) || 0),
       mistakes: Array.isArray(s.mistakes) ? s.mistakes.slice() : [],
       responses: Array.isArray(s.responses) ? s.responses.slice() : [],
       skills: {},
