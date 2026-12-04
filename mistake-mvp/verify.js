@@ -280,6 +280,24 @@ setTimeout(function () {
     D.ITEMS.some(it => it.tag === 'mechanics.capital') &&
     D.ITEMS.filter(it => it.skill === 'S5').some(it => it.tag === 'mechanics.spacing') &&
     D.ITEMS.filter(it => it.skill === 'S5').some(it => it.tag === 'mechanics.capital'));
+
+  /* ---------- 外研三上 U1-5 教材词覆盖 ---------- */
+  const C = D.CURRICULUM;
+  check('教材词表为外研三上 Unit1-5', C.units.length === 5 &&
+    C.units.every((u, i) => u.id === 'U' + (i + 1) && u.words.length > 20));
+  const vocabWords = D.CURRICULUM_WORDS;
+  const answered = new Set(D.ITEMS.filter(it => it.fromVocab).map(it => it.answer));
+  const wordCovered = vocabWords.filter(w =>
+    answered.has(w) || D.ITEMS.some(it => it.fromVocab && String(it.answer).endsWith(' ' + w)));
+  check('每个必掌握单词都有练习题', wordCovered.length === vocabWords.length,
+    wordCovered.length + '/' + vocabWords.length + ' 词');
+  check('8 类错因均覆盖教材词', tagIds.every(t =>
+    D.ITEMS.some(it => it.fromVocab && it.tag === t)));
+  check('五个单元词都进入题库', C.units.every(u =>
+    D.ITEMS_BY_UNIT(u.id).length >= u.words.length));
+  const rotatedA = SH.dueRows(Object.assign({}, st(), { demoDay: 0 }));
+  const rotatedB = SH.dueRows(Object.assign({}, st(), { demoDay: 5 }));
+  check('练习纸按天轮换覆盖不同教材词', JSON.stringify(rotatedA[0].exercises) !== JSON.stringify(rotatedB[0].exercises));
   check('专项小题含句型框与答案', rows.every(r => r.exercises.every(e => e.frame && e.answer)));
   check('题型与分享链接一致保留', unpacked.rows.every(r => r.kind && r.exercises && r.exercises.length > 0));
   const paper = SH.paperHTML(rows, '2026-12-03');

@@ -4,8 +4,8 @@ window.MVP_DATA = (function () {
 
   var UNIT = {
     id: 'u1',
-    title: 'Unit 1 · School things & colours',
-    subtitle: '文具、颜色与问答（复习单元）',
+    title: '外研三上 · Unit 1-5',
+    subtitle: '2024 版五个单元 · 155 个必掌握词',
     source: '两页作业照片识别复核',
     seedNote: '红勾不收、红叉/红圈才收；低置信条目需家长确认。',
     sessionSize: 4,
@@ -18,7 +18,12 @@ window.MVP_DATA = (function () {
     { id: 'S2', name: '功能词与固定结构', level: 2, prereq: ['S1'], desc: 'Look at... / What\'s / Let\'s / for / there / please / too' },
     { id: 'S3', name: 'Is it a ...? 疑问句', level: 3, prereq: ['S1', 'S2'], desc: '疑问语序 + 不定冠词 a' },
     { id: 'S4', name: 'Yes / No 问答匹配', level: 4, prereq: ['S3'], desc: '答句要与图片或语境一致' },
-    { id: 'S5', name: '书写规范', level: 2, prereq: [], desc: '首字母大写、词间空格、缩写撇号、句末标点' }
+    { id: 'S5', name: '书写规范', level: 2, prereq: [], desc: '首字母大写、词间空格、缩写撇号、句末标点' },
+    { id: 'U1', name: 'U1 交朋友', level: 1, prereq: [], desc: "Lets be friends · 40 个必掌握词" },
+    { id: 'U2', name: 'U2 我的文具', level: 2, prereq: [], desc: 'My school things · 29 个必掌握词' },
+    { id: 'U3', name: 'U3 多彩世界', level: 3, prereq: [], desc: "Its a colourful world · 28 个必掌握词" },
+    { id: 'U4', name: 'U4 数字与动物', level: 4, prereq: [], desc: 'Numbers and animals · 33 个必掌握词' },
+    { id: 'U5', name: 'U5 家人', level: 5, prereq: [], desc: 'Family · 25 个必掌握词' }
   ];
 
   var ERROR_TAGS = [
@@ -61,6 +66,86 @@ window.MVP_DATA = (function () {
 
   /* 本单元词表：识别结果一致性校正的锚点。AI 给出的 correct 若不在表中，
      不直接采信，交给核对页由家长确认（对应语文版用拼音表交叉校验的做法）。 */
+  /* 教材词表：外研版（三起·孙有中）2024 三年级上册 Unit 1-5
+     数据源：2024 版教材单词表，多来源交叉核对；不含预备单元 Welcome 与 Unit 6。
+     每项 [英文, 中文, 类别]。类别用于按错因题型生成练习题：
+     n名词 v动词 adj形容词 adv副词 prep介词 pron代词 num数词 int感叹词 conj连词
+     art冠词 modal情态 contr缩写 qa问答词 capital需大写 phrase短语 */
+  var CURRICULUM = {
+    book: '外研版（三起·孙有中）2024 三年级上册',
+    units: [
+      { id: 'U1', name: "Unit 1 Let's be friends!", words: [
+        ['to', '向，到，往', 'prep'], ['meet', '认识，结识', 'v'], ['you', '你，你们', 'pron'],
+        ["let's", '让我们', 'contr'], ['friend', '朋友', 'n'], ['play', '玩，玩耍', 'v'],
+        ['happy', '高兴的，快乐的', 'adj'], ['new', '新的', 'adj'], ['do', '做；构成疑问或否定', 'v'],
+        ['they', '他们', 'pron'], ['welcome', '欢迎', 'int'], ['everyone', '每个人，人人', 'pron'],
+        ['nine', '九', 'num'], ['she', '她', 'pron'], ['too', '也，还', 'adv'],
+        ['we', '我们', 'pron'], ['from', '自，从，由', 'prep'], ['the', '这个；那个', 'art'],
+        ['twin', '双胞胎中的一个', 'n'], ['he', '他', 'pron'], ['come', '来，来到', 'v'],
+        ['and', '然后，接着；和', 'conj'], ['oh', '噢', 'int'], ['no', '不，不行', 'qa'],
+        ['help', '帮助，帮忙', 'v'], ['here', '在这里', 'adv'], ['thank', '感谢', 'v'],
+        ['together', '一起，一块儿', 'adv'], ['OK', '行，可以', 'capital'], ['great', '极棒的，极好的', 'adj'],
+        ['song', '歌曲', 'n'], ['dear', '亲爱的', 'adj'], ['sing', '唱，歌唱', 'v'],
+        ['now', '现在', 'adv'], ['know', '认识，知道', 'v'], ['our', '我们的', 'pron'],
+        ['everybody', '每个人，人人', 'pron'], ['with', '和……一起', 'prep'], ['me', '我（宾格）', 'pron'],
+        ['here you are', '给你', 'phrase']
+      ]},
+      { id: 'U2', name: 'Unit 2 My school things', words: [
+        ['school', '学校', 'n'], ['thing', '东西', 'n'], ['pack', '收拾好，打包', 'v'],
+        ['pen', '钢笔', 'n'], ['pencil', '铅笔', 'n'], ['pencil case', '笔袋，铅笔盒', 'phrase'],
+        ['bag', '袋，包', 'n'], ['for', '为了', 'prep'], ['ruler', '尺子，直尺', 'n'],
+        ['eraser', '橡皮', 'n'], ['this', '这，这个', 'pron'], ['in', '在……里', 'prep'],
+        ['schoolbag', '书包', 'n'], ['not', '不，不是', 'adv'], ['that', '那，那个', 'pron'],
+        ['yes', '是，对', 'qa'], ['guess', '猜，猜测', 'v'], ['find', '发现，找到', 'v'],
+        ['lost and found', '失物招领', 'phrase'], ['bye', '再见，拜拜', 'int'], ['kid', '小孩，儿童', 'n'],
+        ['care', '照顾，照料', 'v'], ['take care of', '照看，照料', 'phrase'], ['there', '在那里', 'adv'],
+        ['please', '请', 'int'], ['back', '回到原处', 'adv'], ['come back', '回来', 'phrase'],
+        ['look', '看，瞧，望', 'v'], ['look at', '看某人或某物', 'phrase']
+      ]},
+      { id: 'U3', name: "Unit 3 It's a colourful world!", words: [
+        ['colourful', '颜色鲜艳的，色彩丰富的', 'adj'], ['world', '世界', 'n'], ['hooray', '好哇', 'int'],
+        ['umbrella', '伞，雨伞', 'n'], ['clothes', '衣服，衣物', 'n'], ['red', '红色的', 'adj'],
+        ['pink', '粉红色的', 'adj'], ['green', '绿色的', 'adj'], ['yellow', '黄色的', 'adj'],
+        ['orange', '橘黄色的，橙色的', 'adj'], ['blue', '蓝色的', 'adj'], ['purple', '紫色的', 'adj'],
+        ['rainbow', '彩虹', 'n'], ['want', '想要', 'v'], ['balloon', '气球', 'n'],
+        ['colour', '颜色', 'n'], ['can', '能，会', 'modal'], ['see', '看见，看到', 'v'],
+        ['right', '正确的，对的', 'adj'], ['first', '第一的；首先', 'num'], ['magical', '美妙的，有魔力的', 'adj'],
+        ['fun', '有趣的，逗乐的', 'adj'], ['black', '黑色的', 'adj'], ['so', '这么，如此', 'adv'],
+        ['many', '许多，大量', 'adj'], ['picture', '画，图画', 'n'], ['today', '今天', 'adv'],
+        ['paint', '画，作画', 'v']
+      ]},
+      { id: 'U4', name: 'Unit 4 Numbers and animals', words: [
+        ['number', '数，数字', 'n'], ['count', '数数', 'v'], ['how', '多少；怎样', 'qa'],
+        ['bird', '鸟', 'n'], ['one', '一', 'num'], ['two', '二', 'num'], ['three', '三', 'num'],
+        ['four', '四', 'num'], ['five', '五', 'num'], ['six', '六', 'num'], ['seven', '七', 'num'],
+        ['eight', '八', 'num'], ['ten', '十', 'num'], ['eleven', '十一', 'num'], ['twelve', '十二', 'num'],
+        ['rope', '绳', 'n'], ['who', '谁，什么人', 'qa'], ['make', '制作', 'v'],
+        ['Chinese knot', '中国结', 'phrase'], ['beautiful', '美丽的', 'adj'], ['only', '仅仅', 'adv'],
+        ['amazing', '令人惊讶的', 'adj'], ['show', '给……看', 'v'], ['baby', '幼崽，雏鸟', 'n'],
+        ['cheep', '吱吱的叫声', 'int'], ['egg', '蛋', 'n'], ['hungry', '饥饿的', 'adj'],
+        ['around', '环绕，在……周围', 'prep'], ['all', '全部，所有', 'adj'],
+        ['all around', '处处，到处', 'phrase'], ['big', '大的', 'adj'], ['little', '小的', 'adj'],
+        ['everywhere', '在各个地方，处处', 'adv']
+      ]},
+      { id: 'U5', name: 'Unit 5 Family', words: [
+        ['family', '家庭，家人', 'n'], ['dad', '爸爸', 'n'], ['father', '爸爸', 'n'],
+        ['mum', '妈妈', 'n'], ['mother', '妈妈', 'n'], ['brother', '哥哥，弟弟', 'n'],
+        ['sister', '姐姐，妹妹', 'n'], ['grandpa', '祖父，外祖父', 'n'], ['grandfather', '祖父，外祖父', 'n'],
+        ['grandma', '祖母，外祖母', 'n'], ['grandmother', '祖母，外祖母', 'n'], ['but', '但是，然而', 'conj'],
+        ['people', '人，人们', 'n'], ['story', '故事', 'n'], ['cap', '帽子', 'n'],
+        ['worry', '担心', 'v'], ['on', '在……上面', 'prep'], ['come on', '快点，加油', 'phrase'],
+        ['photo', '照片，相片', 'n'], ['love', '爱，关爱', 'v'], ['Daddy', '爸爸', 'capital'],
+        ['Mummy', '妈妈', 'capital'], ['where', '在哪里', 'qa'], ['dog', '狗', 'n'],
+        ['box', '盒，箱', 'n']
+      ]}
+    ]
+  };
+
+  var CURRICULUM_WORDS = [];
+  CURRICULUM.units.forEach(function (u) {
+    u.words.forEach(function (w) { CURRICULUM_WORDS.push(w[0]); });
+  });
+
   var WORD_BANK = [
     'pencil', 'ruler', 'eraser', 'pen', 'book', 'bag', 'school', 'schoolbag',
     'pencil case', 'find', 'there', 'please', 'look', 'look at', 'for', 'too',
@@ -70,7 +155,7 @@ window.MVP_DATA = (function () {
     'is it a pencil?', 'is it a pen?', 'is it a ruler?', 'is it a book?',
     'yes, it is.', "no, it isn't.", 'my pen is green.', 'my pen is red.',
     "what's your name?", "let's play together.", 'this is my pencil case.'
-  ];
+  ].concat(CURRICULUM_WORDS);
 
   /* 变式题库：同一技能做最小差异（换词不换结构 / 换结构不换词） */
   var RAW_ITEMS = [
@@ -242,6 +327,105 @@ window.MVP_DATA = (function () {
     return copy;
   });
 
+  /* ---------- 按错因题型为教材每个必掌握单词自动生成变式题 ----------
+     覆盖原则：词表里每个单词至少出现在 1 道题里；8 类错因题型都有题。
+     类别 → 错因：拼写类→漏字母/拼写错误；名词→缺冠词；介词短语→缺介词；
+     缩写→撇号；问答词→问答匹配；需大写词→首字母大写；多词短语→词间空格。 */
+  function vowelFirst(w) { return /^[aeiou]/i.test(String(w || '')); }
+  function frameFor(word) {
+    /* 漏字母：保留首尾，中间挖一个字母；短词挖中间那个 */
+    var w = String(word || '');
+    if (w.length <= 2) return w.charAt(0) + '_';
+    var mid = Math.floor(w.length / 2);
+    return w.slice(0, mid) + '_' + w.slice(mid + 1);
+  }
+  function distractors(word) {
+    /* 由正确词生成两个形近干扰项：换一个元音 / 换一个辅音 / 末位替换 */
+    var w = String(word || ''), out = [];
+    var vowels = 'aeiou', cons = 'bcdfghjklmnpqrstvwxyz';
+    function swapAt(s, i, set) {
+      if (i < 0 || i >= s.length || set.indexOf(s.charAt(i)) < 0) return '';
+      var c = s.charAt(i), rep = set.charAt((set.indexOf(c) + 1) % set.length);
+      return s.slice(0, i) + rep + s.slice(i + 1);
+    }
+    var v = '', c = '';
+    for (var i = 1; i < w.length; i++) {
+      if (!v) v = swapAt(w, i, vowels);
+      if (!c) c = swapAt(w, i, cons);
+    }
+    if (v && v !== w) out.push(v);
+    if (c && c !== w && out.indexOf(c) < 0) out.push(c);
+    while (out.length < 2) out.push(w + 's');
+    return out.slice(0, 2);
+  }
+
+  var VOCAB_ITEMS = [];
+  var vocabSeq = 0;
+  CURRICULUM.units.forEach(function (u) {
+    u.words.forEach(function (entry) {
+      var word = entry[0], zh = entry[1], cat = entry[2];
+      var sid = u.id;
+      function addItem(o) {
+        o.id = 'V' + (++vocabSeq);
+        o.skill = sid;
+        o.unit = u.id;
+        o.level = 1;
+        o.type = o.type || 'fill';
+        o.choices = o.choices || null;
+        o.frame = o.frame || null;
+        o.hints = makeHints(o);
+        o.transfer = false;
+        o.fromVocab = true;
+        VOCAB_ITEMS.push(o);
+      }
+      var isPhrase = cat === 'phrase' || /\s/.test(word);
+      var hasApos = word.indexOf("'") >= 0;
+
+      if (cat === 'n' && !isPhrase) {
+        /* 名词：缺冠词（a/an）——覆盖冠词题型 */
+        var art = vowelFirst(word) ? 'an' : 'a';
+        addItem({ prompt: '填入合适的冠词：___ ' + word + '（' + zh + '）', answer: art + ' ' + word,
+          frame: '_ ' + word, explain: word + ' 前要加 ' + art + '。', tag: 'syntax.article', visual: word });
+      } else if (cat === 'prep' || (isPhrase && /^(look at|come on|take care of)$/.test(word))) {
+        /* 介词/介词短语：缺介词 at/on 等 */
+        addItem({ prompt: '补全词组：' + zh, answer: word, frame: frameFor(word),
+          explain: zh + '，注意介词。', tag: 'syntax.preposition' });
+      } else if (cat === 'contr' || hasApos) {
+        /* 缩写与撇号 */
+        addItem({ prompt: '写出正确的缩写形式：' + zh, answer: word, frame: frameFor(word),
+          explain: zh + '，撇号不能丢。', tag: 'syntax.contraction' });
+      } else if (cat === 'qa') {
+        /* 问答匹配：用固定答语句型 */
+        addItem({ prompt: '补全答语：___（' + zh + '）', answer: word, frame: frameFor(word),
+          explain: zh + '，答语要和问句一致。', tag: 'qa.mismatch' });
+      } else if (cat === 'capital') {
+        addItem({ prompt: '写出首字母大写的词：' + zh, answer: word, frame: frameFor(word),
+          explain: zh + '，首字母要大写。', tag: 'mechanics.capital' });
+      } else if (isPhrase) {
+        /* 多词短语：词间空格 */
+        addItem({ prompt: '补全短语（注意空格）：' + zh, answer: word, frame: frameFor(word),
+          explain: zh + '，两个词之间要留空格。', tag: 'mechanics.spacing' });
+      } else if (cat === 'num' || /^[a-z]{1,3}$/.test(word)) {
+        /* 短词 / 数词：拼写选择（拼写错误） */
+        addItem({ type: 'choice', prompt: '哪个拼写正确？（' + zh + '）', answer: word,
+          choices: [word].concat(distractors(word)), explain: word + ' 是「' + zh + '」。',
+          tag: 'spell.substitution' });
+      } else {
+        /* 其余实词：漏字母（拼写专项主力） */
+        addItem({ prompt: '补全单词：' + zh, answer: word, frame: frameFor(word),
+          explain: word + ' 是「' + zh + '」。', tag: 'spell.omission' });
+      }
+
+      /* 每个单词再补一道「拼写错误」形近选择题，保证 spell.substitution 也覆盖全部词 */
+      if (!isPhrase && word.length >= 2) {
+        addItem({ type: 'choice', prompt: '选出正确拼写：（' + zh + '）', answer: word,
+          choices: [word].concat(distractors(word)), explain: word + ' 是「' + zh + '」。',
+          tag: 'spell.substitution' });
+      }
+    });
+  });
+  ITEMS = ITEMS.concat(VOCAB_ITEMS);
+
   return {
     UNIT: UNIT,
     SKILLS: SKILLS,
@@ -250,6 +434,9 @@ window.MVP_DATA = (function () {
     OCR_EXCLUDED: OCR_EXCLUDED,
     WORD_BANK: WORD_BANK,
     ITEMS: ITEMS,
+    CURRICULUM: CURRICULUM,
+    CURRICULUM_WORDS: CURRICULUM_WORDS,
+    ITEMS_BY_UNIT: function (unit) { return ITEMS.filter(function (i) { return i.unit === unit; }); },
     VISUALS: VISUALS,
     VISUAL_LABELS: VISUAL_LABELS,
     normWord: normWord,

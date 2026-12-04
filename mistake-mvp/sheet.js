@@ -111,20 +111,27 @@
     return text;
   }
 
-  /* 按错因从变式题库挑同专项的小题：填空题优先，最多 3 道 */
-  function pickExercises(tag, kind) {
+  /* 按错因从变式题库挑同专项的小题：教材词优先、按天轮换，最多 3 道 */
+  function pickExercises(tag, kind, offset) {
     var byTag = D.itemsByTag ? D.itemsByTag(tag) : [];
     var pool = byTag.length ? byTag : (D.ITEMS || []).filter(function (it) { return itemKind(it) === kind; });
     if (!pool.length) pool = (D.ITEMS || []).slice();
-    var fills = pool.filter(function (it) { return it.type === 'fill' && it.frame; });
-    if (fills.length) pool = fills;
     /* 同一专项里答案相同的题只留一道，避免练习纸出现重复题 */
     var seen = {}, unique = [];
     pool.forEach(function (it) {
       var key = String(it.answer || '').toLowerCase();
       if (!seen[key]) { seen[key] = true; unique.push(it); }
     });
-    return unique.slice(0, 3).map(function (it) {
+    /* 教材词题优先（覆盖 U1-5 必掌握词），老题作为补充 */
+    var vocab = unique.filter(function (it) { return it.fromVocab; });
+    var base = vocab.length ? vocab : unique;
+    /* 按天轮转起点，让不同日子练到不同单词，逐步覆盖全部教材词 */
+    var start = base.length ? ((offset || 0) % base.length + base.length) % base.length : 0;
+    var picked = [];
+    for (var i = 0; i < Math.min(3, base.length); i++) {
+      picked.push(base[(start + i) % base.length]);
+    }
+    return picked.map(function (it) {
       return {
         frame: it.frame || maskAnswer(it.answer),
         answer: it.answer || '',
@@ -191,7 +198,7 @@
         focus: skill.desc || '',
         kind: cfg.kind,
         kindName: cfg.name + '专项',
-        exercises: pickExercises(t.id, cfg.kind)
+        exercises: pickExercises(t.id, cfg.kind, state.demoDay || 0)
       };
     });
   }
