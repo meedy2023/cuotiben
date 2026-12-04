@@ -11,14 +11,15 @@
 
   var D = window.MVP_DATA;
 
-  /* 云配置：默认复用语文错字本已跑通的 WorkBuddy 云服务。
+  /* 云配置：本应用（英语错题小台阶）专属的 WorkBuddy 云服务。
      AI 识别只允许在 endpoint 对应的正式域名下调用；本地打开请用「导入本机已识别样本」。
-     如需换成自己的应用，改下面三项并保持 sdkUrl 指向可用的 WorkBuddyCloud SDK。 */
+     publishableKey 是公开标识（本身无权限），服务端按 Origin 精确校验。
+     单文件发布版会把 SDK 内联进 HTML，sdkUrl 仅作为多文件本地版的兜底加载地址。 */
   var CONFIG = {
-    endpoint: 'https://cuotiben-62421.app.workbuddy.host',
+    endpoint: 'https://english-mistake-07273.app.workbuddy.host',
     oauthRelayBaseUrl: 'https://www.workbuddy.cn/v2/as/genie-baas/oauth',
-    publishableKey: 'wbpk_lRLUsp3zRaa2koLXfaPk2g_1pDFw17IZoqEpL4Bg42WMPFlKgqTSxHm',
-    sdkUrl: ''
+    publishableKey: 'wbpk_qrmvoK7yHBHTJIl4AqpDyX_CbsPNSSZJc2Cmzb31v7qMlpiUKa5UUs3',
+    sdkUrl: 'https://cdn.jsdelivr.net/npm/@tencent-ai/workbuddy-cloud-sdk@dev/lib/index.global.js'
   };
 
   var VISION_PRIORITY = ['glm-5.3-flash', 'deepseek-v4.1-flash', 'deepseek-v4-flash', 'minimax-m3.1-flash'];
@@ -432,7 +433,9 @@
 
   function callOnce(photo, vision, cloud, signal) {
     var answer = '';
-    return Promise.resolve(cloud.llm.chat.completions.create({
+    // SDK 的 create() 返回异步迭代器（不是 Promise），必须直接 for-await / it.next() 消费。
+    // 这里手写递归读取以兼容老浏览器，同时保留 stream: true 的 SSE 流式响应。
+    var stream = cloud.llm.chat.completions.create({
       model: vision.id,
       signal: signal,
       messages: [
@@ -445,22 +448,22 @@
       stream: true,
       response_format: { type: 'json_object' },
       reasoning: { effort: vision.effort || 'low' }
-    })).then(function (stream) {
+    });
+    return new Promise(function (resolve, reject) {
       if (!stream || !stream[Symbol.asyncIterator]) {
-        // SDK 若返回对象而非异步迭代器，兼容一次性结果
-        if (stream && stream.choices) answer = stream.choices[0].message.content;
-        return finish();
+        reject(new Error('识别服务未返回流式结果'));
+        return;
       }
       var it = stream[Symbol.asyncIterator]();
       function step() {
-        return Promise.resolve(it.next()).then(function (r) {
-          if (r.done) return finish();
-          var d = r.value.choices && r.value.choices[0] && r.value.choices[0].delta;
+        Promise.resolve(it.next()).then(function (r) {
+          if (r.done) { resolve(finish()); return; }
+          var d = r.value && r.value.choices && r.value.choices[0] && r.value.choices[0].delta;
           if (d && d.content) answer += d.content;
-          return step();
-        });
+          step();
+        }).catch(reject);
       }
-      return step();
+      step();
     });
     function finish() {
       var data = extractJSON(answer);

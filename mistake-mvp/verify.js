@@ -228,11 +228,14 @@ setTimeout(function () {
   check('纸面含四线三格与描红', paper.indexOf('fourline') >= 0 && paper.indexOf('class="trace"') >= 0);
   check('练习纸不含红叉分数', paper.indexOf('扣分') < 0 && paper.indexOf('分数') < 0);
   click({ 'data-action': 'nav', 'data-view': 'home' });
-  check('首页含生成练习纸入口', els.main.innerHTML.indexOf('open-sheet') >= 0);
+  check('首页不再放生成练习纸入口', els.main.innerHTML.indexOf('open-sheet') < 0);
+  click({ 'data-action': 'start' });
+  check('练一练答题页含生成练习纸入口', st().view === 'practice' && els.main.innerHTML.indexOf('open-sheet') >= 0);
   click({ 'data-action': 'open-sheet' });
   check('练习纸视图可打开', st().view === 'sheet' && els.paperHost.innerHTML.indexOf('四线三格练习纸') >= 0);
   click({ 'data-action': 'sheet-back' });
-  check('练习纸可返回应用', st().view === 'home');
+  check('从练习页生成纸后返回练习现场', st().view === 'practice' && !!st().active);
+  click({ 'data-action': 'quit' });
 
   /* ---------- 云同步：默认离线 / 可配置 / 失败降级 ---------- */
   const SYNC = global.window.MVP_SYNC;

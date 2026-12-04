@@ -11,6 +11,7 @@
   var pendingPhoto = null;
   var pendingImport = null;
   var sheetData = null;
+  var sheetBackView = 'home';
 
   function clone(o) { return JSON.parse(JSON.stringify(o)); }
   function load() { try { var r = localStorage.getItem(KEY); return r ? JSON.parse(r) : null; } catch (e) { return null; } }
@@ -347,7 +348,6 @@
       '<button class="btn btn-primary" data-action="start">开始今日练习</button>' +
       '<button class="btn" data-action="start-review"' + (due.length ? '' : ' disabled') + '>复习到期' +
       (due.length ? ' · ' + due.length + ' 个技能' : ' · 暂无') + '</button>' +
-      '<button class="btn" data-action="open-sheet">生成练习纸</button>' +
       '</div><p class="form-msg" id="msg"></p></div>';
 
     html += '<div class="card"><h3>需要练的技能（按错题条数排序）</h3>';
@@ -388,7 +388,8 @@
       '<span class="step">第 ' + step + ' / ' + ses.queue.length + ' 题' +
       (ses.isReview ? ' · 复习' : '') + '</span>' +
       (item.transfer ? '<span class="pill">迁移题</span>' : '') +
-      '<div class="track" style="flex:1;min-width:120px"><div class="fill" style="width:' + progress + '%"></div></div></div>';
+      '<div class="track" style="flex:1;min-width:120px"><div class="fill" style="width:' + progress + '%"></div></div>' +
+      '<button class="btn btn-quiet" data-action="open-sheet">生成练习纸</button></div>';
 
     html += '<div class="card"><div class="question">' + visualHTML(item.visual) +
       '<p class="prompt"><span class="en">' + esc(item.prompt) + '</span></p>';
@@ -552,6 +553,7 @@
   function openSheet() {
     sheetData = { date: todayStr(), rows: SH.dueRows(state) };
     if (!sheetData.rows.length) { setMsg('今天没有待练技能，先去练一题再生成练习纸。'); return; }
+    sheetBackView = (state.view === 'practice' && state.active) ? 'practice' : 'home';
     state.view = 'sheet'; save(); render();
   }
 
@@ -765,7 +767,9 @@
         if (md) md.classList.remove('show');
         break;
       case 'sheet-back':
-        sheetData = null; state.view = 'home'; save(); render(); break;
+        sheetData = null;
+        state.view = (sheetBackView === 'practice' && state.active) ? 'practice' : 'home';
+        save(); render(); break;
       case 'sync-status':
         render();
         setMsg(window.MVP_SYNC ? window.MVP_SYNC.status().text : '云同步模块未加载。');
