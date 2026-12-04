@@ -446,8 +446,7 @@
       '<div class="field"><label>技能节点</label><select id="fSkill">' + skills + '</select></div>' +
       '</div>' +
       '<div class="field"><label>附上作业照片（可选，仅随本条错题保存在本机）</label><input type="file" id="fPhoto" accept="image/*"></div>' +
-      '<div class="btn-row"><button class="btn btn-primary" data-action="add-mistake">加入错题库</button>' +
-      '<button class="btn" data-action="import-seed">导入样例</button></div>' +
+      '<div class="btn-row"><button class="btn btn-primary" data-action="add-mistake">加入错题库</button></div>' +
       '<p class="form-msg" id="msg"></p></div>';
 
     html += '<div class="card"><h3>已录入 ' + state.mistakes.length + ' 条</h3>';
@@ -734,9 +733,6 @@
       case 'delete-mistake':
         state.mistakes = state.mistakes.filter(function (m) { return m.id !== el.getAttribute('data-id'); });
         save(); render(); break;
-      case 'import-seed':
-        state.mistakes = D.SEED_MISTAKES.map(function (m) { return Object.assign({ source: 'seed' }, m); });
-        save(); render(); setMsg('已重新导入两张作业里的样例错题。'); break;
       case 'advance-day':
         state.demoDay += 1; save(); render();
         setMsg('已推进到第 ' + state.demoDay + ' 天，首页会出现到期复习。'); break;

@@ -127,6 +127,7 @@ check('周报视图渲染成功', els.main.innerHTML.indexOf('同类错误二次
 check('周报含四项指标', (els.main.innerHTML.match(/class="metric"/g) || []).length === 4);
 click({ 'data-action': 'nav', 'data-view': 'capture' });
 check('录入页渲染种子错题', els.main.innerHTML.indexOf('已录入') >= 0);
+check('录入页无导入样例按钮', els.main.innerHTML.indexOf('import-seed') < 0 && els.main.innerHTML.indexOf('导入样例') < 0);
 
 /* ---------- OCR 切题 / 识错回归（参考语文生字拍照识错方案） ---------- */
 check('OCR 模块已加载', !!OCR && typeof OCR.normalizeCandidates === 'function');
