@@ -258,9 +258,10 @@ setTimeout(function () {
     /\.lines4\s*\{[^}]*width:\s*100%/.test(css) &&
     /\.exblank\s*\{[^}]*min-width:\s*5ch/.test(css));
   const fourBlock = (css.match(/\.fourline\s*\{\s*--flh: 26mm[^}]*\}/) || [''])[0];
-  check('四线三格采用标准英文书写线型与比例', /--xh:\s*calc\(var\(--flh\) \/ 2\.5\)/.test(fourBlock) &&
-    (fourBlock.match(/repeating-linear-gradient/g) || []).length === 1 &&
-    fourBlock.indexOf('#2F3437') >= 0 && fourBlock.indexOf('#AEB4BD') >= 0 &&
+  check('四线三格按样张：红色上下实线中间虚线且三格等高',
+    /--xh:\s*calc\(var\(--flh\) \/ 3\)/.test(fourBlock) &&
+    (fourBlock.match(/linear-gradient\(#E28D9A, #E28D9A\)/g) || []).length === 2 &&
+    (fourBlock.match(/repeating-linear-gradient/g) || []).length === 2 &&
     /background-position:\s*0 0,\s*0 calc\(var\(--xh\)/.test(fourBlock) &&
     /var\(--xh\) \* 2/.test(fourBlock));
   check('纸面渲染题型标签与专项小题', paper.indexOf('class="kindtag"') >= 0 &&

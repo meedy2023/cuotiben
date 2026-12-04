@@ -287,22 +287,21 @@ body.sheetmode .topbar { display: none; }
 #sheet .ex .exhint { color: #888; font-size: 9.5pt; margin-left: 6px; }
 #sheet .ex .picon { width: 30px; height: 30px; }
 #sheet .ex .picon svg { width: 26px; height: 26px; }
-/* 标准英文书写四线三格：顶线实线 / 中线(第二线)虚线 / 基线(第三线)加粗实线 / 下伸线浅色实线；
-   格高按 x-height 计：上伸区 = 中格 = 1×x，下伸区 = 0.5×x（penmanship 标准） */
+/* 四线三格（按标准样张）：红色线条，第一/第四条实线、第二/第三条点状虚线，三格等高 */
 .lines4 { width: 100%; }
 .fourline {
   --flh: 26mm;
-  --xh: calc(var(--flh) / 2.5);
+  --xh: calc(var(--flh) / 3);
   height: var(--flh); position: relative; margin-bottom: 3mm;
   background-image:
-    linear-gradient(#5F6368, #5F6368),
-    repeating-linear-gradient(to right, #AEB4BD 0 4px, transparent 4px 9px),
-    linear-gradient(#2F3437, #2F3437),
-    linear-gradient(#AEB4BD, #AEB4BD);
-  background-size: 100% 1.5px, 100% 1.5px, 100% 2.5px, 100% 1px;
+    linear-gradient(#E28D9A, #E28D9A),
+    repeating-linear-gradient(to right, #E28D9A 0 3px, transparent 3px 8px),
+    repeating-linear-gradient(to right, #E28D9A 0 3px, transparent 3px 8px),
+    linear-gradient(#E28D9A, #E28D9A);
+  background-size: 100% 1.5px, 100% 1.5px, 100% 1.5px, 100% 1.5px;
   background-position: 0 0, 0 calc(var(--xh) - 0.75px),
-    0 calc(var(--xh) * 2 - 1.25px), 0 100%;
-  background-repeat: no-repeat, repeat-x, no-repeat, no-repeat;
+    0 calc(var(--xh) * 2 - 0.75px), 0 100%;
+  background-repeat: no-repeat, repeat-x, repeat-x, no-repeat;
 }
 .sheetbar { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
   max-width: 210mm; margin: 0 auto 12px; padding: 10px 14px; background: #fff; border: 1px solid var(--line);
