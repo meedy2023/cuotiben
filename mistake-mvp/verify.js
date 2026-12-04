@@ -318,6 +318,16 @@ setTimeout(function () {
   check('专项练习纸各组题量补足不为空', ['S1', 'S2', 'S3', 'S4', 'S5'].every(sid =>
     bySkill[sid].every(r => r.exercises.length >= 1)) &&
     SH.dueRows(st0, 'S3').every(r => r.exercises.length >= 3));
+  /* 专项选题必须本技能专属题优先，不能全用雷同的教材造句（否则三个专项看着像一套） */
+  const ownCount = sid => {
+    const ownAns = {};
+    D.ITEMS.filter(it => it.skill === sid).forEach(it => { ownAns[it.answer] = 1; });
+    return bySkill[sid].flatMap(r => r.exercises).filter(e => ownAns[e.answer]).length;
+  };
+  check('专项题以本技能专属题为主', ['S1', 'S3', 'S4', 'S5'].every(sid => {
+    const total = bySkill[sid].reduce((n, r) => n + r.exercises.length, 0);
+    return ownCount(sid) >= Math.ceil(total / 2);
+  }));
   const u1Sig = SH.dueRows(st0, 'U1').map(r => r.exercises.map(e => e.answer).join(',')).join('|');
   const u3Sig = SH.dueRows(st0, 'U3').map(r => r.exercises.map(e => e.answer).join(',')).join('|');
   check('教材单元专项生成独立练习纸', SH.dueRows(st0, 'U1').length === 1 &&

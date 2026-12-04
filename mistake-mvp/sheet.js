@@ -113,8 +113,9 @@
     return text;
   }
 
-  /* 按错因从变式题库挑同专项的小题：教材词优先、按天轮换，最多 3 道 */
-  function pickExercises(tag, kind, offset) {
+  /* 按错因从变式题库挑同专项的小题：本技能专属题优先、按天轮换，最多 3 道。
+     教材词题作补充，确保「文具拼写」专项出的是 pencil/ruler 而非通用造句。 */
+  function pickExercises(tag, kind, offset, skillId) {
     var byTag = D.itemsByTag ? D.itemsByTag(tag) : [];
     var pool = byTag.length ? byTag : (D.ITEMS || []).filter(function (it) { return itemKind(it) === kind; });
     if (!pool.length) pool = (D.ITEMS || []).slice();
@@ -140,10 +141,19 @@
         if (!seenAns[ak]) { seenAns[ak] = true; unique.push(it); }
       });
     }
-    /* 教材词题优先（覆盖 U1-5 必掌握词）；不足 3 道时用老题补足，
-       避免冠词这类答案高度重合的专项只剩 1 题 */
+    /* 本技能专属题优先：让「文具拼写」出 pencil/ruler、「疑问句」出 Is it...、
+       「书写规范」出大小写空格题，各专项一眼可区分；教材词题作补足。
+       综合纸（无 skillId）仍沿用教材词优先以覆盖 U1-5 必掌握词。 */
+    var own = skillId ? unique.filter(function (it) { return it.skill === skillId; }) : [];
     var vocab = unique.filter(function (it) { return it.fromVocab; });
-    var base = vocab.slice();
+    var base = own.length ? own.slice() : vocab.slice();
+    if (base.length < 3) {
+      var fill = skillId ? vocab : unique;
+      fill.forEach(function (it) {
+        if (base.length >= 3) return;
+        if (base.indexOf(it) < 0) base.push(it);
+      });
+    }
     if (base.length < 3) {
       unique.forEach(function (it) {
         if (base.length >= 3) return;
@@ -255,7 +265,7 @@
         focus: skill.desc || '',
         kind: cfg.kind,
         kindName: cfg.name + '专项',
-        exercises: pickExercises(t.id, cfg.kind, state.demoDay || 0)
+        exercises: pickExercises(t.id, cfg.kind, state.demoDay || 0, skillId)
       };
     });
   }
