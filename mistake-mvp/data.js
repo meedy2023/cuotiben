@@ -141,6 +141,164 @@ window.MVP_DATA = (function () {
     ]
   };
 
+  var SENTENCES = {
+    "to": "I go @@ school.",
+    "meet": "Nice to @@ you.",
+    "you": "How are @@?",
+    "let's": "@@ play together.",
+    "friend": "This is my @@.",
+    "play": "Let's @@ together.",
+    "happy": "I am @@.",
+    "new": "This is my @@ friend.",
+    "do": "@@ you know?",
+    "they": "@@ are my friends.",
+    "welcome": "@@ to our school.",
+    "everyone": "Hello, @@!",
+    "nine": "I am @@ years old.",
+    "she": "@@ is my friend.",
+    "too": "I am happy, @@.",
+    "we": "@@ are friends.",
+    "from": "I am @@ China.",
+    "the": "Look at @@ rainbow.",
+    "twin": "She is my @@ sister.",
+    "he": "@@ is my friend.",
+    "come": "Please @@ here.",
+    "and": "This is Tom @@ this is Ann.",
+    "oh": "@@, thank you!",
+    "no": "@@, thanks.",
+    "help": "Let me @@ you.",
+    "here": "I am @@.",
+    "thank": "@@ you very much.",
+    "together": "Let's play @@.",
+    "OK": "@@, let's go.",
+    "great": "That's @@!",
+    "song": "Let's sing a @@.",
+    "dear": "Hello, @@ friend.",
+    "sing": "Let's @@ a song.",
+    "now": "Let's go @@.",
+    "know": "I @@ you.",
+    "our": "This is @@ school.",
+    "everybody": "Hello, @@!",
+    "with": "Come @@ me.",
+    "me": "This is @@.",
+    "here you are": "@@. Thank you.",
+    "school": "This is my @@.",
+    "thing": "What is this @@?",
+    "pack": "Let's @@ my bag.",
+    "pen": "This is my @@.",
+    "pencil": "I have a @@.",
+    "pencil case": "This is my @@.",
+    "bag": "Look at my @@.",
+    "for": "This is @@ you.",
+    "ruler": "I have a @@.",
+    "eraser": "This is an @@.",
+    "this": "@@ is my pen.",
+    "in": "It's @@ my bag.",
+    "schoolbag": "My @@ is red.",
+    "not": "It's @@ my pen.",
+    "that": "@@ is your ruler.",
+    "yes": "@@, it is.",
+    "guess": "Can you @@?",
+    "find": "I can't @@ my pencil.",
+    "lost and found": "Look at the @@.",
+    "bye": "@@, see you!",
+    "kid": "I am a @@.",
+    "care": "Take @@ of your things.",
+    "take care of": "@@ your schoolbag.",
+    "there": "It's @@.",
+    "please": "@@ come in.",
+    "back": "Come @@.",
+    "come back": "Please @@.",
+    "look": "@@ at the board.",
+    "look at": "@@ the picture.",
+    "colourful": "The rainbow is @@.",
+    "world": "It's a colourful @@.",
+    "hooray": "@@! We win!",
+    "umbrella": "This is my @@.",
+    "clothes": "I like your @@.",
+    "red": "The apple is @@.",
+    "pink": "The flower is @@.",
+    "green": "The grass is @@.",
+    "yellow": "The banana is @@.",
+    "orange": "The orange is @@.",
+    "blue": "The sky is @@.",
+    "purple": "The grape is @@.",
+    "rainbow": "Look at the @@.",
+    "want": "I @@ a balloon.",
+    "balloon": "I want a @@.",
+    "colour": "What @@ is it?",
+    "can": "I @@ see a bird.",
+    "see": "I @@ a rainbow.",
+    "right": "Yes, you're @@.",
+    "first": "This is the @@ one.",
+    "magical": "It's a @@ world.",
+    "fun": "It's @@.",
+    "black": "The cat is @@.",
+    "so": "It's @@ big!",
+    "many": "How @@ birds?",
+    "picture": "Look at the @@.",
+    "today": "It is @@.",
+    "paint": "Let's @@ a picture.",
+    "number": "What's the @@?",
+    "count": "Let's @@ the birds.",
+    "how": "@@ many birds?",
+    "bird": "It's a @@.",
+    "one": "I see @@ bird.",
+    "two": "I see @@ birds.",
+    "three": "I see @@ birds.",
+    "four": "I see @@ birds.",
+    "five": "I see @@ birds.",
+    "six": "I see @@ birds.",
+    "seven": "I see @@ birds.",
+    "eight": "I see @@ birds.",
+    "ten": "I see @@ birds.",
+    "eleven": "I see @@ birds.",
+    "twelve": "I see @@ birds.",
+    "rope": "This is a @@.",
+    "who": "@@ is she?",
+    "make": "Let's @@ a knot.",
+    "Chinese knot": "This is a @@.",
+    "beautiful": "It's @@.",
+    "only": "I have @@ one.",
+    "amazing": "It's @@!",
+    "show": "Let me @@ you.",
+    "baby": "The bird is a @@.",
+    "cheep": "The baby bird says @@.",
+    "egg": "This is an @@.",
+    "hungry": "The bird is @@.",
+    "around": "Look @@ you.",
+    "all": "@@ the birds are here.",
+    "all around": "The birds fly @@.",
+    "big": "It's a @@ bird.",
+    "little": "It's a @@ bird.",
+    "everywhere": "The birds are @@.",
+    "family": "This is my @@.",
+    "dad": "This is my @@.",
+    "father": "This is my @@.",
+    "mum": "This is my @@.",
+    "mother": "This is my @@.",
+    "brother": "This is my @@.",
+    "sister": "This is my @@.",
+    "grandpa": "This is my @@.",
+    "grandfather": "This is my @@.",
+    "grandma": "This is my @@.",
+    "grandmother": "This is my @@.",
+    "but": "He is small, @@ she is big.",
+    "people": "The @@ are happy.",
+    "story": "This is a @@.",
+    "cap": "This is my @@.",
+    "worry": "Don't @@.",
+    "on": "The cap is @@ my head.",
+    "come on": "@@! Let's go.",
+    "photo": "Look at the @@.",
+    "love": "I @@ my family.",
+    "Daddy": "I love you, @@.",
+    "Mummy": "I love you, @@.",
+    "where": "@@ is my dad?",
+    "dog": "This is my @@.",
+    "box": "It's in the @@."
+  };
+
   var CURRICULUM_WORDS = [];
   CURRICULUM.units.forEach(function (u) {
     u.words.forEach(function (w) { CURRICULUM_WORDS.push(w[0]); });
@@ -333,8 +491,10 @@ window.MVP_DATA = (function () {
      缩写→撇号；问答词→问答匹配；需大写词→首字母大写；多词短语→词间空格。 */
   function vowelFirst(w) { return /^[aeiou]/i.test(String(w || '')); }
   function frameFor(word) {
-    /* 漏字母：保留首尾，中间挖一个字母；短词挖中间那个 */
+    /* 漏字母：保留首尾，中间挖一个字母；缩写词保留撇号，短词挖中间那个 */
     var w = String(word || '');
+    var ap = w.indexOf("'");
+    if (ap > 0) return w.slice(0, ap - 1) + '_' + w.slice(ap);
     if (w.length <= 2) return w.charAt(0) + '_';
     var mid = Math.floor(w.length / 2);
     return w.slice(0, mid) + '_' + w.slice(mid + 1);
@@ -359,12 +519,22 @@ window.MVP_DATA = (function () {
     return out.slice(0, 2);
   }
 
+  /* ---------- 按错因题型 + 英文例句，为教材每个必掌握单词出题 ----------
+     每道题都给出完整英文句子语境，孩子根据句子和中文释义推断所缺内容，
+     不再出现「补全答语：___（多少；怎样）」这类无法理解的无语境题干。 */
+  function sentenceFor(word) {
+    return SENTENCES[word] || 'This is @@.';
+  }
+  function vocabFrame(word, hole) {
+    return sentenceFor(word).replace('@@', hole);
+  }
+
   var VOCAB_ITEMS = [];
   var vocabSeq = 0;
   CURRICULUM.units.forEach(function (u) {
     u.words.forEach(function (entry) {
       var word = entry[0], zh = entry[1], cat = entry[2];
-      var sid = u.id;
+      var sid = u.id, sent = sentenceFor(word);
       function addItem(o) {
         o.id = 'V' + (++vocabSeq);
         o.skill = sid;
@@ -373,6 +543,7 @@ window.MVP_DATA = (function () {
         o.type = o.type || 'fill';
         o.choices = o.choices || null;
         o.frame = o.frame || null;
+        o.acceptable = o.acceptable || null;
         o.hints = makeHints(o);
         o.transfer = false;
         o.fromVocab = true;
@@ -380,47 +551,50 @@ window.MVP_DATA = (function () {
       }
       var isPhrase = cat === 'phrase' || /\s/.test(word);
       var hasApos = word.indexOf("'") >= 0;
+      var ctx = '（' + zh + '）';
 
       if (cat === 'n' && !isPhrase) {
-        /* 名词：缺冠词（a/an）——覆盖冠词题型 */
+        /* 名词：用不带冠词的句型挖冠词位，答案 a/an + 名词 */
         var art = vowelFirst(word) ? 'an' : 'a';
-        addItem({ prompt: '填入合适的冠词：___ ' + word + '（' + zh + '）', answer: art + ' ' + word,
-          frame: '_ ' + word, explain: word + ' 前要加 ' + art + '。', tag: 'syntax.article', visual: word });
+        var artSent = 'This is @@ ' + word + '.';
+        addItem({ prompt: '读句子，填入合适的冠词：' + artSent.replace('@@', '___') + ctx,
+          answer: art, acceptable: [art + ' ' + word], frame: artSent.replace('@@', '_'),
+          explain: word + ' 前要加 ' + art + '。', tag: 'syntax.article' });
       } else if (cat === 'prep' || (isPhrase && /^(look at|come on|take care of)$/.test(word))) {
-        /* 介词/介词短语：缺介词 at/on 等 */
-        addItem({ prompt: '补全词组：' + zh, answer: word, frame: frameFor(word),
+        addItem({ prompt: '读句子，填入所缺的词：' + sent.replace('@@', '___') + ctx,
+          answer: word, frame: sent.replace('@@', '___'),
           explain: zh + '，注意介词。', tag: 'syntax.preposition' });
       } else if (cat === 'contr' || hasApos) {
-        /* 缩写与撇号 */
-        addItem({ prompt: '写出正确的缩写形式：' + zh, answer: word, frame: frameFor(word),
+        addItem({ prompt: '读句子，写出正确的缩写：' + sent.replace('@@', '___') + ctx,
+          answer: word, frame: sent.replace('@@', '___'),
           explain: zh + '，撇号不能丢。', tag: 'syntax.contraction' });
       } else if (cat === 'qa') {
-        /* 问答匹配：用固定答语句型 */
-        addItem({ prompt: '补全答语：___（' + zh + '）', answer: word, frame: frameFor(word),
-          explain: zh + '，答语要和问句一致。', tag: 'qa.mismatch' });
+        addItem({ prompt: '读句子，填入所缺的词：' + sent.replace('@@', '___') + ctx,
+          answer: word, frame: sent.replace('@@', '___'),
+          explain: zh + '，要和句子意思一致。', tag: 'qa.mismatch' });
       } else if (cat === 'capital') {
-        addItem({ prompt: '写出首字母大写的词：' + zh, answer: word, frame: frameFor(word),
+        addItem({ prompt: '读句子，写出首字母大写的词：' + sent.replace('@@', '___') + ctx,
+          answer: word, frame: sent.replace('@@', '___'),
           explain: zh + '，首字母要大写。', tag: 'mechanics.capital' });
       } else if (isPhrase) {
-        /* 多词短语：词间空格 */
-        addItem({ prompt: '补全短语（注意空格）：' + zh, answer: word, frame: frameFor(word),
+        addItem({ prompt: '读句子，补全短语（注意空格）：' + sent.replace('@@', '___') + ctx,
+          answer: word, frame: sent.replace('@@', '___'),
           explain: zh + '，两个词之间要留空格。', tag: 'mechanics.spacing' });
       } else if (cat === 'num' || /^[a-z]{1,3}$/.test(word)) {
-        /* 短词 / 数词：拼写选择（拼写错误） */
-        addItem({ type: 'choice', prompt: '哪个拼写正确？（' + zh + '）', answer: word,
-          choices: [word].concat(distractors(word)), explain: word + ' 是「' + zh + '」。',
-          tag: 'spell.substitution' });
+        addItem({ type: 'choice', prompt: '读句子，选出正确的词：' + sent.replace('@@', '___') + ctx,
+          answer: word, choices: [word].concat(distractors(word)), frame: sent.replace('@@', '___'),
+          explain: word + ' 是「' + zh + '」。', tag: 'spell.substitution' });
       } else {
-        /* 其余实词：漏字母（拼写专项主力） */
-        addItem({ prompt: '补全单词：' + zh, answer: word, frame: frameFor(word),
+        addItem({ prompt: '读句子，补全单词：' + sent.replace('@@', frameFor(word)) + ctx,
+          answer: word, frame: sent.replace('@@', frameFor(word)),
           explain: word + ' 是「' + zh + '」。', tag: 'spell.omission' });
       }
 
-      /* 每个单词再补一道「拼写错误」形近选择题，保证 spell.substitution 也覆盖全部词 */
+      /* 每个单词再补一道形近拼写选择题，也放在句子语境里辨析 */
       if (!isPhrase && word.length >= 2) {
-        addItem({ type: 'choice', prompt: '选出正确拼写：（' + zh + '）', answer: word,
-          choices: [word].concat(distractors(word)), explain: word + ' 是「' + zh + '」。',
-          tag: 'spell.substitution' });
+        addItem({ type: 'choice', prompt: '读句子，选出正确的拼写：' + sent.replace('@@', '___') + ctx,
+          answer: word, choices: [word].concat(distractors(word)), frame: sent.replace('@@', '___'),
+          explain: word + ' 是「' + zh + '」。', tag: 'spell.substitution' });
       }
     });
   });
@@ -434,6 +608,7 @@ window.MVP_DATA = (function () {
     OCR_EXCLUDED: OCR_EXCLUDED,
     WORD_BANK: WORD_BANK,
     ITEMS: ITEMS,
+    SENTENCES: SENTENCES,
     CURRICULUM: CURRICULUM,
     CURRICULUM_WORDS: CURRICULUM_WORDS,
     ITEMS_BY_UNIT: function (unit) { return ITEMS.filter(function (i) { return i.unit === unit; }); },

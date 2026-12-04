@@ -275,6 +275,20 @@ setTimeout(function () {
     const ans = r.exercises.map(e => e.answer.toLowerCase());
     return new Set(ans).size === ans.length;
   }));
+  const vocab = D.ITEMS.filter(it => it.fromVocab);
+  check('词汇题都有可读的英文句子语境', vocab.length > 0 && vocab.every(it =>
+    it.prompt.indexOf('@@') < 0 && /读句子[，：]/.test(it.prompt) &&
+    /[A-Za-z]/.test(it.prompt) && it.prompt.indexOf('（') > 0));
+  check('词汇题题干不再是纯中文无语境填空', vocab.every(it =>
+    it.prompt.indexOf('补全答语：___（') < 0 && it.prompt.indexOf('补全词组：') < 0 &&
+    it.prompt.indexOf('补全单词：') !== 0 && it.prompt.indexOf('填入合适的冠词：___ ') < 0));
+  check('冠词题答案与空格匹配', vocab.filter(it => it.tag === 'syntax.article').every(it =>
+    it.answer === 'a' || it.answer === 'an') &&
+    vocab.some(it => it.tag === 'syntax.article' && it.acceptable && it.acceptable.length > 0));
+  check('词汇选择题选项含正确答案且无@@', vocab.filter(it => it.type === 'choice').every(it =>
+    it.choices && it.choices.indexOf(it.answer) >= 0 && it.choices.every(c => c.indexOf('@@') < 0)));
+  check('练习纸词汇题框为完整句子', rows.every(r => r.exercises.every(e =>
+    e.frame && e.frame.indexOf('@@') < 0 && /[A-Za-z]{2,}/.test(e.frame))));
   check('答题错因归类覆盖 8 类而非技能默认', D.ITEMS.some(it => it.tag === 'spell.omission') &&
     D.ITEMS.some(it => it.tag === 'syntax.contraction') &&
     D.ITEMS.some(it => it.tag === 'mechanics.capital') &&
