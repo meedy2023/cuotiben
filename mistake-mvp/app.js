@@ -8,7 +8,6 @@
   var KEY = 'mistake_mvp_u1_v1';
   var INTERVALS = [1, 3, 7, 14];
   var state = null;
-  var pendingPhoto = null;
   var pendingImport = null;
   var sheetData = null;
   var sheetBackView = 'home';
@@ -445,7 +444,6 @@
       '<div class="field"><label>错因标签</label><select id="fTag">' + tags + '</select></div>' +
       '<div class="field"><label>技能节点</label><select id="fSkill">' + skills + '</select></div>' +
       '</div>' +
-      '<div class="field"><label>附上作业照片（可选，仅随本条错题保存在本机）</label><input type="file" id="fPhoto" accept="image/*"></div>' +
       '<div class="btn-row"><button class="btn btn-primary" data-action="add-mistake">加入错题库</button></div>' +
       '<p class="form-msg" id="msg"></p></div>';
 
@@ -639,9 +637,8 @@
     state.mistakes.push({
       id: 'U' + Date.now(), page: page, prompt: prompt, visual: '',
       child: child || '（未填）', correct: correct, tag: tag, skill: skill,
-      source: 'user', photo: pendingPhoto || null
+      source: 'user'
     });
-    pendingPhoto = null;
     save(); render();
     setMsg('已加入错题库，今日练习会优先照顾这个技能。');
   }
@@ -683,25 +680,6 @@
     t.textContent = msg;
     if (t.classList) t.classList.add('show');
     setTimeout(function () { if (t.classList) t.classList.remove('show'); }, 1800);
-  }
-
-  function handlePhoto(file) {
-    if (!file) return;
-    var reader = new FileReader();
-    reader.onload = function (ev) {
-      var img = new Image();
-      img.onload = function () {
-        var scale = Math.min(1, 480 / Math.max(img.width, img.height));
-        var c = document.createElement('canvas');
-        c.width = Math.round(img.width * scale);
-        c.height = Math.round(img.height * scale);
-        c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
-        try { pendingPhoto = c.toDataURL('image/jpeg', 0.7); } catch (e) { pendingPhoto = null; }
-        setMsg('照片已附上，点「加入错题库」时一起保存。');
-      };
-      img.src = ev.target.result;
-    };
-    reader.readAsDataURL(file);
   }
 
   document.addEventListener('click', function (e) {
@@ -793,7 +771,6 @@
       var sel = document.getElementById('fSkill');
       if (t && sel) sel.value = t.skill;
     }
-    if (e.target.id === 'fPhoto') handlePhoto(e.target.files && e.target.files[0]);
     if (e.target.id === 'importFile') {
       var file = e.target.files && e.target.files[0];
       if (!file) return;

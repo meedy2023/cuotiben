@@ -128,6 +128,7 @@ check('周报含四项指标', (els.main.innerHTML.match(/class="metric"/g) || [
 click({ 'data-action': 'nav', 'data-view': 'capture' });
 check('录入页渲染种子错题', els.main.innerHTML.indexOf('已录入') >= 0);
 check('录入页无导入样例按钮', els.main.innerHTML.indexOf('import-seed') < 0 && els.main.innerHTML.indexOf('导入样例') < 0);
+check('录入页无照片附件控件与说明', els.main.innerHTML.indexOf('fPhoto') < 0 && els.main.innerHTML.indexOf('附上作业照片') < 0 && els.main.innerHTML.indexOf('type="file"') < 0);
 
 /* ---------- OCR 切题 / 识错回归（参考语文生字拍照识错方案） ---------- */
 check('OCR 模块已加载', !!OCR && typeof OCR.normalizeCandidates === 'function');
