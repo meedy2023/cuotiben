@@ -278,8 +278,13 @@ setTimeout(function () {
   /* 提示只给线索：脱敏后不含完整答案，旧链接带的 explain 也要现场脱敏 */
   const hintSpans = (paper.match(/<span class="exhint">([^<]*)<\/span>/g) || []).map(s => s.replace(/<[^>]+>/g, ''));
   check('练习纸提示已脱敏且仍有内容', hintSpans.length > 0 && hintSpans.every(h => h.trim().length > 1) &&
-    rows.every(r => r.exercises.every(e => e.hint && e.hint.trim().length > 1 &&
-      (String(e.answer).length <= 2 || e.hint.toLowerCase().indexOf(String(e.answer).toLowerCase()) < 0))));
+    rows.every(r => r.exercises.every(e => !e.hint || String(e.answer).length <= 2 ||
+      e.hint.toLowerCase().indexOf(String(e.answer).toLowerCase()) < 0)));
+  const leakPaper = SH.paperHTML([{ id: 'L1', name: '拼写', answer: 'find', kind: 'phrase', exercises: [
+    { frame: 'f _ n d', answer: 'find', explain: 'find 中间是 -in-。' }
+  ] }], '2026-12-04');
+  check('残留答案片段的提示整条去掉', leakPaper.indexOf('中间是') < 0 &&
+    (leakPaper.match(/class="exhint"/g) || []).length === 0);
   const oldLinkPaper = SH.paperHTML([{ id: 'O1', name: '拼写', answer: 'pencil', word: '', focus: '', kind: 'spell',
     exercises: [{ frame: 'p _ n c _ l', answer: 'pencil', explain: 'pencil 有 6 个字母。' }] }], '2026-12-04');
   check('旧分享链接的答案解析也脱敏', oldLinkPaper.indexOf('pencil 有 6 个字母') < 0 &&

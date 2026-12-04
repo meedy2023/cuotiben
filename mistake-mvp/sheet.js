@@ -75,6 +75,16 @@
     });
     text = text.replace(/\s+/g, ' ').replace(/[，。、]\s*[，。、]+/g, '。').trim();
     if (text.length < 5 || text.toLowerCase().indexOf(ans.toLowerCase()) >= 0) return fallback;
+    /* 残留答案字母片段（如「中间是 -in-」里的 in）也算泄题，整条提示不显示 */
+    var low = text.toLowerCase();
+    var leak = parts.some(function (w) {
+      var lw = w.toLowerCase();
+      for (var i = 0; i + 2 <= lw.length; i++) {
+        if (low.indexOf(lw.slice(i, i + 2)) >= 0) return true;
+      }
+      return false;
+    });
+    if (leak) return '';
     return text;
   }
 
