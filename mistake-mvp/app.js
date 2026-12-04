@@ -180,7 +180,7 @@
     var cur = ses.current;
     var item = D.itemById(cur.itemId);
     var val = item.type === 'choice' ? (cur.selected || '') : (cur.typed || '');
-    if (!String(val).trim()) { setMsg('先写一个答案，或者点一下「需要一点帮助」。'); return; }
+    if (!String(val).trim()) { setMsg('先写答案，或点「提示」。'); return; }
 
     var ok = norm(val) === norm(item.answer) ||
       (item.acceptable || []).some(function (a) { return norm(a) === norm(val); });
