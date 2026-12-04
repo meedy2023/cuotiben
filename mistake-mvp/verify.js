@@ -321,6 +321,16 @@ setTimeout(function () {
   check('点出具体字母的大写提示改成首字母要大写', capPaper.indexOf('首字母要大写') >= 0 &&
     capPaper.indexOf('的 T 要大写') < 0 && capPaper.indexOf(' T ') < 0 &&
     D.itemById('S5-05').explain === '句首字母要大写。');
+  const aMask = SH.maskAnswer('Is it a pen?');
+  const aPaper = SH.paperHTML([{ id: 'A1', name: '问答专项', answer: 'Is it a pen?', kind: 'qa',
+    exercises: [{ frame: aMask, answer: 'Is it a pen?', explain: '猜东西要用疑问句，还要带 a。' }] }], '2026-12-04');
+  check('冠词 a 挖空且提示不直接出现冠词',
+    aMask.indexOf('＿') >= 0 && aMask.indexOf(' a ') < 0 &&
+    D.itemById('S4-03').explain.indexOf('带 a') < 0 &&
+    aPaper.indexOf('还要带 a') < 0 && aPaper.indexOf('带 a。') < 0 &&
+    aPaper.indexOf('＿＿。') >= 0);
+  check('冠词空单独成空不跟相邻空合并',
+    aPaper.indexOf('<span class="exblank">　</span>') >= 0);
   const iconPaper = SH.paperHTML([
     { id: 'X1', name: '文具名词拼写', answer: 'eraser', word: 'This is ____（橡皮图）', focus: '', visual: 'eraser' },
     { id: 'X2', name: 'Is it a ...? 疑问句', answer: 'a book', word: 'This is ____（书图）', focus: '疑问句 + 不定冠词 a', visual: 'book' }

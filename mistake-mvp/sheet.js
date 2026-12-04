@@ -46,7 +46,7 @@
   /* 答案挖空：供没有 frame 的选择题生成书写框，逐词保留首尾字母提示句型 */
   function maskAnswer(answer) {
     return String(answer == null ? '' : answer).replace(/[A-Za-z']+/g, function (w) {
-      if (w.length === 1) return w;
+      if (w.length === 1) return w.toLowerCase() === 'a' ? '＿' : w;
       if (w.length === 2) return w.charAt(0) + '_';
       return w.charAt(0) + '___' + w.charAt(w.length - 1);
     });
@@ -73,6 +73,11 @@
     forms.forEach(function (w) {
       if (w.length > 1) text = text.split(w).join('＿＿');
     });
+    /* 单字母冠词 a/an 太短，不能按词直接替换；只脱敏作为独立词出现的冠词，
+       例如「还要带 a。」→「还要带 ＿＿。」，避免提示里点出答案 */
+    if (/\ba\b|\ban\b/i.test(ans)) {
+      text = text.replace(/(^|[\s，。、])(?:a|an)(?=$|[\s，。、])/gi, '$1＿＿');
+    }
     text = text.replace(/\s+/g, ' ').replace(/[，。、]\s*[，。、]+/g, '。').trim();
     /* 「句首 X 的 T 要大写」这类点出具体字母的写法，统一改成「首字母要大写」，不给字母线索 */
     text = text.replace(/(?:句首|开头)[^。；;]{0,10}的\s*[A-Za-z]\s*要大写/g, '首字母要大写');
@@ -191,6 +196,7 @@
   /* 句型框里的下划线合并成一个书写空：___ 整词空拉长，单个 _ 字母空保持窄 */
   function frameHTML(frame) {
     return esc(String(frame == null ? '' : frame))
+      .replace(/＿/g, '<span class="exblank">　</span>')
       .replace(/(?:_[\s]*){1,}/g, function (m) {
         var n = (m.match(/_/g) || []).length;
         return '<span class="exblank' + (n >= 2 ? ' exblank-word' : '') + '">　</span>';
@@ -242,6 +248,7 @@
     dueRows: dueRows,
     packSheet: packSheet,
     unpackSheet: unpackSheet,
-    paperHTML: paperHTML
+    paperHTML: paperHTML,
+    maskAnswer: maskAnswer
   };
 })();
