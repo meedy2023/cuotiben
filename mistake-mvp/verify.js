@@ -252,6 +252,11 @@ setTimeout(function () {
   check('每题只保留一行练习格', writingBlocks.length > 0 &&
     writingBlocks.every(b => (b.match(/class="fourline"/g) || []).length === 1) &&
     paper.indexOf('照题写一遍') >= 0 && paper.indexOf('照题写三遍') < 0);
+  const css = require('fs').readFileSync(__dirname + '/styles.css', 'utf8');
+  check('书写区拉长加宽且题干空更长', /\.fourline\s*\{[^}]*height:\s*26mm/.test(css) &&
+    /\.fourline\s*\{\s*height:\s*22mm/.test(css) &&
+    /\.lines4\s*\{[^}]*width:\s*100%/.test(css) &&
+    /\.exblank\s*\{[^}]*min-width:\s*5ch/.test(css));
   check('纸面渲染题型标签与专项小题', paper.indexOf('class="kindtag"') >= 0 &&
     paper.indexOf('class="exblank"') >= 0 && (paper.match(/class="ex"/g) || []).length > 1);
   /* 提示只给线索：脱敏后不含完整答案，旧链接带的 explain 也要现场脱敏 */

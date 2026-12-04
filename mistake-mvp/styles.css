@@ -283,13 +283,14 @@ body.sheetmode .topbar { display: none; }
 #sheet .ex .exq { font-size: 11pt; margin-bottom: 1mm; line-height: 1.7; }
 #sheet .ex .exno { color: var(--blue); font-weight: 600; }
 #sheet .ex .exframe { letter-spacing: 1px; }
-#sheet .ex .exblank { display: inline-block; min-width: 3ch; border-bottom: 1.5px solid #555; }
+#sheet .ex .exblank { display: inline-block; min-width: 5ch; border-bottom: 1.5px solid #555; }
 #sheet .ex .exhint { color: #888; font-size: 9.5pt; margin-left: 6px; }
 #sheet .ex .picon { width: 30px; height: 30px; }
 #sheet .ex .picon svg { width: 26px; height: 26px; }
 /* 四线三格：四条等距横线、三个等高的格；用百分比定位，窄屏缩放后仍等距；格内不显示答案 */
+.lines4 { width: 100%; }
 .fourline {
-  height: 18mm; position: relative; margin-bottom: 3mm;
+  height: 26mm; position: relative; margin-bottom: 3mm;
   background: linear-gradient(to bottom,
     #9AA0A6 0, #9AA0A6 1.5px,
     transparent 1.5px, transparent 33.333%,
@@ -323,7 +324,7 @@ body.sheetmode .topbar { display: none; }
 }
 @media (max-width: 620px) {
   body.sheetmode #sheet { padding: 8mm 5mm 14mm; }
-  .fourline { height: 15mm; }
+  .fourline { height: 22mm; }
   .prompt { font-size: 20px; }
   .app { padding: 18px 14px 32px; }
   .topbar { gap: 10px; }
