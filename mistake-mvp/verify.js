@@ -257,6 +257,8 @@ setTimeout(function () {
     /\.fourline\s*\{\s*--flh:\s*11mm/.test(css) &&
     /\.lines4\s*\{[^}]*width:\s*100%/.test(css) &&
     /\.exblank\s*\{[^}]*min-width:\s*5ch/.test(css));
+  check('各题间距收紧', /#sheet \.grp \{[^}]*margin-bottom: 5mm/.test(css) &&
+    /#sheet \.ex \{[^}]*margin: 1mm 0 1\.5mm/.test(css));
   const fourBlock = (css.match(/\.fourline\s*\{\s*--flh: 13mm[^}]*\}/) || [''])[0];
   check('四线三格按样张：红色上下实线中间虚线且三格等高',
     /--xh:\s*calc\(var\(--flh\) \/ 3\)/.test(fourBlock) &&
