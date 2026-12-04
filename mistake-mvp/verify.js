@@ -83,6 +83,8 @@ check('选择题包含正确答案', choiceBad === 0);
 check('错因标签与技能映射有效', tagBad === 0);
 check('种子错题已载入', st().mistakes.length === D.SEED_MISTAKES.length, st().mistakes.length + ' 条');
 check('初始视图渲染成功', els.main.innerHTML.indexOf('开始今日练习') >= 0);
+check('首页精简说明且保留单元标题', els.main.innerHTML.indexOf(D.UNIT.subtitle) >= 0 &&
+  els.main.innerHTML.indexOf(D.UNIT.seedNote) < 0);
 
 click({ 'data-action': 'start' });
 check('练习会话已创建', !!st().active && st().view === 'practice');

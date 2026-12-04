@@ -339,11 +339,10 @@
     var html = '';
 
     html += '<div class="card tint"><h2>' + esc(D.UNIT.title) + '</h2>' +
-      '<p class="small">' + esc(D.UNIT.subtitle) + '</p>' +
-      '<p class="tiny muted">' + esc(D.UNIT.source) + '。' + esc(D.UNIT.seedNote) + '</p></div>';
+      '<p class="small">' + esc(D.UNIT.subtitle) + '</p></div>';
 
     html += '<div class="card"><h2>今天只走一小步</h2>' +
-      '<p class="muted">一次 ' + D.UNIT.sessionSize + ' 道题，约 8 分钟。做对就收，不用把题库刷完。</p>' +
+      '<p class="muted">一次 ' + D.UNIT.sessionSize + ' 题，约 8 分钟，做对就收。</p>' +
       '<div class="btn-row">' +
       '<button class="btn btn-primary" data-action="start">开始今日练习</button>' +
       '<button class="btn" data-action="start-review"' + (due.length ? '' : ' disabled') + '>复习到期' +
@@ -354,7 +353,7 @@
     if (pending.length) {
       html += pending.slice(0, 3).map(function (s) { return skillRow(s, counts[s.id], true); }).join('');
     } else {
-      html += '<p class="muted">没有待练技能了。等复习日期到了再来，或者到「录入错题」添加新错题。</p>';
+      html += '<p class="muted">暂无待练技能，等复习日到或到「录入错题」添加。</p>';
     }
     html += '</div>';
 
@@ -369,7 +368,7 @@
           '</div>';
       }).join('');
     } else {
-      html += '<p class="muted">还没有。连续两次不看提示做对，技能就会移到这里，并进入 1 / 3 / 7 / 14 天复习。</p>';
+      html += '<p class="muted">还没有。连续两次无提示做对即可移到这里。</p>';
     }
     html += '</div>';
     return html;
@@ -437,7 +436,7 @@
     }).join('');
 
     var html = '<div class="card"><h2>录入一条错题</h2>' +
-      '<p class="small muted">手动填写这一条错题。选好错因标签后，系统会自动匹配技能节点。</p>' +
+      '<p class="small muted">选好错因标签，自动匹配技能节点。</p>' +
       '<div class="grid-2">' +
       '<div class="field"><label>题目</label><input type="text" id="fPrompt" placeholder="例如：Is it ______ pencil?"></div>' +
       '<div class="field"><label>页码 / 位置</label><input type="text" id="fPage" placeholder="例如：第2页 3(2)"></div>' +
@@ -471,8 +470,7 @@
 
   function viewOCR() {
     return '<div class="card"><h2>拍照识别</h2>' +
-      '<p class="small muted">识别只给候选，不下结论：拍照切题后由视觉模型读手写与红笔，' +
-      '<b>红色长勾一律不收</b>，只有红叉/红圈才进核对页，家长勾选确认后才入库。</p>' +
+      '<p class="small muted">识别只给候选：<b>红色长勾一律不收</b>，红叉/红圈才进核对，勾选确认后入库。</p>' +
       '</div><div id="ocrHost"></div>';
   }
 
@@ -491,7 +489,7 @@
       (m.hintTrend > 0.05 ? '最近 5 次提示依赖在下降' : (m.hintTrend < -0.05 ? '最近 5 次提示依赖上升' : '提示依赖基本持平'));
 
     var html = '<div class="card"><h2>家长周报</h2>' +
-      '<p class="small muted">这里不显示分数和排名。只看四件事：同类错有没有再出现、能不能不看提示做对、提示是不是越用越少、换情境还做不做得出来。</p></div>';
+      '<p class="small muted">不看分数排名，只看四项：同类错复发、无提示做对、提示减少、换情境会做。</p></div>';
 
     html += '<div class="grid-4">' +
       '<div class="metric"><div class="label">同类错误二次发生率</div><div class="value">' + pct(m.recurrence) + '</div>' +
@@ -512,7 +510,7 @@
           '<span class="track"><span class="fill" style="display:block;width:' + pct(k.p) + '"></span></span>' +
           '<span class="num">' + pct(k.p) + '</span></div>';
       }).join('') +
-      '<p class="tiny muted" style="margin-top:12px">掌握 = 连续 2 次无提示做对，且掌握度 ≥ 85%。已撤架技能 ' + m.mastered + ' / ' + D.SKILLS.length + '。</p></div>';
+      '<p class="tiny muted" style="margin-top:12px">掌握：连续 2 次无提示做对且掌握度 ≥ 85%。已撤架 ' + m.mastered + ' / ' + D.SKILLS.length + '。</p></div>';
 
     html += '<div class="card"><h3>错因分布（来自采集的错题）</h3>' +
       (dist.length ? dist.map(function (d) { return barRow(d.name, d.count, maxTag); }).join('') : '<p class="muted">还没有错题。</p>') +
@@ -521,7 +519,7 @@
     html += '<div class="advice"><b style="font-weight:500">这周只做一件事：</b>' + esc(advice()) + '</div>';
 
     html += '<div class="card soft" style="margin-top:16px"><h3>演示工具（跑通闭环用）</h3>' +
-      '<p class="small muted">当前是演示第 ' + state.demoDay + ' 天。点「跳到明天」可让已掌握技能进入复习队列，验证 1 / 3 / 7 / 14 天排程。</p>' +
+      '<p class="small muted">演示第 ' + state.demoDay + ' 天。「跳到明天」可验证 1 / 3 / 7 / 14 天复习排程。</p>' +
       '<div class="btn-row"><button class="btn" data-action="advance-day">跳到明天</button>' +
       '<button class="btn" data-action="reset">重置全部演示数据</button></div>' +
       '<p class="form-msg" id="msg"></p></div>';
@@ -565,27 +563,25 @@
   function viewData() {
     var dup = IO.dedupeMistakes(state.mistakes);
     var html = '<div class="card"><h2>数据备份与迁移</h2>' +
-      '<p class="small muted">练习记录只存在这台设备的浏览器里。换设备或清理浏览器前，先导出一份 JSON；' +
-      '导入时按「位置 + 错拼 + 正确形式」合并，不会覆盖已有的掌握进度。</p>' +
+      '<p class="small muted">数据只存本机。换设备前先导出；导入按「位置 + 错拼 + 正确形式」合并，不覆盖掌握进度。</p>' +
       '<div class="btn-row">' +
       '<button class="btn btn-primary" data-action="export-data">导出备份 JSON</button>' +
       '<label class="file-btn">选择备份文件<input type="file" id="importFile" accept=".json,application/json"></label>' +
       '<button class="btn" data-action="import-data"' + (pendingImport ? '' : ' disabled') + '>确认导入并合并</button>' +
       '</div>' +
       '<p class="small muted" id="importInfo">' +
-      (pendingImport ? '已就绪：' + esc(pendingImport.meta.app || '备份文件') + '，' + pendingImport.data.mistakes.length + ' 条错题。点「确认导入并合并」生效。' :
-        '当前共 ' + state.mistakes.length + ' 条错题、' + state.responses.length + ' 次作答。') + '</p>' +
+      (pendingImport ? '已就绪：' + esc(pendingImport.meta.app || '备份文件') + '，' + pendingImport.data.mistakes.length + ' 条错题，点「确认导入并合并」生效。' :
+        '当前 ' + state.mistakes.length + ' 条错题、' + state.responses.length + ' 次作答。') + '</p>' +
       '<p class="form-msg" id="msg"></p></div>';
 
     html += '<div class="card"><h3>重复错题检查</h3>' +
       '<p class="small muted">' + (dup.groups ?
-        ('发现 ' + dup.groups + ' 组重复（共 ' + dup.removed + ' 条多余记录）。合并会保留最完整的一条，历史与掌握进度不变。') :
-        '没有发现重复记录。') + '</p>' +
+        ('发现 ' + dup.groups + ' 组重复（' + dup.removed + ' 条多余）。合并保留最完整一条，进度不变。') :
+        '没有重复记录。') + '</p>' +
       '<div class="btn-row"><button class="btn" data-action="dedupe-data"' + (dup.groups ? '' : ' disabled') + '>合并重复错题</button></div></div>';
 
     html += '<div class="card"><h3>添加到手机主屏</h3>' +
-      '<p class="small muted">发布成网址后，用手机浏览器打开：iPhone Safari 点「分享 → 添加到主屏幕」，' +
-      '安卓 Chrome 点「菜单 → 添加到主屏幕」。之后全屏打开、离线也能用，数据仍只在本机。</p></div>';
+      '<p class="small muted">手机浏览器打开后：Safari「分享 → 添加到主屏幕」，Chrome「菜单 → 添加到主屏幕」。</p></div>';
 
     var sync = window.MVP_SYNC ? window.MVP_SYNC.status() : { on: false, text: '云同步模块未加载，当前为离线模式。' };
     html += '<div class="card soft"><h3>云同步</h3>' +
@@ -594,7 +590,7 @@
       '<button class="btn" data-action="sync-status">刷新状态</button>' +
       '<button class="btn" data-action="sync-push"' + (sync.on ? '' : ' disabled') + '>立即同步</button>' +
       '</div>' +
-      '<p class="tiny muted" style="margin-top:8px">配置方式：浏览器控制台执行 MVP_SYNC.configure({ endpoint: "你的同步端点", token: "可选令牌" })。未配置时不会产生任何网络请求。</p></div>';
+      '<p class="tiny muted" style="margin-top:8px">控制台执行 MVP_SYNC.configure({ endpoint, token }) 启用；未配置不发网络请求。</p></div>';
     return html;
   }
 

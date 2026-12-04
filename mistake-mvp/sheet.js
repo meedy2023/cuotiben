@@ -81,7 +81,7 @@
   /* 四线三格：上中下三格由 CSS 画四条线；第 1 格淡显答案作描红，其余留白 */
   function paperHTML(rows, date) {
     var html = '<div class="shead"><h2>每日英语练习纸</h2>' +
-      '<div class="sd">日期：' + esc(date) + '　姓名：＿＿＿＿　一题写三遍，先照淡字再自己写</div></div>';
+      '<div class="sd">日期：' + esc(date) + '　姓名：＿＿＿＿　先描淡字，再自己写</div></div>';
     rows.forEach(function (r, i) {
       html += '<div class="grp"><div class="ghint">' +
         '<span class="no">' + (i + 1) + '.</span> ' + esc(r.name) +
@@ -94,7 +94,7 @@
       }
       html += '</div></div>';
     });
-    html += '<p class="noprint-tip">写完后拍回来，或回到应用里逐项批改。</p>';
+    html += '<p class="noprint-tip">写完拍回来批改。</p>';
     return html;
   }
 

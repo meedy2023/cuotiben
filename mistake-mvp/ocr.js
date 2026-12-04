@@ -359,8 +359,8 @@
     box.style.display = 'block';
     var need = PENDING.filter(function (p) { return p.needConfirm; }).length;
     box.innerHTML = '<h3>核对识别结果</h3>' +
-      '<p class="small muted">AI 可能认错，请逐条核对：勾选才加入，取消勾选则跳过。识别内容不可修改，避免误操作。' +
-      (need ? ' 其中 <b>' + need + ' 条</b>标了「待确认」，请对照原图看一眼。' : '') + '</p>' +
+      '<p class="small muted">勾选加入，取消跳过，内容不可改。' +
+      (need ? '<b>' + need + ' 条待确认</b>，请对照原图。' : '') + '</p>' +
       PENDING.map(function (p, i) {
         var t = D.tagById(p.tag);
         return '<label class="ocr-row' + (p.needConfirm ? ' ocr-row-warn' : '') + '">' +
@@ -382,11 +382,10 @@
   function render() {
     if (!hostEl) return;
     var banner = isOfficialHost() ? '' :
-      '<div class="ocr-note">当前是本机演示：AI 识别需正式发布域名。可直接点「导入本机已识别样本」跑通核对 → 入库闭环。</div>';
+      '<div class="ocr-note">本机演示：AI 识别需正式域名，可点「导入本机已识别样本」体验核对入库。</div>';
     hostEl.innerHTML = banner +
       '<div class="card"><h3>拍照切题</h3>' +
-      '<p class="small muted">上传整页作业，系统按长宽比智能切片（切点落在行间空白、留 8% 重叠不切断字），' +
-      '再交给视觉模型逐题读手写答案与红笔批改。<b>红色长勾一律不收</b>，只有红叉或红圈才算错题。</p>' +
+      '<p class="small muted">整页作业自动切片后逐题识别。<b>红色长勾一律不收</b>，只有红叉或红圈算错题。</p>' +
       '<input type="file" id="ocrFile" accept="image/*" multiple style="display:none">' +
       '<div class="btn-row"><button class="btn" data-ocr="choose">选择作业照片</button>' +
       '<button class="btn btn-primary" data-ocr="scan" id="ocrScan" disabled>开始 AI 识别</button>' +
