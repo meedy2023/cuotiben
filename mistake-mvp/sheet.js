@@ -79,10 +79,10 @@
       text = text.replace(/(^|[\s，。、])(?:a|an)(?=$|[\s，。、])/gi, '$1＿＿');
     }
     text = text.replace(/\s+/g, ' ').replace(/[，。、]\s*[，。、]+/g, '。').trim();
-    /* 「句首 X 的 T 要大写」这类点出具体字母的写法，统一改成「首字母要大写」，不给字母线索 */
+    /* 点出具体字母的大小写写法，统一改成「首字母要大写」，不给字母线索 */
     text = text.replace(/(?:句首|开头)[^。；;]{0,10}的\s*[A-Za-z]\s*要大写/g, '首字母要大写');
     if (text.length < 5 || text.toLowerCase().indexOf(ans.toLowerCase()) >= 0) return fallback;
-    /* 残留答案字母片段（如「中间是 -in-」里的 in）也算泄题，整条提示不显示 */
+    /* 残留答案字母片段也算泄题，整条提示不显示 */
     var low = text.toLowerCase();
     var leak = parts.some(function (w) {
       var lw = w.toLowerCase();

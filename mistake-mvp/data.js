@@ -85,7 +85,7 @@ window.MVP_DATA = (function () {
 
     { id: 'S2-01', skill: 'S2', level: 2, type: 'fill', prompt: '______ your bag.（整理书包图）', visual: 'bag', answer: 'Look at', frame: '___ ___ your bag.', explain: 'look 后面接东西时要加 at。' },
     { id: 'S2-02', skill: 'S2', level: 2, type: 'fill', prompt: 'This gift is ______ you.', visual: 'gift', answer: 'for', frame: 'This gift is ___ you.', explain: '「给你」用 for you。' },
-    { id: 'S2-03', skill: 'S2', level: 2, type: 'fill', prompt: 'f _ nd 发现，找到', visual: '', answer: 'find', frame: 'f _ n d', explain: 'find 中间是 -in-。' },
+    { id: 'S2-03', skill: 'S2', level: 2, type: 'fill', prompt: 'f _ nd 发现，找到', visual: '', answer: 'find', frame: 'f _ n d', explain: '根据中文提示补全单词里缺的字母。' },
     { id: 'S2-04', skill: 'S2', level: 2, type: 'fill', prompt: 'th _ re 在那里', visual: '', answer: 'there', frame: 't h _ r e', explain: 'there 里有 here。' },
     { id: 'S2-05', skill: 'S2', level: 2, type: 'fill', prompt: 'pl _ ase 请', visual: '', answer: 'please', frame: 'p l _ a s e', explain: 'please 里是 -ea-。' },
     { id: 'S2-06', skill: 'S2', level: 2, type: 'fill', prompt: '______ your name? — My name is Amy.', visual: '', answer: "What's", frame: "___ your name?", explain: "What's = What is，撇号不能丢。" },
