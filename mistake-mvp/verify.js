@@ -257,10 +257,12 @@ setTimeout(function () {
     /\.fourline\s*\{\s*--flh:\s*22mm/.test(css) &&
     /\.lines4\s*\{[^}]*width:\s*100%/.test(css) &&
     /\.exblank\s*\{[^}]*min-width:\s*5ch/.test(css));
-  check('四线三格按规范区分虚线实线与基准线', /repeating-linear-gradient/.test(css) &&
-    css.indexOf('#5F6368') >= 0 && css.indexOf('#D24B4B') >= 0 &&
-    /background-position:\s*0 0,\s*0 calc\(var\(--flh\) \/ 3/.test(css) &&
-    /calc\(var\(--flh\) \* 2 \/ 3/.test(css));
+  const fourBlock = (css.match(/\.fourline\s*\{\s*--flh: 26mm[^}]*\}/) || [''])[0];
+  check('四线三格采用标准英文书写线型与比例', /--xh:\s*calc\(var\(--flh\) \/ 2\.5\)/.test(fourBlock) &&
+    (fourBlock.match(/repeating-linear-gradient/g) || []).length === 1 &&
+    fourBlock.indexOf('#2F3437') >= 0 && fourBlock.indexOf('#AEB4BD') >= 0 &&
+    /background-position:\s*0 0,\s*0 calc\(var\(--xh\)/.test(fourBlock) &&
+    /var\(--xh\) \* 2/.test(fourBlock));
   check('纸面渲染题型标签与专项小题', paper.indexOf('class="kindtag"') >= 0 &&
     paper.indexOf('class="exblank"') >= 0 && (paper.match(/class="ex"/g) || []).length > 1);
   /* 提示只给线索：脱敏后不含完整答案，旧链接带的 explain 也要现场脱敏 */
