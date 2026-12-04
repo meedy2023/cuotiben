@@ -177,8 +177,9 @@
   }
 
   function ensureSdk() {
+    if (window.WorkBuddyCloud) return Promise.resolve();
+    if (window.__loadWorkBuddyCloudSDK) return window.__loadWorkBuddyCloudSDK();
     return new Promise(function (resolve, reject) {
-      if (window.WorkBuddyCloud) { resolve(); return; }
       if (!CONFIG.sdkUrl) { reject(new Error('NO_SDK')); return; }
       var s = document.createElement('script');
       s.src = CONFIG.sdkUrl;
