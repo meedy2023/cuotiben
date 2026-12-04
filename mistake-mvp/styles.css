@@ -290,7 +290,7 @@ body.sheetmode .topbar { display: none; }
 /* 四线三格（按标准样张）：红色线条，第一/第四条实线、第二/第三条点状虚线，三格等高 */
 .lines4 { width: 100%; }
 .fourline {
-  --flh: 26mm;
+  --flh: 13mm;
   --xh: calc(var(--flh) / 3);
   height: var(--flh); position: relative; margin-bottom: 3mm;
   background-image:
@@ -327,7 +327,7 @@ body.sheetmode .topbar { display: none; }
 }
 @media (max-width: 620px) {
   body.sheetmode #sheet { padding: 8mm 5mm 14mm; }
-  .fourline { --flh: 22mm; }
+  .fourline { --flh: 11mm; }
   .prompt { font-size: 20px; }
   .app { padding: 18px 14px 32px; }
   .topbar { gap: 10px; }

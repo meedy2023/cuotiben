@@ -253,11 +253,11 @@ setTimeout(function () {
     writingBlocks.every(b => (b.match(/class="fourline"/g) || []).length === 1) &&
     paper.indexOf('照题写一遍') >= 0 && paper.indexOf('照题写三遍') < 0);
   const css = require('fs').readFileSync(__dirname + '/styles.css', 'utf8');
-  check('书写区拉长加宽且题干空更长', /\.fourline\s*\{[^}]*--flh:\s*26mm/.test(css) &&
-    /\.fourline\s*\{\s*--flh:\s*22mm/.test(css) &&
+  check('书写区格距调小一半且题干空保留', /\.fourline\s*\{[^}]*--flh:\s*13mm/.test(css) &&
+    /\.fourline\s*\{\s*--flh:\s*11mm/.test(css) &&
     /\.lines4\s*\{[^}]*width:\s*100%/.test(css) &&
     /\.exblank\s*\{[^}]*min-width:\s*5ch/.test(css));
-  const fourBlock = (css.match(/\.fourline\s*\{\s*--flh: 26mm[^}]*\}/) || [''])[0];
+  const fourBlock = (css.match(/\.fourline\s*\{\s*--flh: 13mm[^}]*\}/) || [''])[0];
   check('四线三格按样张：红色上下实线中间虚线且三格等高',
     /--xh:\s*calc\(var\(--flh\) \/ 3\)/.test(fourBlock) &&
     (fourBlock.match(/linear-gradient\(#E28D9A, #E28D9A\)/g) || []).length === 2 &&
