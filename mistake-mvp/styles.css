@@ -284,6 +284,7 @@ body.sheetmode .topbar { display: none; }
 #sheet .ex .exno { color: var(--blue); font-weight: 600; }
 #sheet .ex .exframe { letter-spacing: 1px; }
 #sheet .ex .exblank { display: inline-block; min-width: 5ch; border-bottom: 1.5px solid #555; }
+#sheet .ex .exblank-word { min-width: 12ch; }
 #sheet .ex .exhint { color: #888; font-size: 9.5pt; margin-left: 6px; }
 #sheet .ex .picon { width: 30px; height: 30px; }
 #sheet .ex .picon svg { width: 26px; height: 26px; }

@@ -266,6 +266,15 @@ setTimeout(function () {
     /var\(--xh\) \* 2/.test(fourBlock));
   check('纸面渲染题型标签与专项小题', paper.indexOf('class="kindtag"') >= 0 &&
     paper.indexOf('class="exblank"') >= 0 && (paper.match(/class="ex"/g) || []).length > 1);
+  const gapPaper = SH.paperHTML([
+    { id: 'G1', name: '拼写', answer: 'pen', kind: 'spell', exercises: [
+      { frame: 'I have a ___.', answer: 'pen', hint: '提示' },
+      { frame: 'p _ n c _ l', answer: 'pencil', hint: '提示' }] }
+  ], '2026-12-04');
+  check('整词空拉长而字母空保持窄', /class="exblank exblank-word"/.test(gapPaper) &&
+    (gapPaper.match(/class="exblank"/g) || []).length === 2 &&
+    /\.exblank-word\s*\{[^}]*min-width:\s*12ch/.test(css) &&
+    /\.exblank\s*\{[^}]*min-width:\s*5ch/.test(css));
   /* 提示只给线索：脱敏后不含完整答案，旧链接带的 explain 也要现场脱敏 */
   const hintSpans = (paper.match(/<span class="exhint">([^<]*)<\/span>/g) || []).map(s => s.replace(/<[^>]+>/g, ''));
   check('练习纸提示已脱敏且仍有内容', hintSpans.length > 0 && hintSpans.every(h => h.trim().length > 1) &&

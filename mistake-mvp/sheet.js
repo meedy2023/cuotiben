@@ -176,10 +176,13 @@
     } catch (e) { return null; }
   }
 
-  /* 句型框里的下划线合并成一个书写空 */
+  /* 句型框里的下划线合并成一个书写空：___ 整词空拉长，单个 _ 字母空保持窄 */
   function frameHTML(frame) {
     return esc(String(frame == null ? '' : frame))
-      .replace(/(?:_[\s]*){1,}/g, '<span class="exblank">　</span>');
+      .replace(/(?:_[\s]*){1,}/g, function (m) {
+        var n = (m.match(/_/g) || []).length;
+        return '<span class="exblank' + (n >= 2 ? ' exblank-word' : '') + '">　</span>';
+      });
   }
 
   /* 四线三格：题干按专项题型呈现，格内全部留白，不显示答案 */
