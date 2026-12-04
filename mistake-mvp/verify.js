@@ -169,6 +169,10 @@ click({ 'data-action': 'nav', 'data-view': 'ocr' });
 check('拍照识别独立页含 OCR 容器且无手动录入按钮', st().view === 'ocr' &&
   els.main.innerHTML.indexOf('ocrHost') >= 0 && els.main.innerHTML.indexOf('手动录入') < 0 &&
   els.main.innerHTML.indexOf('data-view="capture"') < 0);
+check('拍照识别页无本机样本导入按钮与演示文案', els.ocrHost.innerHTML.indexOf('data-ocr="scan"') >= 0 &&
+  els.ocrHost.innerHTML.indexOf('data-ocr="offline"') < 0 &&
+  els.ocrHost.innerHTML.indexOf('导入本机已识别样本') < 0 &&
+  els.ocrHost.innerHTML.indexOf('本机演示') < 0);
 
 /* 核对页 → 勾选确认 → 入库（含重复项跳过）的完整人在回路闭环 */
 const origQSA = global.document.querySelectorAll;

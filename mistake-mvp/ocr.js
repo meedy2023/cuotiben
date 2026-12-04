@@ -12,7 +12,7 @@
   var D = window.MVP_DATA;
 
   /* 云配置：本应用（英语错题小台阶）专属的 WorkBuddy 云服务。
-     AI 识别只允许在 endpoint 对应的正式域名下调用；本地打开请用「导入本机已识别样本」。
+     AI 识别只允许在 endpoint 对应的正式域名下调用。
      publishableKey 是公开标识（本身无权限），服务端按 Origin 精确校验。
      单文件发布版会把 SDK 内联进 HTML，sdkUrl 仅作为多文件本地版的兜底加载地址。 */
   var CONFIG = {
@@ -222,11 +222,11 @@
 
   function friendlyError(err) {
     var code = err && err.error && err.error.code || '';
-    if (!isOfficialHost()) return 'AI 识别只在正式发布域名可用。本机演示请点「导入本机已识别样本」，一样能跑通核对与入库。';
+    if (!isOfficialHost()) return 'AI 识别只在正式发布域名可用。';
     if (code.indexOf('auth_') === 0) return '识别服务拒绝了本次请求（发布域名不匹配）。';
     if (code.indexOf('quota_') === 0) return '识别额度已用完或限流中，请稍后再试。';
     if (code.indexOf('gateway_') === 0 || code.indexOf('model_') === 0) return 'AI 服务暂时不可用，请稍后重试。';
-    if (err && err.message === 'NO_SDK') return '未加载云 SDK。请在本机演示中使用「导入本机已识别样本」。';
+    if (err && err.message === 'NO_SDK') return '未加载云 SDK，请检查网络后重试。';
     if (err && err.message === 'SDK_LOAD') return '云 SDK 加载失败，请检查网络。';
     return '识别失败：' + ((err && err.message) || '未知错误') + '，请重试。';
   }
@@ -381,15 +381,13 @@
 
   function render() {
     if (!hostEl) return;
-    var banner = isOfficialHost() ? '' :
-      '<div class="ocr-note">本机演示：AI 识别需正式域名，可点「导入本机已识别样本」体验核对入库。</div>';
-    hostEl.innerHTML = banner +
+    hostEl.innerHTML =
       '<div class="card"><h3>拍照切题</h3>' +
       '<p class="small muted">整页作业自动切片后逐题识别。<b>红色长勾一律不收</b>，只有红叉或红圈算错题。</p>' +
       '<input type="file" id="ocrFile" accept="image/*" multiple style="display:none">' +
       '<div class="btn-row"><button class="btn" data-ocr="choose">选择作业照片</button>' +
       '<button class="btn btn-primary" data-ocr="scan" id="ocrScan" disabled>开始 AI 识别</button>' +
-      '<button class="btn" data-ocr="offline">导入本机已识别样本</button></div>' +
+      '</div>' +
       '<div id="ocrPrev" class="ocr-prev"></div>' +
       '<p class="form-msg" id="ocrStatus"></p></div>' +
       '<div class="card" id="ocrResults" style="display:none"></div>';
@@ -594,7 +592,6 @@
       var a = el2.getAttribute('data-ocr');
       if (a === 'choose') document.getElementById('ocrFile').click();
       else if (a === 'scan') scan();
-      else if (a === 'offline') loadOffline();
       else if (a === 'confirm') confirm();
       else if (a === 'clear') { PENDING = []; renderResults(); status('已清空本次结果。'); }
     });
