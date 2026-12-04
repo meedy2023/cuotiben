@@ -313,6 +313,14 @@ setTimeout(function () {
     exercises: [{ frame: 'p _ n c _ l', answer: 'pencil', explain: 'pencil 有 6 个字母。' }] }], '2026-12-04');
   check('旧分享链接的答案解析也脱敏', oldLinkPaper.indexOf('pencil 有 6 个字母') < 0 &&
     oldLinkPaper.indexOf('＿＿ 有 6 个字母') >= 0);
+  const capPaper = SH.paperHTML([
+    { id: 'C1', name: '书写规范', answer: 'This', kind: 'mechanic', exercises: [
+      { frame: '___ is a pen.', answer: 'This', explain: '句首 This 的 T 要大写。' }
+    ] }
+  ], '2026-12-04');
+  check('点出具体字母的大写提示改成首字母要大写', capPaper.indexOf('首字母要大写') >= 0 &&
+    capPaper.indexOf('的 T 要大写') < 0 && capPaper.indexOf(' T ') < 0 &&
+    D.itemById('S5-05').explain === '句首字母要大写。');
   const iconPaper = SH.paperHTML([
     { id: 'X1', name: '文具名词拼写', answer: 'eraser', word: 'This is ____（橡皮图）', focus: '', visual: 'eraser' },
     { id: 'X2', name: 'Is it a ...? 疑问句', answer: 'a book', word: 'This is ____（书图）', focus: '疑问句 + 不定冠词 a', visual: 'book' }

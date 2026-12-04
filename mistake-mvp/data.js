@@ -111,7 +111,7 @@ window.MVP_DATA = (function () {
     { id: 'S5-02', skill: 'S5', level: 2, type: 'fill', prompt: "______, it isn't.", visual: '', answer: 'No', frame: "___, it isn't.", explain: '句子第一个字母要大写。' },
     { id: 'S5-03', skill: 'S5', level: 2, type: 'choice', prompt: '哪一句空格是对的？', visual: '', answer: "No, it isn't.", choices: ["No, it isn't.", "No,itisn't.", "No, itisn't."], explain: '逗号后有空格，it 和 isn\'t 之间也有空格。' },
     { id: 'S5-04', skill: 'S5', level: 2, type: 'choice', prompt: '哪一个缩写写对了？', visual: '', answer: "What's", choices: ["What's", 'Whats', "Whats'"], explain: '撇号放在 What 和 s 中间。' },
-    { id: 'S5-05', skill: 'S5', level: 3, type: 'fill', prompt: '______ is a pen.', visual: 'pen', answer: 'This', frame: '___ is a pen.', explain: '句首 This 的 T 要大写。' }
+    { id: 'S5-05', skill: 'S5', level: 3, type: 'fill', prompt: '______ is a pen.', visual: 'pen', answer: 'This', frame: '___ is a pen.', explain: '句首字母要大写。' }
   ];
 
   var VISUAL_LABELS = {
