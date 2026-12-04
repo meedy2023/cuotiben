@@ -473,7 +473,6 @@
     return '<div class="card"><h2>拍照识别</h2>' +
       '<p class="small muted">识别只给候选，不下结论：拍照切题后由视觉模型读手写与红笔，' +
       '<b>红色长勾一律不收</b>，只有红叉/红圈才进核对页，家长勾选确认后才入库。</p>' +
-      '<div class="btn-row"><button class="btn" data-action="nav" data-view="capture">手动录入一条</button></div>' +
       '</div><div id="ocrHost"></div>';
   }
 

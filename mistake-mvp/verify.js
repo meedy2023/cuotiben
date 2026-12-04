@@ -162,7 +162,9 @@ check('录入页单独成页且不含拍照识别功能', els.main.innerHTML.ind
   els.main.innerHTML.indexOf('ocrHost') < 0 && els.main.innerHTML.indexOf('去拍照识别') < 0 &&
   els.main.innerHTML.indexOf('data-view="ocr"') < 0 && els.main.innerHTML.indexOf('拍照切题') < 0);
 click({ 'data-action': 'nav', 'data-view': 'ocr' });
-check('拍照识别独立页含 OCR 容器', st().view === 'ocr' && els.main.innerHTML.indexOf('ocrHost') >= 0);
+check('拍照识别独立页含 OCR 容器且无手动录入按钮', st().view === 'ocr' &&
+  els.main.innerHTML.indexOf('ocrHost') >= 0 && els.main.innerHTML.indexOf('手动录入') < 0 &&
+  els.main.innerHTML.indexOf('data-view="capture"') < 0);
 
 /* 核对页 → 勾选确认 → 入库（含重复项跳过）的完整人在回路闭环 */
 const origQSA = global.document.querySelectorAll;
