@@ -331,8 +331,8 @@ window.MVP_DATA = (function () {
     { id: 'S2-03', skill: 'S2', level: 2, type: 'fill', prompt: 'f _ nd 发现，找到', visual: '', answer: 'find', frame: 'f _ n d', explain: '根据中文提示补全单词里缺的字母。' },
     { id: 'S2-04', skill: 'S2', level: 2, type: 'fill', prompt: 'th _ re 在那里', visual: '', answer: 'there', frame: 't h _ r e', explain: 'there 里有 here。' },
     { id: 'S2-05', skill: 'S2', level: 2, type: 'fill', prompt: 'pl _ ase 请', visual: '', answer: 'please', frame: 'p l _ a s e', explain: 'please 里是 -ea-。' },
-    { id: 'S2-06', skill: 'S2', level: 2, type: 'fill', prompt: '______ your name? — My name is Amy.', visual: '', answer: "What's", frame: "___ your name?", explain: "What's = What is，撇号不能丢。" },
-    { id: 'S2-07', skill: 'S2', level: 2, type: 'fill', prompt: '______ play together. — Great!', visual: '', answer: "Let's", frame: '___ play together.', explain: "Let's = Let us，句首要大写。" },
+    { id: 'S2-06', skill: 'S2', level: 2, type: 'fill', prompt: '______ your name? — My name is Amy.', visual: '', answer: "What's", frame: "___ your name?", explain: "表示「是什么」，撇号不能丢。" },
+    { id: 'S2-07', skill: 'S2', level: 2, type: 'fill', prompt: '______ play together. — Great!', visual: '', answer: "Let's", frame: '___ play together.', explain: "表示「让我们」，句首要大写。" },
     { id: 'S2-08', skill: 'S2', level: 2, type: 'fill', prompt: "I'm nine. — I'm nine, ______.", visual: '', answer: 'too', frame: "I'm nine, ___.", explain: '「也」放在句尾用 too。' },
     { id: 'S2-09', skill: 'S2', level: 2, type: 'fill', prompt: 'l _ _ k 看，瞧，望', visual: '', answer: 'look', frame: 'l _ _ k', explain: 'look 中间是两个 o。' },
 
@@ -358,7 +358,7 @@ window.MVP_DATA = (function () {
 
     /* 补齐错因覆盖：以下错因原先只有识别错题、没有对应的书写练习题 */
     { id: 'S2-10', skill: 'S2', level: 2, type: 'fill', prompt: '______ the picture.（看图片）', visual: '', answer: 'Look at', frame: '___ ___ the picture.', explain: '看某样东西时 look 后面要加 at。' },
-    { id: 'S2-11', skill: 'S2', level: 2, type: 'fill', prompt: '______ this? — It\'s a pen.', visual: 'pen', answer: "What's", frame: '___ this?', explain: 'What is 的缩写，撇号不能丢。' },
+    { id: 'S2-11', skill: 'S2', level: 2, type: 'fill', prompt: '______ this? — It\'s a pen.', visual: 'pen', answer: "What's", frame: '___ this?', explain: '表示「是什么」，撇号不能丢。' },
     { id: 'S4-07', skill: 'S4', level: 4, type: 'fill', prompt: '— Is it a book? — Yes, ______.', visual: 'book', answer: 'it is', frame: 'Yes, ___ ___.', explain: '图和问句一致，答语要写完整。', transfer: true },
     { id: 'S4-08', skill: 'S4', level: 4, type: 'fill', prompt: '— Is it a pencil? — No, ______.', visual: 'ruler', answer: "it isn't", frame: 'No, ___ ___.', explain: '图和问句不一致，先说 No。', transfer: true },
     { id: 'S4-09', skill: 'S4', level: 4, type: 'fill', prompt: '— What colour is it? — ______ red.', visual: 'red', answer: "It's", frame: '___ red.', explain: '回答颜色时用 It is 的缩写。', transfer: true },
