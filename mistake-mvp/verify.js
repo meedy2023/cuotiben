@@ -250,6 +250,15 @@ setTimeout(function () {
     rows.every(r => r.exercises.every(e => paper.indexOf('>' + e.answer + '<') < 0)));
   check('纸面渲染题型标签与专项小题', paper.indexOf('class="kindtag"') >= 0 &&
     paper.indexOf('class="exblank"') >= 0 && (paper.match(/class="ex"/g) || []).length > 1);
+  /* 提示只给线索：脱敏后不含完整答案，旧链接带的 explain 也要现场脱敏 */
+  const hintSpans = (paper.match(/<span class="exhint">([^<]*)<\/span>/g) || []).map(s => s.replace(/<[^>]+>/g, ''));
+  check('练习纸提示已脱敏且仍有内容', hintSpans.length > 0 && hintSpans.every(h => h.trim().length > 1) &&
+    rows.every(r => r.exercises.every(e => e.hint && e.hint.trim().length > 1 &&
+      (String(e.answer).length <= 2 || e.hint.toLowerCase().indexOf(String(e.answer).toLowerCase()) < 0))));
+  const oldLinkPaper = SH.paperHTML([{ id: 'O1', name: '拼写', answer: 'pencil', word: '', focus: '', kind: 'spell',
+    exercises: [{ frame: 'p _ n c _ l', answer: 'pencil', explain: 'pencil 有 6 个字母。' }] }], '2026-12-04');
+  check('旧分享链接的答案解析也脱敏', oldLinkPaper.indexOf('pencil 有 6 个字母') < 0 &&
+    oldLinkPaper.indexOf('＿＿ 有 6 个字母') >= 0);
   const iconPaper = SH.paperHTML([
     { id: 'X1', name: '文具名词拼写', answer: 'eraser', word: 'This is ____（橡皮图）', focus: '', visual: 'eraser' },
     { id: 'X2', name: 'Is it a ...? 疑问句', answer: 'a book', word: 'This is ____（书图）', focus: '疑问句 + 不定冠词 a', visual: 'book' }

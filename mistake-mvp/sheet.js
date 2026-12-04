@@ -52,6 +52,32 @@
     });
   }
 
+  /* 练习纸提示：题库 explain 是答案解析，含完整答案；这里只保留线索，不给答案 */
+  var HINT_BY_KIND = {
+    spell: '看图片和句型，补全单词里缺的字母。',
+    article: '想想名词前该用哪个冠词。',
+    phrase: '根据中文意思和句型，填出合适的词。',
+    question: '注意疑问句的词序和冠词。',
+    qa: '看清图片和问句，写出合适的答语。',
+    mechanic: '注意大小写、空格和标点。',
+    copy: '看例句，把句子写规范。'
+  };
+
+  function paperHint(explain, answer, kind) {
+    var fallback = HINT_BY_KIND[kind] || '';
+    var text = String(explain || '').trim();
+    var ans = String(answer || '').trim();
+    if (!text || !ans || ans.length <= 2) return fallback;
+    var parts = ans.split(/[\s,.'!?]+/).filter(function (w) { return w.length > 1; });
+    var forms = [ans].concat(parts).concat(parts.map(function (w) { return w.toLowerCase(); }));
+    forms.forEach(function (w) {
+      if (w.length > 1) text = text.split(w).join('＿＿');
+    });
+    text = text.replace(/\s+/g, ' ').replace(/[，。、]\s*[，。、]+/g, '。').trim();
+    if (text.length < 5 || text.toLowerCase().indexOf(ans.toLowerCase()) >= 0) return fallback;
+    return text;
+  }
+
   /* 按题型从变式题库挑同专项的小题：填空题优先，最多 3 道 */
   function pickExercises(skillId, kind) {
     var all = (D.ITEMS || []).filter(function (it) { return it.skill === skillId; });
@@ -65,7 +91,7 @@
         frame: it.frame || maskAnswer(it.answer),
         answer: it.answer || '',
         visual: it.visual || '',
-        explain: it.explain || ''
+        hint: paperHint(it.explain, it.answer, kind)
       };
     });
   }
@@ -168,11 +194,13 @@
 
       if (r.exercises && r.exercises.length) {
         r.exercises.forEach(function (ex, j) {
+          /* 新链接带脱敏 hint；旧链接带 explain，现场脱敏后再显示 */
+          var hint = ex.hint !== undefined ? ex.hint : paperHint(ex.explain, ex.answer, r.kind);
           html += '<div class="ex">' +
             '<div class="exq"><span class="exno">(' + (j + 1) + ')</span> ' +
             '<span class="exframe">' + frameHTML(ex.frame) + '</span>' +
             (ex.visual && D.VISUALS[ex.visual] ? visualIcon(ex.visual) : '') +
-            (ex.explain ? '<span class="exhint">' + esc(ex.explain) + '</span>' : '') +
+            (hint ? '<span class="exhint">' + esc(hint) + '</span>' : '') +
             '</div><div class="lines4">' +
             '<div class="fourline"></div><div class="fourline"></div><div class="fourline"></div></div></div>';
         });
