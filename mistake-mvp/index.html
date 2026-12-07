@@ -2861,11 +2861,33 @@ window.MVP_DATA = (function () {
       '<span class="cap">' + esc(D.VISUAL_LABELS[name] || '') + '</span></div>';
   }
 
+  /* 自选单元时，错因专项的名称和示例词要跟着所选单元变：
+     不能显示「文具名词拼写 pencil / ruler」却实际出 sweet / home 的题。 */
+  var CUSTOM_SKILL_NAME = { S1: '拼写专项', S2: '搭配专项', S3: '疑问句专项', S4: '问答专项', S5: '书写规范' };
+  function skillName(s) {
+    return (scopeIsCustom() && CUSTOM_SKILL_NAME[s.id]) ? CUSTOM_SKILL_NAME[s.id] : s.name;
+  }
+  function skillDesc(s) {
+    if (!scopeIsCustom() || !/^S[1-5]$/.test(s.id)) return s.desc;
+    var pool = skillPool(s.id);
+    var seen = {}, words = [];
+    pool.forEach(function (it) {
+      var a = String(it.answer || '').trim();
+      var key = a.toLowerCase();
+      if (a && !seen[key] && words.length < 6) { seen[key] = true; words.push(a); }
+    });
+    if (!words.length) return s.desc + ' · 按所选单元出题';
+    if (s.id === 'S3' || s.id === 'S4' || s.id === 'S5') {
+      return s.desc + ' · 例：' + words.slice(0, 3).join('/');
+    }
+    return words.join(' / ') + ' · 按所选单元出题';
+  }
+
   function skillRow(s, count, showStart) {
     var k = state.skills[s.id];
     var bar = '<div class="track"><div class="fill ' + (k.mastered ? '' : 'blue') + '" style="width:' + pct(k.p) + '"></div></div>';
-    return '<div class="skill-row"><div class="skill-name"><b>' + esc(s.name) +
-      (k.mastered ? ' <span class="pill ok">已站稳</span>' : '') + '</b><span>' + esc(s.desc) +
+    return '<div class="skill-row"><div class="skill-name"><b>' + esc(skillName(s)) +
+      (k.mastered ? ' <span class="pill ok">已站稳</span>' : '') + '</b><span>' + esc(skillDesc(s)) +
       (count ? ' · 错题 ' + count + ' 条' : '') + '</span>' + bar + '</div>' +
       (showStart ? '<button class="btn" data-action="start" data-skill="' + s.id + '">练一练</button>' : '') +
       '</div>';
@@ -2919,7 +2941,7 @@ window.MVP_DATA = (function () {
       html += mastered.map(function (s) {
         var k = state.skills[s.id];
         var when = k.dueDay === null ? '已完成四轮复习' : ('第 ' + k.dueDay + ' 天复习');
-        return '<div class="skill-row"><div class="skill-name"><b>' + esc(s.name) +
+        return '<div class="skill-row"><div class="skill-name"><b>' + esc(skillName(s)) +
           ' <span class="pill ok">已站稳</span></b><span>' + esc(when) + ' · 掌握度 ' + pct(k.p) + '</span></div>' +
           (k.dueDay !== null && k.dueDay <= state.demoDay ? '<button class="btn" data-action="start-review" data-skill="' + s.id + '">现在复习</button>' : '') +
           '</div>';
@@ -2942,7 +2964,7 @@ window.MVP_DATA = (function () {
 
     html += '<div class="session-head">' +
       '<button class="btn btn-quiet" data-action="practice-back">← 返回首页</button>' +
-      '<span class="pill info">' + esc(skill.name) + '</span>' +
+      '<span class="pill info">' + esc(skillName(skill)) + '</span>' +
       '<span class="step">第 ' + step + ' / ' + ses.queue.length + ' 题' +
       (ses.isReview ? ' · 复习' : '') + '</span>' +
       (item.transfer ? '<span class="pill">迁移题</span>' : '') +

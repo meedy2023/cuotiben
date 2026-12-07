@@ -750,6 +750,7 @@ setTimeout(function () {
         els.main.innerHTML.indexOf('全部单元') >= 0);
       check('默认范围取全册 7 单元', st().unitScope.mode === 'all' &&
         D.scopeUnits(st()).length === D.ALL_UNITS.length);
+      check('全册时技能描述源数据未改', D.SKILLS[0].desc.indexOf('pencil / ruler') >= 0);
 
       click({ 'data-action': 'toggle-range' });
       check('开关可切到自选单元', st().unitScope.mode === 'custom' &&
@@ -758,6 +759,11 @@ setTimeout(function () {
 
       D.ALL_UNITS.filter(u => u !== 'U6').forEach(u => click({ 'data-action': 'toggle-unit', 'data-unit': u }));
       check('自选后只保留所选单元', st().unitScope.units.join(',') === 'U6');
+      /* 技能行提示随所选单元变化：不再显示 pencil/ruler 老词，改用所选单元单词 */
+      check('技能提示去掉全册老词', els.main.innerHTML.indexOf('pencil / ruler') < 0);
+      check('技能提示改用所选单元词', els.main.innerHTML.indexOf('拼写专项') >= 0 &&
+        els.main.innerHTML.indexOf('sweet') >= 0 &&
+        els.main.innerHTML.indexOf('按所选单元出题') >= 0);
 
       /* 真实路径：自选 U6 后点「开始今日练习」（不指定技能）。
          修复前按错题数会挑中 S5 的 ALL 通用题（Yes/No、pencil），
