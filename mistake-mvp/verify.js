@@ -38,6 +38,7 @@ global.URL = { createObjectURL: () => 'blob:mock', revokeObjectURL() {} };
 /* 提示音 mock：记录每次答对/答错触发的音调序列 */
 const toneLog = [];
 global.__toneLog = toneLog;
+global.__tonePeak = [];
 function mockAudio() {
   return {
     currentTime: 0, state: 'running', destination: {},
@@ -51,7 +52,13 @@ function mockAudio() {
       return o;
     },
     createGain() {
-      const g = { gain: { value: 0, setValueAtTime() {}, exponentialRampToValueAtTime() {} }, connect() {} };
+      const g = {
+        gain: {
+          value: 0, setValueAtTime() {},
+          exponentialRampToValueAtTime(v) { if (v > 0.01) global.__tonePeak.push(v); }
+        },
+        connect() {}
+      };
       return g;
     }
   };
@@ -120,6 +127,7 @@ check('会话正常结束并回到首页', !afterB.active && afterB.view === 'ho
 check('作答记录已落盘', afterB.responses.length >= 2, afterB.responses.length + ' 次');
 check('全部无提示正确', afterB.responses.every(r => r.correct && r.hintsUsed === 0));
 check('答对触发上行提示音', toneLog.some(f => f >= 600), toneLog.slice(0, 4).join(','));
+check('提示音音量足够大', global.__tonePeak.some(v => v >= 0.4), global.__tonePeak.slice(0, 2).join(','));
 check('至少 1 个技能达到掌握', D.SKILLS.some(s => afterB.skills[s.id].mastered),
   D.SKILLS.filter(s => afterB.skills[s.id].mastered).map(s => s.id).join(','));
 const masteredId = D.SKILLS.find(s => afterB.skills[s.id].mastered).id;

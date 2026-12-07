@@ -31,7 +31,7 @@
         osc.frequency.value = freq;
         var at = t + i * 0.13;
         gain.gain.setValueAtTime(0.0001, at);
-        gain.gain.exponentialRampToValueAtTime(0.16, at + 0.015);
+        gain.gain.exponentialRampToValueAtTime(0.42, at + 0.015);
         gain.gain.exponentialRampToValueAtTime(0.0001, at + 0.22);
         osc.connect(gain);
         gain.connect(audioCtx.destination);
