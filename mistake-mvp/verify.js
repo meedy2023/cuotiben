@@ -111,6 +111,8 @@ D.ITEMS.forEach(i => {
 D.SEED_MISTAKES.forEach(m => { if (!D.tagById(m.tag) || !D.skillById(m.skill)) tagBad++; });
 check('题目 ID 无重复', dup === 0, '共 ' + D.ITEMS.length + ' 题');
 check('每题 5 级提示齐全', hintBad === 0);
+check('提示语精简无啰嗦长句', D.ITEMS.every(i =>
+  i.hints[0].length <= 14 && i.hints[1].length <= 12));
 check('选择题包含正确答案', choiceBad === 0);
 check('错因标签与技能映射有效', tagBad === 0);
 check('种子错题已载入', st().mistakes.length === D.SEED_MISTAKES.length, st().mistakes.length + ' 条');

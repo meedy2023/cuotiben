@@ -194,13 +194,13 @@
   function buildFeedback(ok, hints, item, masteredNow) {
     var f;
     if (ok && hints === 0) {
-      f = { lead: '这一题你自己完成了。', text: '一次提示都没用，「' + item.answer + '」写对了。' };
+      f = { lead: '做对了！', text: '没用提示就写对了「' + item.answer + '」。' };
     } else if (ok) {
-      f = { lead: '做对了，台阶再拆掉一级。', text: '这次用了 ' + hints + ' 级提示。下一次试试少用一级。' };
+      f = { lead: '做对了！', text: '用了 ' + hints + ' 级提示，下次试试少用一级。' };
     } else {
-      f = { lead: '这一步还没站稳，没关系。', text: '我们不重做这道题，换一道更简单的，把要看的地方先圈出来。' };
+      f = { lead: '没关系，继续。', text: '先换一道更简单的，把要看的地方圈出来。' };
     }
-    if (masteredNow) f.text += ' 这个技能已经站稳了，今天到这里就好，明天再见面。';
+    if (masteredNow) f.text += ' 这个技能已掌握，今天到这。';
     return f;
   }
 

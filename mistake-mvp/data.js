@@ -451,8 +451,8 @@ window.MVP_DATA = (function () {
   function makeHints(it) {
     var count = (it.answer.replace(/[^A-Za-z]/g, '') || '').length;
     return [
-      '先把题目小声读一遍，看看它问的是什么。',
-      it.visual ? '看看旁边的小图，它会告诉你答案的方向。' : '看看括号里的中文，想想缺的是哪个词。',
+      '读一遍题目，想它在问什么。',
+      it.visual ? '看小图找线索。' : '看括号里的中文想词。',
       '句型框：' + (it.frame || mask(it.answer)),
       '开头是 ' + firstLetter(it.answer) + '，一共 ' + count + ' 个字母。',
       '答案是 ' + it.answer + '。' + it.explain
