@@ -16,12 +16,15 @@
 
   /* 答题提示音：答对上行两音、答错下行两音。用 Web Audio 实时合成，
      不依赖外部音频文件；浏览器策略或不支持时静默降级，不影响答题。 */
-  function playTone(ok) {
+  function playTone(ok, nudge) {
     try {
       var AC = window.AudioContext || window.webkitAudioContext;
       if (!AC) return;
       if (!audioCtx) audioCtx = new AC();
-      var notes = ok ? [523.25, 659.25] : [392.00, 311.13]; // 答对 C5-E5；答错 G4-Eb4
+      /* nudge 是「还没作答」的提醒音（单音 440Hz），与答对/答错的双音明确区分 */
+      var notes = nudge ? [440.00] : (ok ? [523.25, 659.25] : [392.00, 311.13]);
+      var peak = nudge ? 0.28 : 0.42;
+      var decay = nudge ? 0.10 : 0.22;
       function schedule() {
         /* 必须在上下文恢复后再取 currentTime：suspended 时时间是冻结的，
            提前按旧时间调度会让首音被漏掉 */
@@ -31,14 +34,14 @@
           var gain = audioCtx.createGain();
           osc.type = 'sine';
           osc.frequency.value = freq;
-          var at = t + i * 0.13;
+          var at = t + i * (nudge ? 0 : 0.13);
           gain.gain.setValueAtTime(0.0001, at);
-          gain.gain.exponentialRampToValueAtTime(0.42, at + 0.015);
-          gain.gain.exponentialRampToValueAtTime(0.0001, at + 0.22);
+          gain.gain.exponentialRampToValueAtTime(peak, at + 0.015);
+          gain.gain.exponentialRampToValueAtTime(0.0001, at + decay);
           osc.connect(gain);
           gain.connect(audioCtx.destination);
           osc.start(at);
-          osc.stop(at + 0.24);
+          osc.stop(at + decay + 0.02);
         });
       }
       if (audioCtx.state === 'suspended' && audioCtx.resume) {
@@ -113,7 +116,13 @@
     }
   } catch (e) {}
 
-  function setMsg(t) { var el = document.getElementById('msg'); if (el) el.textContent = t || ''; }
+  function setMsg(t, warn) {
+    var el = document.getElementById('msg');
+    if (el) {
+      el.textContent = t || '';
+      if (el.classList) el.classList.toggle('warn', !!warn);
+    }
+  }
 
   /* ---------- 诊断与排程 ---------- */
 
@@ -264,7 +273,11 @@
     var cur = ses.current;
     var item = D.itemById(cur.itemId);
     var val = item.type === 'choice' ? (cur.selected || '') : (cur.typed || '');
-    if (!String(val).trim()) { setMsg('先写答案，或点「提示」。'); return; }
+    if (!String(val).trim()) {
+      setMsg(item.type === 'choice' ? '还没选答案：先点一个选项，再提交。' : '还没写答案：先写一写，或点「提示」。', true);
+      playTone(false, true); // 单音提醒，不和答对/答错的判定音混淆
+      return;
+    }
 
     var cmp = needsCase(item) ? normCase : norm;
     var ok = cmp(val) === cmp(item.answer) ||
@@ -490,8 +503,10 @@
 
     if (item.type === 'choice') {
       html += '<div class="choices">' + item.choices.map(function (c) {
-        return '<button class="choice' + (cur.selected === c ? ' selected' : '') +
-          '" data-action="choice" data-value="' + esc(c) + '">' + esc(c) + '</button>';
+        var chosen = cur.selected === c;
+        return '<button class="choice' + (chosen ? ' selected' : '') +
+          '" data-action="choice" data-value="' + esc(c) + '" aria-pressed="' + (chosen ? 'true' : 'false') + '">' +
+          (chosen ? '✓ ' : '') + esc(c) + '</button>';
       }).join('') + '</div>';
     } else {
       html += '<div class="lined"><input id="answerInput" type="text" autocomplete="off" spellcheck="false" ' +

@@ -176,6 +176,11 @@ p { margin: 0 0 12px; }
 .feedback .lead { font-weight: 500; display: block; margin-bottom: 4px; }
 .submit-row { display: flex; justify-content: center; gap: 10px; margin-top: 20px; }
 .form-msg { min-height: 20px; font-size: 13px; color: var(--amber); margin: 8px 0 0; }
+.form-msg.warn {
+  display: block; padding: 10px 12px; margin-top: 10px;
+  font-size: 14px; font-weight: 600; color: #8A4B00;
+  background: #FFF4E5; border: 1px solid #E8A33D; border-radius: 8px;
+}
 
 /* 表单与列表 */
 label { display: block; font-size: 13px; color: var(--muted); margin: 0 0 4px; }

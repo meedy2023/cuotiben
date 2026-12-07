@@ -10,9 +10,15 @@ global.localStorage = {
 const KEY = 'mistake_mvp_u1_v1';
 const els = {};
 function makeEl() {
+  const classes = new Set();
   return {
     _attrs: {}, textContent: '', innerHTML: '', value: '', files: [], style: {}, disabled: false,
-    classList: { toggle() {} },
+    classList: {
+      _classes: classes,
+      toggle(n, on) { if (on === undefined) on = !classes.has(n); if (on) classes.add(n); else classes.delete(n); },
+      add(n) { classes.add(n); },
+      remove(n) { classes.delete(n); }
+    },
     getAttribute(n) { return this._attrs[n] === undefined ? null : this._attrs[n]; },
     focus() {}, addEventListener() {}
   };
@@ -197,6 +203,36 @@ check('降级题与原題不同', st().active.current.itemId !== firstItemId);
   const fb = st().active && st().active.feedback;
   check('自动与手动混合提示分别说明', !!fb && fb.text.indexOf('自己点了 1 级提示') >= 0 &&
     fb.text.indexOf('系统另给了 1 级') >= 0, fb ? fb.text : 'no feedback');
+})();
+
+/* 空提交：不判分，但要给显眼提醒和独立单音；选中选项要有明显勾选态 */
+(function () {
+  click({ 'data-action': 'quit' });
+  click({ 'data-action': 'start', 'data-skill': 'S1' });
+  let guard = 0, item = null;
+  while (st().active && guard++ < 10) {
+    item = D.itemById(st().active.current.itemId);
+    if (item.type === 'choice') break;
+    click({ 'data-action': 'next' });
+  }
+  check('找到选择题用于空提交测试', !!item && item.type === 'choice');
+  const responsesBefore = st().responses.length;
+  const toneBefore = toneLog.length;
+  click({ 'data-action': 'submit' }); // 什么都没选
+  const empty = st();
+  const afterTones = toneLog.slice(toneBefore);
+  check('空提交不判分也不生成反馈', !empty.active.feedback && empty.responses.length === responsesBefore);
+  check('空提交给出显眼文字提醒', els.msg.textContent.indexOf('还没选答案') >= 0 &&
+    els.msg.classList._classes.has('warn'), els.msg.textContent);
+  check('空提交给独立提醒音且不误判对错', afterTones.some(f => Math.abs(f - 440) < 1) &&
+    !afterTones.some(f => f >= 600 || f < 400), afterTones.join(','));
+  const wrongChoice = item.choices.find(c => c !== item.answer);
+  click({ 'data-action': 'choice', 'data-value': wrongChoice });
+  check('点选项后显示勾选态', els.main.innerHTML.indexOf('class="choice selected"') >= 0 &&
+    els.main.innerHTML.indexOf('✓') >= 0);
+  const toneBeforeGrade = toneLog.length;
+  click({ 'data-action': 'submit' });
+  check('选中后提交正常判分并播对错音', !!st().active.feedback && toneLog.length > toneBeforeGrade);
 })();
 
 /* 大小写校验：首字母大写专项，写小写应判错；普通拼写题大小写不敏感。
