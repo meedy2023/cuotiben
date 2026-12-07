@@ -39,10 +39,15 @@ global.URL = { createObjectURL: () => 'blob:mock', revokeObjectURL() {} };
 const toneLog = [];
 global.__toneLog = toneLog;
 global.__tonePeak = [];
+global.__audioSuspended = false;
+global.__audioResumeCalls = 0;
 function mockAudio() {
   return {
-    currentTime: 0, state: 'running', destination: {},
-    resume() {}, close() {},
+    currentTime: 0, destination: {},
+    get state() { return global.__audioSuspended ? 'suspended' : 'running'; },
+    /* 返回同步 thenable：验证 app.js 在 resume 后才调度音符（真实浏览器是 Promise） */
+    resume() { global.__audioResumeCalls++; return { then(fn) { fn(); return this; } }; },
+    close() {},
     createOscillator() {
       const o = {
         frequency: { value: 0 }, type: '', connect() {},
@@ -218,6 +223,54 @@ check('降级题与原題不同', st().active.current.itemId !== firstItemId);
     click({ 'data-action': 'next' });
   }
   if (!found) check('选择题选错大小写判错', false, 'S5 会话未遇到大小写差异选择题');
+})();
+
+/* 提示音全覆盖排查：选择题/填空题 × 答对/答错 × 按钮/回车，
+   逐次记录提交后新增的音调，确认没有漏播、音向与判定一致 */
+(function () {
+  function tonesOn(skill, typeWanted, correct, viaEnter) {
+    click({ 'data-action': 'quit' });
+    click({ 'data-action': 'start', 'data-skill': skill });
+    let guard = 0;
+    while (st().active && guard++ < 12) {
+      const it = D.itemById(st().active.current.itemId);
+      if (it.type === typeWanted) {
+        const before = toneLog.length;
+        if (it.type === 'choice') {
+          click({ 'data-action': 'choice', 'data-value': correct ? it.answer : it.choices.find(c => c !== it.answer) });
+          click({ 'data-action': 'submit' });
+        } else {
+          listeners.input({ target: { id: 'answerInput', value: correct ? it.answer : 'zzz' } });
+          if (viaEnter) listeners.keydown({ key: 'Enter', target: { id: 'answerInput' }, preventDefault() {} });
+          else click({ 'data-action': 'submit' });
+        }
+        return toneLog.slice(before);
+      }
+      click({ 'data-action': 'next' });
+    }
+    return null;
+  }
+  [
+    ['选择题答对', 'S4', 'choice', true, false, true],
+    ['选择题答错', 'S4', 'choice', false, false, false],
+    ['填空题答对', 'S1', 'fill', true, false, true],
+    ['填空题答错', 'S1', 'fill', false, false, false],
+    ['回车提交也播提示音', 'S1', 'fill', true, true, true]
+  ].forEach(([name, skill, type, correct, viaEnter, expectHigh]) => {
+    const tones = tonesOn(skill, type, correct, viaEnter);
+    const ok = !!tones && tones.length === 2 &&
+      (expectHigh ? tones.every(f => f >= 500) : tones.every(f => f < 400));
+    check(name + '音向正确', ok, tones ? tones.join(',') : 'no matching item');
+  });
+  /* 浏览器挂起音频上下文时，恢复后仍必须调度音符，不能漏播 */
+  global.__audioSuspended = true;
+  const resumeBefore = global.__audioResumeCalls;
+  const suspendedTones = tonesOn('S1', 'fill', true, false);
+  check('音频挂起恢复后仍播提示音',
+    !!suspendedTones && suspendedTones.length === 2 &&
+    suspendedTones.every(f => f >= 500) && global.__audioResumeCalls > resumeBefore,
+    suspendedTones ? suspendedTones.join(',') : 'no tone');
+  global.__audioSuspended = false;
 })();
 
 click({ 'data-action': 'nav', 'data-view': 'report' });

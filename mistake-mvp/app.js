@@ -21,23 +21,31 @@
       var AC = window.AudioContext || window.webkitAudioContext;
       if (!AC) return;
       if (!audioCtx) audioCtx = new AC();
-      if (audioCtx.state === 'suspended' && audioCtx.resume) audioCtx.resume();
       var notes = ok ? [523.25, 659.25] : [392.00, 311.13]; // 答对 C5-E5；答错 G4-Eb4
-      var t = audioCtx.currentTime;
-      notes.forEach(function (freq, i) {
-        var osc = audioCtx.createOscillator();
-        var gain = audioCtx.createGain();
-        osc.type = 'sine';
-        osc.frequency.value = freq;
-        var at = t + i * 0.13;
-        gain.gain.setValueAtTime(0.0001, at);
-        gain.gain.exponentialRampToValueAtTime(0.42, at + 0.015);
-        gain.gain.exponentialRampToValueAtTime(0.0001, at + 0.22);
-        osc.connect(gain);
-        gain.connect(audioCtx.destination);
-        osc.start(at);
-        osc.stop(at + 0.24);
-      });
+      function schedule() {
+        /* 必须在上下文恢复后再取 currentTime：suspended 时时间是冻结的，
+           提前按旧时间调度会让首音被漏掉 */
+        var t = audioCtx.currentTime;
+        notes.forEach(function (freq, i) {
+          var osc = audioCtx.createOscillator();
+          var gain = audioCtx.createGain();
+          osc.type = 'sine';
+          osc.frequency.value = freq;
+          var at = t + i * 0.13;
+          gain.gain.setValueAtTime(0.0001, at);
+          gain.gain.exponentialRampToValueAtTime(0.42, at + 0.015);
+          gain.gain.exponentialRampToValueAtTime(0.0001, at + 0.22);
+          osc.connect(gain);
+          gain.connect(audioCtx.destination);
+          osc.start(at);
+          osc.stop(at + 0.24);
+        });
+      }
+      if (audioCtx.state === 'suspended' && audioCtx.resume) {
+        var r = audioCtx.resume();
+        if (r && typeof r.then === 'function') { r.then(schedule, function () {}); return; }
+      }
+      schedule();
     } catch (e) {}
   }
 
