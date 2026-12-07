@@ -80,6 +80,9 @@
   }
   function pct(n) { return Math.round(n * 100) + '%'; }
   function uniq(a) { return Array.from(new Set(a)); }
+  /* 单元范围：练习、降级题、练习纸共用同一套筛选，避免开关只影响首页 */
+  function scopeUnits() { return D.scopeUnits(state); }
+  function scopedItems(list) { return D.itemsInScope(list, scopeUnits()); }
 
   function initState() {
     var s = {
@@ -87,6 +90,7 @@
       view: 'home',
       demoDay: 0,
       paperBatch: 0,
+      unitScope: { mode: 'all', units: D.ALL_UNITS.slice() },
       mistakes: D.SEED_MISTAKES.map(function (m) { return Object.assign({ source: 'seed' }, m); }),
       responses: [],
       skills: {},
@@ -136,14 +140,16 @@
     var c = seedCounts();
     // 重新识别后个别技能可能没有真实错题（如 S4 全是红勾），但仍要能进练习与迁移题。
     // 排序仍按错题数加权，没错题的技能排后面，避免把「没采到错」误当成「已掌握」。
-    return D.SKILLS.filter(function (s) { return !state.skills[s.id].mastered; })
-      .sort(function (a, b) { return (c[b.id] || 0) - (c[a.id] || 0) || a.level - b.level; });
+    return D.SKILLS.filter(function (s) {
+      return !state.skills[s.id].mastered && scopedItems(D.itemsBySkill(s.id)).length > 0;
+    }).sort(function (a, b) { return (c[b.id] || 0) - (c[a.id] || 0) || a.level - b.level; });
   }
 
   function dueSkills() {
     return D.SKILLS.filter(function (s) {
       var k = state.skills[s.id];
-      return k.mastered && k.dueDay !== null && k.dueDay <= state.demoDay;
+      return k.mastered && k.dueDay !== null && k.dueDay <= state.demoDay &&
+        scopedItems(D.itemsBySkill(s.id)).length > 0;
     });
   }
 
@@ -163,7 +169,7 @@
   function startSession(skillId, isReview) {
     var sid = skillId || pickSkill(isReview);
     if (!sid) { setMsg(isReview ? '现在还没有到期的复习，先去练一个新技能吧。' : '这个单元的技能都站稳了，等复习日期到了再来。'); return; }
-    var pool = D.itemsBySkill(sid).slice();
+    var pool = scopedItems(D.itemsBySkill(sid)).slice();
     var recent = state.responses.slice(-12).map(function (r) { return r.itemId; });
     var ordered = pool.filter(function (i) { return recent.indexOf(i.id) < 0; })
       .concat(pool.filter(function (i) { return recent.indexOf(i.id) >= 0; }));
@@ -172,8 +178,8 @@
       ordered.sort(function (a, b) { return (b.transfer ? 1 : 0) - (a.transfer ? 1 : 0) || b.level - a.level; });
       pick = ordered.slice(0, 3);
       /* 复习一定要有一道跨情境迁移题：换个技能、换个题型再验一次 */
-      var transferPool = D.ITEMS.filter(function (i) { return i.transfer && i.skill !== sid; });
-      if (!transferPool.length) transferPool = D.ITEMS.filter(function (i) { return i.transfer; });
+      var transferPool = scopedItems(D.ITEMS.filter(function (i) { return i.transfer && i.skill !== sid; }));
+      if (!transferPool.length) transferPool = scopedItems(D.ITEMS.filter(function (i) { return i.transfer; }));
       if (transferPool.length) {
         var extra = transferPool[(state.sessions.length + state.demoDay) % transferPool.length];
         if (!pick.some(function (i) { return i.id === extra.id; })) pick.push(extra);
@@ -210,14 +216,14 @@
     var ses = state.active;
     ses.autoHintNext = Math.min(3, hints + 1);
     if (ses.queue.length >= 8) return;
-    var pool = D.itemsBySkill(item.skill).filter(function (i) { return i.level < item.level && i.id !== item.id; });
+    var pool = scopedItems(D.itemsBySkill(item.skill)).filter(function (i) { return i.level < item.level && i.id !== item.id; });
     if (!pool.length) {
       var pre = D.skillById(item.skill).prereq || [];
       for (var k = 0; k < pre.length && !pool.length; k++) {
-        pool = D.itemsBySkill(pre[k]).filter(function (i) { return i.level <= 2; });
+        pool = scopedItems(D.itemsBySkill(pre[k])).filter(function (i) { return i.level <= 2; });
       }
     }
-    if (!pool.length) pool = D.itemsBySkill(item.skill).filter(function (i) { return i.id !== item.id; });
+    if (!pool.length) pool = scopedItems(D.itemsBySkill(item.skill)).filter(function (i) { return i.id !== item.id; });
     if (!pool.length) return;
     var pick = pool[(state.responses.length + ses.log.length) % pool.length];
     ses.queue.splice(ses.idx + 1, 0, pick.id);
@@ -446,6 +452,23 @@
 
     html += '<div class="card tint"><h2>' + esc(D.UNIT.title) + '</h2>' +
       '<p class="small">' + esc(D.UNIT.subtitle) + '</p></div>';
+
+    /* 出题单元范围开关：关=全册，开=自选单元；练习与练习纸都按此筛题 */
+    var sc = state.unitScope || { mode: 'all', units: D.ALL_UNITS.slice() };
+    var inScope = scopeUnits();
+    html += '<div class="card"><div class="range-head"><h3>出题单元范围</h3>' +
+      '<button class="switch' + (sc.mode === 'custom' ? ' on' : '') + '" data-action="toggle-range" ' +
+      'aria-pressed="' + (sc.mode === 'custom' ? 'true' : 'false') + '">' +
+      '<span class="knob"></span><span>' + (sc.mode === 'custom' ? '自选单元' : '全部单元') + '</span></button></div>' +
+      (sc.mode === 'custom'
+        ? '<div class="unit-chips">' + D.ALL_UNITS.map(function (u) {
+            var on = inScope.indexOf(u) >= 0;
+            return '<button class="unit-chip' + (on ? ' on' : '') + '" data-action="toggle-unit" ' +
+              'data-unit="' + esc(u) + '" aria-pressed="' + (on ? 'true' : 'false') + '">' +
+              esc(D.UNIT_NAMES[u] || u) + '</button>';
+          }).join('') + '</div>'
+        : '<p class="tiny muted">练习与练习纸按全册 7 个单元出题。</p>') +
+      '</div>';
 
     html += '<div class="card"><h2>今天只走一小步</h2>' +
       '<p class="muted">一次 ' + D.UNIT.sessionSize + ' 题，约 8 分钟，做对就收。</p>' +
@@ -820,6 +843,24 @@
     switch (a) {
       case 'nav':
         state.view = el.getAttribute('data-view'); save(); render(); break;
+      case 'toggle-range':
+        if (!state.unitScope) state.unitScope = { mode: 'all', units: D.ALL_UNITS.slice() };
+        state.unitScope.mode = state.unitScope.mode === 'custom' ? 'all' : 'custom';
+        if (!state.unitScope.units || !state.unitScope.units.length) state.unitScope.units = D.ALL_UNITS.slice();
+        save(); render(); break;
+      case 'toggle-unit':
+        var su = el.getAttribute('data-unit');
+        if (!state.unitScope) state.unitScope = { mode: 'all', units: D.ALL_UNITS.slice() };
+        if (D.ALL_UNITS.indexOf(su) < 0) break;
+        state.unitScope.mode = 'custom';
+        var ul = state.unitScope.units.slice();
+        var ui = ul.indexOf(su);
+        if (ui >= 0) {
+          if (ul.length === 1) { setMsg('至少保留一个单元。'); break; }
+          ul.splice(ui, 1);
+        } else ul.push(su);
+        state.unitScope.units = ul;
+        save(); render(); break;
       case 'start':
         startSession(el.getAttribute('data-skill'), false); break;
       case 'start-review':

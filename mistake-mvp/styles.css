@@ -182,6 +182,28 @@ p { margin: 0 0 12px; }
   background: #FFF4E5; border: 1px solid #E8A33D; border-radius: 8px;
 }
 
+/* 出题单元范围开关 */
+.range-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.range-head h3 { margin: 0; }
+.switch {
+  display: inline-flex; align-items: center; gap: 8px; min-height: 38px;
+  padding: 5px 12px 5px 6px; border-radius: 20px; border: 1px solid var(--line);
+  background: var(--surface-2); color: var(--muted); font-size: 14px; cursor: pointer;
+}
+.switch .knob {
+  width: 26px; height: 26px; border-radius: 50%; background: #fff;
+  border: 1px solid var(--line); box-shadow: 0 1px 3px rgba(0,0,0,.12);
+}
+.switch.on { background: var(--teal-soft); border-color: var(--teal); color: var(--teal); }
+.switch.on .knob { background: var(--teal); border-color: var(--teal); box-shadow: none; }
+.unit-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.unit-chip {
+  padding: 8px 12px; min-height: 38px; border-radius: 18px;
+  border: 1px solid var(--line); background: var(--surface); color: var(--muted);
+  font-size: 14px; cursor: pointer;
+}
+.unit-chip.on { background: var(--teal-soft); border-color: var(--teal); color: var(--teal); font-weight: 600; }
+
 /* 表单与列表 */
 label { display: block; font-size: 13px; color: var(--muted); margin: 0 0 4px; }
 .field { margin-bottom: 12px; }

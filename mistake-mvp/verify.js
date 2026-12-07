@@ -596,10 +596,11 @@ setTimeout(function () {
   const scopedCode = SH.packSheet(SH.dueRows(st0, 'S3'), '2026-12-04', '疑问句专项');
   check('分享链接携带专项名', SH.unpackSheet(scopedCode).scope === '疑问句专项');
 
-  /* ---------- 外研三上 U1-5 教材词覆盖 ---------- */
+  /* ---------- 外研三上 Welcome + U1-6 教材词覆盖 ---------- */
   const C = D.CURRICULUM;
-  check('教材词表为外研三上 Unit1-5', C.units.length === 5 &&
-    C.units.every((u, i) => u.id === 'U' + (i + 1) && u.words.length > 20));
+  check('教材词表覆盖 Welcome 与 Unit1-6 全册', C.units.length === 7 &&
+    C.units.map(u => u.id).join(',') === 'W,U1,U2,U3,U4,U5,U6' &&
+    C.units.every(u => u.words.length >= 25));
   const vocabWords = D.CURRICULUM_WORDS;
   const answered = new Set(D.ITEMS.filter(it => it.fromVocab).map(it => it.answer));
   const wordCovered = vocabWords.filter(w =>
@@ -608,7 +609,7 @@ setTimeout(function () {
     wordCovered.length + '/' + vocabWords.length + ' 词');
   check('8 类错因均覆盖教材词', tagIds.every(t =>
     D.ITEMS.some(it => it.fromVocab && it.tag === t)));
-  check('五个单元词都进入题库', C.units.every(u =>
+  check('七个单元词都进入题库', C.units.every(u =>
     D.ITEMS_BY_UNIT(u.id).length >= u.words.length));
   const rotatedA = SH.dueRows(Object.assign({}, st(), { paperBatch: 0 }));
   const rotatedB = SH.dueRows(Object.assign({}, st(), { paperBatch: 1 }));
@@ -741,6 +742,45 @@ setTimeout(function () {
       }
     );
   }).then(() => {
+    /* 出题单元范围开关：默认全册；自选后练习与练习纸只出所选单元 */
+    (function () {
+      click({ 'data-action': 'quit' });
+      click({ 'data-action': 'nav', 'data-view': 'home' });
+      check('首页含单元范围开关', els.main.innerHTML.indexOf('data-action="toggle-range"') >= 0 &&
+        els.main.innerHTML.indexOf('全部单元') >= 0);
+      check('默认范围取全册 7 单元', st().unitScope.mode === 'all' &&
+        D.scopeUnits(st()).length === D.ALL_UNITS.length);
+
+      click({ 'data-action': 'toggle-range' });
+      check('开关可切到自选单元', st().unitScope.mode === 'custom' &&
+        els.main.innerHTML.indexOf('unit-chip') >= 0 &&
+        els.main.innerHTML.indexOf('Unit 6 My sweet home') >= 0);
+
+      D.ALL_UNITS.filter(u => u !== 'U6').forEach(u => click({ 'data-action': 'toggle-unit', 'data-unit': u }));
+      check('自选后只保留所选单元', st().unitScope.units.join(',') === 'U6');
+
+      const pool = D.itemsInScope(D.ITEMS, D.scopeUnits(st()));
+      check('范围筛选只留所选单元与通用题', pool.length > 0 && pool.every(it =>
+        !it.unit || it.unit === 'ALL' || it.unit === 'U6'));
+
+      click({ 'data-action': 'start', 'data-skill': 'U6' });
+      let guard = 0, seen = [];
+      while (st().active && guard++ < 10) {
+        seen.push(D.itemById(st().active.current.itemId));
+        answerCurrent(true);
+        click({ 'data-action': 'next' });
+      }
+      check('按范围出题全部落在 U6', seen.length > 0 && seen.every(it => it.unit === 'U6'),
+        seen.map(it => it.unit + ':' + it.answer).join(','));
+
+      const sheetRows = SH.dueRows(st(), 'U6');
+      check('练习纸按所选单元生成', sheetRows.length === 1 && sheetRows[0].exercises.length >= 3 &&
+        D.ITEMS_BY_UNIT('U6').some(it => sheetRows[0].exercises.some(e => e.answer === it.answer)));
+
+      click({ 'data-action': 'toggle-range' });
+      check('关掉开关恢复全册出题', st().unitScope.mode === 'all' &&
+        D.scopeUnits(st()).length === D.ALL_UNITS.length);
+    })();
     /* 独立子进程：预置「已掌握、无错题」的旧存档，模拟退出后再次打开程序 */
     const { execFileSync } = require('child_process');
     const bootScript = [

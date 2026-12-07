@@ -4,8 +4,8 @@ window.MVP_DATA = (function () {
 
   var UNIT = {
     id: 'u1',
-    title: '外研三上 · Unit 1-5',
-    subtitle: '2024 版五个单元 · 155 个必掌握词',
+    title: '外研三上 · Welcome + Unit 1-6',
+    subtitle: '2024 版全册 7 个单元 · 214 个必掌握词',
     source: '两页作业照片识别复核',
     seedNote: '红勾不收、红叉/红圈才收；低置信条目需家长确认。',
     sessionSize: 4,
@@ -19,11 +19,13 @@ window.MVP_DATA = (function () {
     { id: 'S3', name: 'Is it a ...? 疑问句', level: 3, prereq: ['S1', 'S2'], desc: '疑问语序 + 不定冠词 a' },
     { id: 'S4', name: 'Yes / No 问答匹配', level: 4, prereq: ['S3'], desc: '答句要与图片或语境一致' },
     { id: 'S5', name: '书写规范', level: 2, prereq: [], desc: '首字母大写、词间空格、缩写撇号、句末标点' },
-    { id: 'U1', name: 'U1 交朋友', level: 1, prereq: [], desc: "Lets be friends · 40 个必掌握词" },
+    { id: 'W', name: 'Welcome 预备', level: 0, prereq: [], desc: 'Welcome to school · 31 个必掌握词' },
+    { id: 'U1', name: 'U1 交朋友', level: 1, prereq: [], desc: "Let's be friends · 40 个必掌握词" },
     { id: 'U2', name: 'U2 我的文具', level: 2, prereq: [], desc: 'My school things · 29 个必掌握词' },
-    { id: 'U3', name: 'U3 多彩世界', level: 3, prereq: [], desc: "Its a colourful world · 28 个必掌握词" },
-    { id: 'U4', name: 'U4 数字与动物', level: 4, prereq: [], desc: 'Numbers and animals · 33 个必掌握词' },
-    { id: 'U5', name: 'U5 家人', level: 5, prereq: [], desc: 'Family · 25 个必掌握词' }
+    { id: 'U3', name: 'U3 多彩世界', level: 3, prereq: [], desc: "It's a colourful world · 28 个必掌握词" },
+    { id: 'U4', name: 'U4 玩转数字', level: 4, prereq: [], desc: 'Fun with numbers · 33 个必掌握词' },
+    { id: 'U5', name: 'U5 我们一家人', level: 5, prereq: [], desc: "We're family · 25 个必掌握词" },
+    { id: 'U6', name: 'U6 甜蜜的家', level: 6, prereq: [], desc: 'My sweet home · 28 个必掌握词' }
   ];
 
   var ERROR_TAGS = [
@@ -66,14 +68,26 @@ window.MVP_DATA = (function () {
 
   /* 本单元词表：识别结果一致性校正的锚点。AI 给出的 correct 若不在表中，
      不直接采信，交给核对页由家长确认（对应语文版用拼音表交叉校验的做法）。 */
-  /* 教材词表：外研版（三起·孙有中）2024 三年级上册 Unit 1-5
-     数据源：2024 版教材单词表，多来源交叉核对；不含预备单元 Welcome 与 Unit 6。
+  /* 教材词表：外研版（三起·孙有中）2024 三年级上册 Welcome + Unit 1-6 全册
+     数据源：2024 版教材 Words and expressions，课件与词汇清单多来源交叉核对。
      每项 [英文, 中文, 类别]。类别用于按错因题型生成练习题：
      n名词 v动词 adj形容词 adv副词 prep介词 pron代词 num数词 int感叹词 conj连词
      art冠词 modal情态 contr缩写 qa问答词 capital需大写 phrase短语 */
   var CURRICULUM = {
     book: '外研版（三起·孙有中）2024 三年级上册',
     units: [
+      { id: 'W', name: 'Welcome to school', words: [
+        ['welcome', '受欢迎的', 'adj'], ['to', '向，到，往', 'prep'], ['school', '学校', 'n'],
+        ['hi', '嘿，喂，你好', 'int'], ['I', '我', 'capital'], ['be', '是（am/is/are）', 'v'],
+        ['what', '什么', 'qa'], ['your', '你的，你们的', 'pron'], ['name', '名字', 'n'],
+        ['hello', '喂，你好', 'int'], ['my', '我的', 'pron'], ['bye', '再见', 'int'],
+        ['have', '有，拥有', 'v'], ['a', '一个', 'art'], ['nice', '令人愉快的', 'adj'],
+        ['day', '一天', 'n'], ['good', '好的', 'adj'], ['morning', '早晨，上午', 'n'],
+        ['Ms', '女士', 'capital'], ['stand', '站立', 'v'], ['stand up', '站起来', 'phrase'],
+        ['sit', '坐', 'v'], ['sit down', '坐下', 'phrase'], ['open', '打开', 'v'],
+        ['book', '书', 'n'], ['close', '合上', 'v'], ['point', '指', 'v'], ['say', '说', 'v'],
+        ['read', '阅读', 'v'], ['listen', '听', 'v'], ['write', '写', 'v']
+      ]},
       { id: 'U1', name: "Unit 1 Let's be friends!", words: [
         ['to', '向，到，往', 'prep'], ['meet', '认识，结识', 'v'], ['you', '你，你们', 'pron'],
         ["let's", '让我们', 'contr'], ['friend', '朋友', 'n'], ['play', '玩，玩耍', 'v'],
@@ -137,6 +151,17 @@ window.MVP_DATA = (function () {
         ['photo', '照片，相片', 'n'], ['love', '爱，关爱', 'v'], ['Daddy', '爸爸', 'capital'],
         ['Mummy', '妈妈', 'capital'], ['where', '在哪里', 'qa'], ['dog', '狗', 'n'],
         ['box', '盒，箱', 'n']
+      ]},
+      { id: 'U6', name: 'Unit 6 My sweet home', words: [
+        ['sweet', '甜蜜的', 'adj'], ['home', '家', 'n'], ['game', '游戏', 'n'],
+        ['room', '房间', 'n'], ['living room', '客厅', 'phrase'], ['bedroom', '卧室', 'n'],
+        ['bathroom', '浴室，卫生间', 'n'], ['kitchen', '厨房', 'n'], ['dining room', '餐厅', 'phrase'],
+        ['door', '门', 'n'], ['chair', '椅子', 'n'], ['think', '想，认为', 'v'],
+        ['under', '在……下面', 'prep'], ['bed', '床', 'n'], ['toy', '玩具', 'n'],
+        ['miaow', '咪，喵（猫叫声）', 'int'], ['table', '桌子', 'n'], ['cat', '猫', 'n'],
+        ['ball', '球', 'n'], ['their', '他们的', 'pron'], ['apple', '苹果', 'n'],
+        ['share', '分享，共用', 'v'], ['put', '放', 'v'], ['cooking', '做饭', 'n'],
+        ['sun', '太阳', 'n'], ['like', '喜欢', 'v'], ['run', '跑', 'v'], ['lucky', '幸运的', 'adj']
       ]}
     ]
   };
@@ -296,13 +321,87 @@ window.MVP_DATA = (function () {
     "Mummy": "I love you, @@.",
     "where": "@@ is my dad?",
     "dog": "This is my @@.",
-    "box": "It's in the @@."
+    "box": "It's in the @@.",
+    /* Welcome to school */
+    "welcome": "You are @@.",
+    "hi": "@@! How are you?",
+    "I": "@@ am Amy.",
+    "be": "I @@ Lingling.",
+    "what": "@@ is your name?",
+    "your": "What is @@ name?",
+    "name": "What is your @@?",
+    "hello": "@@! Good morning.",
+    "my": "@@ name is Amy.",
+    "have": "I @@ a book.",
+    "a": "This is @@ pen.",
+    "nice": "Have a @@ day!",
+    "day": "Have a nice @@!",
+    "good": "@@ morning!",
+    "morning": "Good @@!",
+    "Ms": "@@ Smart is my teacher.",
+    "stand": "Please @@ up.",
+    "stand up": "Please @@.",
+    "sit": "Please @@ down.",
+    "sit down": "Please @@.",
+    "open": "Please @@ your book.",
+    "close": "Please @@ your book.",
+    "point": "Please @@ to the door.",
+    "say": "Please @@ it again.",
+    "read": "Please @@ this.",
+    "listen": "Please @@ to me.",
+    "write": "Please @@ your name.",
+    /* Unit 6 My sweet home */
+    "sweet": "My home is @@.",
+    "home": "This is my @@.",
+    "game": "Let's play a @@.",
+    "room": "This is my @@.",
+    "living room": "Susu is in the @@.",
+    "bedroom": "This is my @@.",
+    "bathroom": "This is the @@.",
+    "kitchen": "Dad is in the @@.",
+    "dining room": "We eat in the @@.",
+    "door": "Open the @@.",
+    "chair": "The cat is on the @@.",
+    "think": "I @@ it is a cat.",
+    "under": "The cat is @@ the bed.",
+    "bed": "The cat is under the @@.",
+    "toy": "This is my @@.",
+    "miaow": "The cat says @@.",
+    "table": "The apple is on the @@.",
+    "cat": "Look at the @@.",
+    "ball": "This is my @@.",
+    "their": "This is @@ home.",
+    "apple": "Look at the @@!",
+    "share": "Let's @@ the apple.",
+    "put": "@@ the ball in the box.",
+    "cooking": "Mum is @@.",
+    "sun": "Look at the @@.",
+    "like": "I @@ the sun.",
+    "run": "Let's @@!",
+    "lucky": "You are @@!"
   };
 
   var CURRICULUM_WORDS = [];
   CURRICULUM.units.forEach(function (u) {
     u.words.forEach(function (w) { CURRICULUM_WORDS.push(w[0]); });
   });
+
+  /* 出题单元范围：开关关闭时取全册；开启时只取勾选单元，非法/空范围回退全册 */
+  var ALL_UNITS = CURRICULUM.units.map(function (u) { return u.id; });
+  var UNIT_NAMES = {};
+  CURRICULUM.units.forEach(function (u) { UNIT_NAMES[u.id] = u.name; });
+  function scopeUnits(state) {
+    var sc = state && state.unitScope;
+    if (!sc || sc.mode !== 'custom') return ALL_UNITS.slice();
+    var list = (sc.units || []).filter(function (u) { return ALL_UNITS.indexOf(u) >= 0; });
+    return list.length ? list : ALL_UNITS.slice();
+  }
+  function itemsInScope(items, units) {
+    var set = units || ALL_UNITS;
+    return (items || []).filter(function (it) {
+      return !it.unit || it.unit === 'ALL' || set.indexOf(it.unit) >= 0;
+    });
+  }
 
   var WORD_BANK = [
     'pencil', 'ruler', 'eraser', 'pen', 'book', 'bag', 'school', 'schoolbag',
@@ -475,8 +574,17 @@ window.MVP_DATA = (function () {
     return TAG_EXCEPTION[it.id] || TAG_BY_SKILL[it.skill] || 'spell.substitution';
   }
 
+  /* 错因专项题也标注来源单元，供「出题单元范围」开关统一筛选；
+     书写规范（S5）是跨单元通用题，任何范围都保留。 */
+  var SKILL_UNIT = { S1: 'U2', S2: 'U2', S3: 'U2', S4: 'U3', S5: 'ALL' };
+  var ITEM_UNIT = {
+    'S2-06': 'U1', 'S2-07': 'U1', 'S2-08': 'U1',
+    'S4-04': 'U3', 'S4-05': 'U3', 'S4-09': 'U3'
+  };
+
   var ITEMS = RAW_ITEMS.map(function (it) {
     var copy = Object.assign({}, it);
+    copy.unit = ITEM_UNIT[it.id] || SKILL_UNIT[it.skill] || 'ALL';
     copy.hints = makeHints(it);
     copy.transfer = !!it.transfer;
     copy.choices = it.choices || null;
@@ -611,6 +719,10 @@ window.MVP_DATA = (function () {
     SENTENCES: SENTENCES,
     CURRICULUM: CURRICULUM,
     CURRICULUM_WORDS: CURRICULUM_WORDS,
+    ALL_UNITS: ALL_UNITS,
+    UNIT_NAMES: UNIT_NAMES,
+    scopeUnits: scopeUnits,
+    itemsInScope: itemsInScope,
     ITEMS_BY_UNIT: function (unit) { return ITEMS.filter(function (i) { return i.unit === unit; }); },
     VISUALS: VISUALS,
     VISUAL_LABELS: VISUAL_LABELS,

@@ -41,11 +41,17 @@
 
   function normalizeState(raw) {
     var s = raw || {};
+    var us = s.unitScope && Array.isArray(s.unitScope.units)
+      ? s.unitScope.units.filter(function (u) { return D.ALL_UNITS.indexOf(u) >= 0; }) : [];
+    var unitScope = (s.unitScope && s.unitScope.mode === 'custom' && us.length)
+      ? { mode: 'custom', units: us.slice() }
+      : { mode: 'all', units: D.ALL_UNITS.slice() };
     var out = {
       version: 1,
       view: 'home',
       demoDay: Math.max(0, Number(s.demoDay) || 0),
       paperBatch: Math.max(0, Number(s.paperBatch) || 0),
+      unitScope: unitScope,
       mistakes: Array.isArray(s.mistakes) ? s.mistakes.slice() : [],
       responses: Array.isArray(s.responses) ? s.responses.slice() : [],
       skills: {},
