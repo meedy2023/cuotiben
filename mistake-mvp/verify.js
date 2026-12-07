@@ -35,6 +35,31 @@ global.FileReader = function () {
 };
 global.Blob = function () {};
 global.URL = { createObjectURL: () => 'blob:mock', revokeObjectURL() {} };
+/* 提示音 mock：记录每次答对/答错触发的音调序列 */
+const toneLog = [];
+global.__toneLog = toneLog;
+function mockAudio() {
+  return {
+    currentTime: 0, state: 'running', destination: {},
+    resume() {}, close() {},
+    createOscillator() {
+      const o = {
+        frequency: { value: 0 }, type: '', connect() {},
+        start() { toneLog.push(o.frequency.value); },
+        stop() {}
+      };
+      return o;
+    },
+    createGain() {
+      const g = { gain: { value: 0, setValueAtTime() {}, exponentialRampToValueAtTime() {} }, connect() {} };
+      return g;
+    }
+  };
+}
+global.AudioContext = function () { return mockAudio(); };
+global.webkitAudioContext = global.AudioContext;
+global.window.AudioContext = global.AudioContext;
+global.window.webkitAudioContext = global.AudioContext;
 
 require('./data.js');
 require('./data-io.js');
@@ -94,6 +119,7 @@ const afterB = st();
 check('会话正常结束并回到首页', !afterB.active && afterB.view === 'home');
 check('作答记录已落盘', afterB.responses.length >= 2, afterB.responses.length + ' 次');
 check('全部无提示正确', afterB.responses.every(r => r.correct && r.hintsUsed === 0));
+check('答对触发上行提示音', toneLog.some(f => f >= 600), toneLog.slice(0, 4).join(','));
 check('至少 1 个技能达到掌握', D.SKILLS.some(s => afterB.skills[s.id].mastered),
   D.SKILLS.filter(s => afterB.skills[s.id].mastered).map(s => s.id).join(','));
 const masteredId = D.SKILLS.find(s => afterB.skills[s.id].mastered).id;
@@ -113,9 +139,12 @@ click({ 'data-action': 'reset' });
 click({ 'data-action': 'start' });
 const firstItemId = st().active.current.itemId;
 const queueBefore = st().active.queue.length;
+const toneBeforeWrong = toneLog.length;
 answerCurrent(false);
 const afterWrong = st();
 check('答错被记录为同类错', afterWrong.responses[0].correct === false && !!afterWrong.responses[0].tag);
+check('答错触发下行提示音', toneLog.slice(toneBeforeWrong).some(f => f < 400),
+  toneLog.slice(toneBeforeWrong).join(','));
 check('答错后插入降级题', afterWrong.active.queue.length === queueBefore + 1);
 check('答错后提示上调一级', afterWrong.active.autoHintNext >= 1);
 click({ 'data-action': 'next' });

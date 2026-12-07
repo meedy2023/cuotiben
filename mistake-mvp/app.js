@@ -12,6 +12,34 @@
   var sheetData = null;
   var sheetBackView = 'home';
   var sheetSkillId = null;
+  var audioCtx = null;
+
+  /* 答题提示音：答对上行两音、答错下行两音。用 Web Audio 实时合成，
+     不依赖外部音频文件；浏览器策略或不支持时静默降级，不影响答题。 */
+  function playTone(ok) {
+    try {
+      var AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      if (!audioCtx) audioCtx = new AC();
+      if (audioCtx.state === 'suspended' && audioCtx.resume) audioCtx.resume();
+      var notes = ok ? [523.25, 659.25] : [392.00, 311.13]; // 答对 C5-E5；答错 G4-Eb4
+      var t = audioCtx.currentTime;
+      notes.forEach(function (freq, i) {
+        var osc = audioCtx.createOscillator();
+        var gain = audioCtx.createGain();
+        osc.type = 'sine';
+        osc.frequency.value = freq;
+        var at = t + i * 0.13;
+        gain.gain.setValueAtTime(0.0001, at);
+        gain.gain.exponentialRampToValueAtTime(0.16, at + 0.015);
+        gain.gain.exponentialRampToValueAtTime(0.0001, at + 0.22);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(at);
+        osc.stop(at + 0.24);
+      });
+    } catch (e) {}
+  }
 
   function clone(o) { return JSON.parse(JSON.stringify(o)); }
   function load() { try { var r = localStorage.getItem(KEY); return r ? JSON.parse(r) : null; } catch (e) { return null; } }
@@ -186,6 +214,7 @@
 
     var ok = norm(val) === norm(item.answer) ||
       (item.acceptable || []).some(function (a) { return norm(a) === norm(val); });
+    playTone(ok);
     var hints = cur.revealed;
     var sk = state.skills[item.skill];
     updateBKT(sk, ok, hints);
