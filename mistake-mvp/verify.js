@@ -168,6 +168,37 @@ click({ 'data-action': 'next' });
 check('下一题自动展开提示', st().active.current.revealed >= 1);
 check('降级题与原題不同', st().active.current.itemId !== firstItemId);
 
+/* 反馈要区分「系统自动展开的提示」和「孩子自己点的提示」 */
+(function () {
+  check('降级题自动提示已单独记账', st().active.current.autoRevealed >= 1 &&
+    st().active.current.autoRevealed === st().active.current.revealed);
+  answerCurrent(true);
+  const fb = st().active && st().active.feedback;
+  check('自动提示不写成孩子用了提示', !!fb && fb.text.indexOf('自动给了') >= 0 &&
+    fb.text.indexOf('用了 1 级提示') < 0, fb ? fb.text : 'no feedback');
+  if (st().active) click({ 'data-action': 'next' });
+})();
+(function () {
+  click({ 'data-action': 'quit' });
+  click({ 'data-action': 'start', 'data-skill': 'S1' });
+  click({ 'data-action': 'hint' });
+  answerCurrent(true);
+  const fb = st().active && st().active.feedback;
+  check('手动点提示仍提示下次少用一级', !!fb && fb.text.indexOf('用了 1 级提示') >= 0,
+    fb ? fb.text : 'no feedback');
+})();
+(function () {
+  click({ 'data-action': 'quit' });
+  click({ 'data-action': 'start', 'data-skill': 'S1' });
+  answerCurrent(false);
+  click({ 'data-action': 'next' });
+  click({ 'data-action': 'hint' }); // 系统自动 1 级 + 自己点 1 级
+  answerCurrent(true);
+  const fb = st().active && st().active.feedback;
+  check('自动与手动混合提示分别说明', !!fb && fb.text.indexOf('自己点了 1 级提示') >= 0 &&
+    fb.text.indexOf('系统另给了 1 级') >= 0, fb ? fb.text : 'no feedback');
+})();
+
 /* 大小写校验：首字母大写专项，写小写应判错；普通拼写题大小写不敏感。
    通过真实「start 指定技能 → 逐题提交」流程，确保测的是 app.js 内部 state。 */
 (function () {

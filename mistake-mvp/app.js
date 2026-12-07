@@ -146,7 +146,9 @@
   }
 
   function makeCurrent(itemId, autoHint) {
-    return { itemId: itemId, revealed: autoHint || 0, typed: '', selected: null, attempts: 0 };
+    var auto = autoHint || 0;
+    /* 答错后自动展开的提示单独记账：反馈里不能说成孩子「用了」提示 */
+    return { itemId: itemId, revealed: auto, autoRevealed: auto, typed: '', selected: null, attempts: 0 };
   }
 
   function startSession(skillId, isReview) {
@@ -235,12 +237,20 @@
     }
     return WRONG_FEEDBACK[tag] || '再看一下题目，正确写法是「{a}」。';
   }
-  function buildFeedback(ok, hints, item, masteredNow, val) {
+  function buildFeedback(ok, hints, item, masteredNow, val, autoHints) {
     var f;
     if (ok && hints === 0) {
       f = { lead: '做对了！', text: '没用提示就写对了「' + item.answer + '」。' };
     } else if (ok) {
-      f = { lead: '做对了！', text: '用了 ' + hints + ' 级提示，下次试试少用一级。' };
+      var auto = Math.min(hints, autoHints || 0);
+      var manual = hints - auto;
+      if (manual === 0) {
+        f = { lead: '做对了！', text: '这题自动给了 ' + auto + ' 级提示，下一题试试不用提示。' };
+      } else if (auto === 0) {
+        f = { lead: '做对了！', text: '用了 ' + manual + ' 级提示，下次试试少用一级。' };
+      } else {
+        f = { lead: '做对了！', text: '自己点了 ' + manual + ' 级提示（系统另给了 ' + auto + ' 级），下次试试少用一级。' };
+      }
     } else {
       f = { lead: '这题错了，看清楚：', text: wrongReason(item, val).replace('{a}', item.answer) };
     }
@@ -288,7 +298,7 @@
       ? { lead: '词写对了，差一点。', text: (/^[A-Z]/.test(item.answer)
           ? '句首第一个字母要大写，写成「' + item.answer + '」就对了。'
           : '这里字母要小写，写成「' + item.answer + '」就对了。') }
-      : buildFeedback(ok, hints, item, masteredNow, val);
+      : buildFeedback(ok, hints, item, masteredNow, val, cur.autoRevealed || 0);
     ses.feedback = { ok: ok, lead: f.lead, text: f.text };
     save(); render();
   }
