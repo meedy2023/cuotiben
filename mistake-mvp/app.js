@@ -82,7 +82,10 @@
   function uniq(a) { return Array.from(new Set(a)); }
   /* 单元范围：练习、降级题、练习纸共用同一套筛选，避免开关只影响首页 */
   function scopeUnits() { return D.scopeUnits(state); }
-  function scopedItems(list) { return D.itemsInScope(list, scopeUnits()); }
+  function scopeIsCustom() { return !!(state.unitScope && state.unitScope.mode === 'custom'); }
+  /* 自选单元：排除 unit='ALL' 的通用题（S5 Yes/No、pencil 等），只练所选单词；
+     全册模式：保留通用题，行为不变。 */
+  function scopedItems(list) { return D.itemsInScope(list, scopeUnits(), !scopeIsCustom()); }
 
   function initState() {
     var s = {

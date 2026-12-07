@@ -759,6 +759,20 @@ setTimeout(function () {
       D.ALL_UNITS.filter(u => u !== 'U6').forEach(u => click({ 'data-action': 'toggle-unit', 'data-unit': u }));
       check('自选后只保留所选单元', st().unitScope.units.join(',') === 'U6');
 
+      /* 真实路径：自选 U6 后点「开始今日练习」（不指定技能）。
+         修复前按错题数会挑中 S5 的 ALL 通用题（Yes/No、pencil），
+         修复后 S5 通用题在自选模式被排除，必须全部落在 U6 单词。 */
+      click({ 'data-action': 'start' });
+      let dguard = 0, dseen = [];
+      while (st().active && dguard++ < 10) {
+        dseen.push(D.itemById(st().active.current.itemId));
+        answerCurrent(true);
+        click({ 'data-action': 'next' });
+      }
+      check('默认开始也只出所选单元单词题', dseen.length > 0 && dseen.every(it => it.unit === 'U6'),
+        dseen.map(it => (it.unit || '-') + ':' + it.answer).join(','));
+      click({ 'data-action': 'quit' });
+
       const pool = D.itemsInScope(D.ITEMS, D.scopeUnits(st()));
       check('范围筛选只留所选单元与通用题', pool.length > 0 && pool.every(it =>
         !it.unit || it.unit === 'ALL' || it.unit === 'U6'));

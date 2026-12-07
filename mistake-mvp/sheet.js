@@ -122,9 +122,9 @@
 
   /* 按错因从变式题库挑同专项的小题：本技能专属题优先、按天轮换，最多 3 道。
      教材词题作补充，确保「文具拼写」专项出的是 pencil/ruler 而非通用造句。 */
-  function pickExercises(tag, kind, offset, skillId, units) {
-    var scope = D.itemsInScope ? D.itemsInScope((D.ITEMS || []), units) : (D.ITEMS || []);
-    var byTag = D.itemsByTag ? D.itemsInScope(D.itemsByTag(tag), units) : [];
+  function pickExercises(tag, kind, offset, skillId, units, includeAll) {
+    var scope = D.itemsInScope ? D.itemsInScope((D.ITEMS || []), units, includeAll) : (D.ITEMS || []);
+    var byTag = D.itemsByTag ? D.itemsInScope(D.itemsByTag(tag), units, includeAll) : [];
     var pool = byTag.length ? byTag : scope.filter(function (it) { return itemKind(it) === kind; });
     if (!pool.length) pool = scope.slice();
     /* 同一专项里句型框相同的题只留一道：避免「Is it _ pencil?」和
@@ -222,18 +222,20 @@
   function dueRows(state, skillId) {
     var mistakes = state.mistakes || [];
     var units = D.scopeUnits ? D.scopeUnits(state) : (D.ALL_UNITS || []);
+    /* 自选单元时排除通用题，练习纸只出所选单元的单词 */
+    var includeAll = !(state.unitScope && state.unitScope.mode === 'custom');
     var counts = {};
     mistakes.forEach(function (m) { if (m.tag) counts[m.tag] = (counts[m.tag] || 0) + 1; });
     var onlyTags = skillId ? D.ERROR_TAGS.filter(function (t) {
       return t.skill === skillId || (D.itemsByTag(t.id) || []).some(function (it) { return it.skill === skillId; });
     }).map(function (t) { return t.id; }) : null;
     var bank = D.ERROR_TAGS.filter(function (t) {
-      return !!(D.itemsByTag && D.itemsInScope(D.itemsByTag(t.id), units).length) &&
+      return !!(D.itemsByTag && D.itemsInScope(D.itemsByTag(t.id), units, includeAll).length) &&
         (!onlyTags || onlyTags.indexOf(t.id) >= 0);
     });
     /* 教材单元专项：该单元的词直接作为一组练习，不套用 S1-S5 错因 */
     if (skillId && /^(W|U[1-6])$/.test(skillId)) {
-      var unitItems = D.itemsInScope((D.ITEMS || []).filter(function (it) { return it.skill === skillId; }), units);
+      var unitItems = D.itemsInScope((D.ITEMS || []).filter(function (it) { return it.skill === skillId; }), units, includeAll);
       var seenAns = {}, uniq = [];
       unitItems.forEach(function (it) {
         var k = String(it.answer || '').toLowerCase();
@@ -261,7 +263,7 @@
     }).map(function (t) {
       var cfg = KIND_BY_TAG[t.id] || { kind: 'copy', name: t.name };
       var related = mistakes.filter(function (m) { return m.tag === t.id; });
-      var bank = D.itemsInScope(D.itemsByTag(t.id), units);
+      var bank = D.itemsInScope(D.itemsByTag(t.id), units, includeAll);
       var sample = related[0] || bank[0] || {};
       var skill = D.skillById(t.skill) || {};
       var ans = sample.correct || sample.answer || '';
@@ -274,7 +276,7 @@
         focus: skill.desc || '',
         kind: cfg.kind,
         kindName: cfg.name + '专项',
-        exercises: pickExercises(t.id, cfg.kind, rotSeed(state), skillId, units)
+        exercises: pickExercises(t.id, cfg.kind, rotSeed(state), skillId, units, includeAll)
       };
     });
   }

@@ -396,10 +396,15 @@ window.MVP_DATA = (function () {
     var list = (sc.units || []).filter(function (u) { return ALL_UNITS.indexOf(u) >= 0; });
     return list.length ? list : ALL_UNITS.slice();
   }
-  function itemsInScope(items, units) {
+  /* includeAll=false（自选单元）时排除 unit='ALL' 的跨单元通用题，
+     保证选了 U6 就只练 U6 单词，不会混进 S5 的 Yes/No、pencil 等通用题。
+     两参数调用（全册模式/旧存档）默认保留通用题，行为不变。 */
+  function itemsInScope(items, units, includeAll) {
     var set = units || ALL_UNITS;
+    var keepAll = includeAll !== false;
     return (items || []).filter(function (it) {
-      return !it.unit || it.unit === 'ALL' || set.indexOf(it.unit) >= 0;
+      if (it.unit === 'ALL') return keepAll;
+      return !it.unit || set.indexOf(it.unit) >= 0;
     });
   }
 
