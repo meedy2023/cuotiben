@@ -820,6 +820,34 @@ setTimeout(function () {
       check('关掉开关恢复全册出题', st().unitScope.mode === 'all' &&
         D.scopeUnits(st()).length === D.ALL_UNITS.length);
     })();
+    /* 全业务逻辑审计修复项 */
+    (function () {
+      click({ 'data-action': 'quit' });
+      click({ 'data-action': 'nav', 'data-view': 'home' });
+      /* 1) 错因专项全部掌握后，待练目标变成教材单元技能，建议文案不能拼出 undefined */
+      D.SKILLS.filter(s => /^S[1-5]$/.test(s.id)).forEach(function (sk) {
+        click({ 'data-action': 'start', 'data-skill': sk.id });
+        let g = 0;
+        while (st().active && !st().skills[sk.id].mastered && g++ < 20) {
+          answerCurrent(true);
+          if (st().active && st().active.feedback) click({ 'data-action': 'next' });
+        }
+        if (st().active) click({ 'data-action': 'quit' });
+      });
+      click({ 'data-action': 'nav', 'data-view': 'report' });
+      const adviceHTML = els.main.innerHTML;
+      check('周报建议无 undefined（专项全掌握后）', adviceHTML.indexOf('undefined') < 0 &&
+        adviceHTML.indexOf('这周只做一件事') >= 0);
+
+      /* 2) 分享链接保留原地址的 sharecode，否则家人打开正式域名会因缺凭证进不去 */
+      global.window.location = { href: 'https://english-mistake-07273.app.workbuddy.host/?sharecode=GOKAEGMAB4', search: '' };
+      click({ 'data-action': 'nav', 'data-view': 'home' });
+      click({ 'data-action': 'open-sheet' });
+      const sheetHTML = els.paperHost.innerHTML;
+      check('分享链接保留 sharecode', sheetHTML.indexOf('sharecode=GOKAEGMAB4') >= 0 &&
+        sheetHTML.indexOf('sheet=') >= 0);
+      check('分享链接未残留旧 sheet 参数', (sheetHTML.match(/sheet=/g) || []).length === 1);
+    })();
     /* 独立子进程：预置「已掌握、无错题」的旧存档，模拟退出后再次打开程序 */
     const { execFileSync } = require('child_process');
     const bootScript = [

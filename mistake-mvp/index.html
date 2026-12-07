@@ -2850,7 +2850,15 @@ window.MVP_DATA = (function () {
       S4: '猜对猜错都要说完整：Yes, it is. / No, it isn\'t. 先看图，再开口。',
       S5: '每次写完只检查三件事：大写、空格、句号。一次只看一件。'
     };
-    return map[target.id] + '（当前该技能有 ' + (c[target.id] || 0) + ' 条错题。）';
+    /* 错因专项全掌握后，待练目标会变成教材单元技能（W / U1-U6），
+       map 里没有这些 id，直接取会拼出「undefined」。给单元技能单独的建议。 */
+    var text = map[target.id];
+    if (!text) {
+      var unitName = D.UNIT_NAMES[target.id];
+      text = unitName ? ('把「' + unitName + '」里的单词读一遍，一天认三个就够。')
+        : '把这个技能的例题读一遍，一天练三道就够。';
+    }
+    return text + '（当前该技能有 ' + (c[target.id] || 0) + ' 条错题。）';
   }
 
   /* ---------- 视图 ---------- */
@@ -3108,7 +3116,18 @@ window.MVP_DATA = (function () {
   function viewSheet() {
     var d = sheetData || { date: todayStr(), rows: SH.dueRows(state), scope: '今日综合' };
     var code = SH.packSheet(d.rows, d.date, d.scope);
-    var share = window.location && window.location.href ? window.location.href.split('?')[0] + '?sheet=' + code : '';
+    /* 分享链接必须保留原地址上的查询参数（尤其正式域名的 sharecode），
+       否则家人打开会因缺访问凭证而进不去；只把旧的 sheet 参数替换掉。 */
+    var share = '';
+    if (window.location && window.location.href) {
+      var href = window.location.href;
+      var q = href.indexOf('?');
+      var base = q >= 0 ? href.slice(0, q) : href;
+      var query = q >= 0 ? href.slice(q + 1) : '';
+      var kept = query.split('&').filter(function (p) { return p && p.indexOf('sheet=') !== 0; });
+      kept.push('sheet=' + encodeURIComponent(code));
+      share = base + '?' + kept.join('&');
+    }
     var bar = '<div class="sheetbar noprint">' +
       '<div><div class="sb-title">四线三格练习纸</div><div class="sb-tip">可直接打印 A4，或复制链接发给家人</div></div>' +
       '<div class="sb-acts">' +
