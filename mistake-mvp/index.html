@@ -2494,6 +2494,24 @@ window.MVP_DATA = (function () {
      全册模式：保留通用题，行为不变。 */
   function scopedItems(list) { return D.itemsInScope(list, scopeUnits(), !scopeIsCustom()); }
 
+  /* 每个错因专项对应的错因标签：自选单元时，专项题也要用所选单元的单词来出，
+     而不是只出 pencil/ruler 这些老词。全册模式保持原样。 */
+  var SKILL_TAGS = {
+    S1: ['spell.omission', 'spell.substitution'],
+    S2: ['syntax.preposition', 'syntax.contraction'],
+    S3: ['syntax.article'],
+    S4: ['qa.mismatch'],
+    S5: ['mechanics.capital', 'mechanics.spacing']
+  };
+  function skillPool(sid) {
+    var base = scopedItems(D.itemsBySkill(sid));
+    if (!scopeIsCustom() || !SKILL_TAGS[sid]) return base;
+    var scoped = scopedItems(D.ITEMS);
+    var tags = SKILL_TAGS[sid];
+    var matched = scoped.filter(function (it) { return tags.indexOf(it.tag) >= 0; });
+    return matched.length ? matched : (base.length ? base : scoped);
+  }
+
   function initState() {
     var s = {
       version: 1,
@@ -2551,7 +2569,7 @@ window.MVP_DATA = (function () {
     // 重新识别后个别技能可能没有真实错题（如 S4 全是红勾），但仍要能进练习与迁移题。
     // 排序仍按错题数加权，没错题的技能排后面，避免把「没采到错」误当成「已掌握」。
     return D.SKILLS.filter(function (s) {
-      return !state.skills[s.id].mastered && scopedItems(D.itemsBySkill(s.id)).length > 0;
+      return !state.skills[s.id].mastered && skillPool(s.id).length > 0;
     }).sort(function (a, b) { return (c[b.id] || 0) - (c[a.id] || 0) || a.level - b.level; });
   }
 
@@ -2559,7 +2577,7 @@ window.MVP_DATA = (function () {
     return D.SKILLS.filter(function (s) {
       var k = state.skills[s.id];
       return k.mastered && k.dueDay !== null && k.dueDay <= state.demoDay &&
-        scopedItems(D.itemsBySkill(s.id)).length > 0;
+        skillPool(s.id).length > 0;
     });
   }
 
@@ -2579,7 +2597,7 @@ window.MVP_DATA = (function () {
   function startSession(skillId, isReview) {
     var sid = skillId || pickSkill(isReview);
     if (!sid) { setMsg(isReview ? '现在还没有到期的复习，先去练一个新技能吧。' : '这个单元的技能都站稳了，等复习日期到了再来。'); return; }
-    var pool = scopedItems(D.itemsBySkill(sid)).slice();
+    var pool = skillPool(sid).slice();
     var recent = state.responses.slice(-12).map(function (r) { return r.itemId; });
     var ordered = pool.filter(function (i) { return recent.indexOf(i.id) < 0; })
       .concat(pool.filter(function (i) { return recent.indexOf(i.id) >= 0; }));
@@ -2626,14 +2644,14 @@ window.MVP_DATA = (function () {
     var ses = state.active;
     ses.autoHintNext = Math.min(3, hints + 1);
     if (ses.queue.length >= 8) return;
-    var pool = scopedItems(D.itemsBySkill(item.skill)).filter(function (i) { return i.level < item.level && i.id !== item.id; });
+    var pool = skillPool(item.skill).filter(function (i) { return i.level < item.level && i.id !== item.id; });
     if (!pool.length) {
       var pre = D.skillById(item.skill).prereq || [];
       for (var k = 0; k < pre.length && !pool.length; k++) {
-        pool = scopedItems(D.itemsBySkill(pre[k])).filter(function (i) { return i.level <= 2; });
+        pool = skillPool(pre[k]).filter(function (i) { return i.level <= 2; });
       }
     }
-    if (!pool.length) pool = scopedItems(D.itemsBySkill(item.skill)).filter(function (i) { return i.id !== item.id; });
+    if (!pool.length) pool = skillPool(item.skill).filter(function (i) { return i.id !== item.id; });
     if (!pool.length) return;
     var pick = pool[(state.responses.length + ses.log.length) % pool.length];
     ses.queue.splice(ses.idx + 1, 0, pick.id);

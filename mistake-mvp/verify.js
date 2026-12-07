@@ -773,6 +773,25 @@ setTimeout(function () {
         dseen.map(it => (it.unit || '-') + ':' + it.answer).join(','));
       click({ 'data-action': 'quit' });
 
+      /* 错因专项的「练一练」（S1 拼写等）：自选单元后也要用所选单元的单词出题，
+         不能只出 pencil/ruler 老词。逐个专项点进去验证题目都落在所选单元。 */
+      ['S1', 'S2', 'S3', 'S4', 'S5'].forEach(sk => {
+        click({ 'data-action': 'start', 'data-skill': sk });
+        const seen = [];
+        let gg = 0;
+        while (st().active && gg++ < 6) {
+          const it = D.itemById(st().active.current.itemId);
+          seen.push(it);
+          if (it.type === 'choice') click({ 'data-action': 'choice', 'data-value': it.answer });
+          else listeners.input({ target: { id: 'answerInput', value: it.answer } });
+          click({ 'data-action': 'submit' });
+          click({ 'data-action': 'next' });
+        }
+        check('专项' + sk + '练一练按所选单元出题', seen.length > 0 && seen.every(it => it.unit === 'U6'),
+          seen.map(it => (it.unit || '-') + ':' + it.answer).join(','));
+        click({ 'data-action': 'quit' });
+      });
+
       const pool = D.itemsInScope(D.ITEMS, D.scopeUnits(st()));
       check('范围筛选只留所选单元与通用题', pool.length > 0 && pool.every(it =>
         !it.unit || it.unit === 'ALL' || it.unit === 'U6'));
