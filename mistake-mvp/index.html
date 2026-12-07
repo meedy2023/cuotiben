@@ -2313,8 +2313,13 @@ window.MVP_DATA = (function () {
       .replace(/[’`]/g, "'").replace(/\s+/g, ' ')
       .replace(/[.!?]+$/, '').trim();
   }
-  /* 是否需要校验大小写：错因标签为首字母大写时，填 no 不算对（答案 No） */
-  function needsCase(item) { return item.tag === 'mechanics.capital'; }
+  /* 是否需要校验大小写：
+     1) 选择题选项本身就区分了 Yes/yes、Yes,itis/Yes, it is，必须按点选原文判分；
+     2) 首字母大写专项或书写规范专项的填空题，写 no 不算对（答案 No）。
+     其余题型仍大小写不敏感，避免 pencil/Pencil 被误判错。 */
+  function needsCase(item) {
+    return item.type === 'choice' || item.skill === 'S5' || item.tag === 'mechanics.capital';
+  }
   function pct(n) { return Math.round(n * 100) + '%'; }
   function uniq(a) { return Array.from(new Set(a)); }
 
@@ -2502,7 +2507,9 @@ window.MVP_DATA = (function () {
       normCase(val) !== normCase(item.answer);
     if (!ok && !caseOnlyMiss) remediate(item, hints);
     var f = caseOnlyMiss
-      ? { lead: '词写对了，差一点。', text: '句首第一个字母要大写，写成「' + item.answer + '」就对了。' }
+      ? { lead: '词写对了，差一点。', text: (/^[A-Z]/.test(item.answer)
+          ? '句首第一个字母要大写，写成「' + item.answer + '」就对了。'
+          : '这里字母要小写，写成「' + item.answer + '」就对了。') }
       : buildFeedback(ok, hints, item, masteredNow);
     ses.feedback = { ok: ok, lead: f.lead, text: f.text };
     save(); render();

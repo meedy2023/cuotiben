@@ -194,6 +194,32 @@ check('降级题与原題不同', st().active.current.itemId !== firstItemId);
     spellFb ? spellFb.lead : 'no spell fill in session');
 })();
 
+/* 选择题选项本身区分大小写：点 yes, it is. 必须判错、播错误提示音（S5-01） */
+(function () {
+  click({ 'data-action': 'quit' });
+  click({ 'data-action': 'start', 'data-skill': 'S5' });
+  let guard = 0, found = false;
+  while (st().active && guard++ < 10) {
+    const it = D.itemById(st().active.current.itemId);
+    if (it.type === 'choice' && (it.choices || []).some(c => c !== it.answer && c.toLowerCase() === it.answer.toLowerCase())) {
+      const wrong = it.choices.find(c => c !== it.answer && c.toLowerCase() === it.answer.toLowerCase());
+      const before = toneLog.length;
+      click({ 'data-action': 'choice', 'data-value': wrong });
+      click({ 'data-action': 'submit' });
+      const fb = st().active && st().active.feedback;
+      check('选择题选错大小写判错', !!fb && fb.ok === false,
+        fb ? fb.lead + '/' + fb.text : 'no feedback');
+      check('选择题选错大小写播放错误提示音', toneLog.slice(before).some(f => f < 400),
+        'tones=' + toneLog.slice(before).join(','));
+      check('选择题大小写错误反馈提示大写', els.main.innerHTML.indexOf('大写') >= 0);
+      found = true;
+      break;
+    }
+    click({ 'data-action': 'next' });
+  }
+  if (!found) check('选择题选错大小写判错', false, 'S5 会话未遇到大小写差异选择题');
+})();
+
 click({ 'data-action': 'nav', 'data-view': 'report' });
 check('周报视图渲染成功', els.main.innerHTML.indexOf('同类错误二次发生率') >= 0);
 check('周报含四项指标', (els.main.innerHTML.match(/class="metric"/g) || []).length === 4);
