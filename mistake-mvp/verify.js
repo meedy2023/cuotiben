@@ -161,6 +161,39 @@ click({ 'data-action': 'next' });
 check('下一题自动展开提示', st().active.current.revealed >= 1);
 check('降级题与原題不同', st().active.current.itemId !== firstItemId);
 
+/* 大小写校验：首字母大写专项，写小写应判错；普通拼写题大小写不敏感。
+   通过真实「start 指定技能 → 逐题提交」流程，确保测的是 app.js 内部 state。 */
+(function () {
+  // 在指定技能的一次会话里，找到符合 cond 的 fill 题并用给定输入提交，返回反馈
+  function submitOn(skill, cond, value) {
+    click({ 'data-action': 'quit' });
+    click({ 'data-action': 'start', 'data-skill': skill });
+    let guard = 0;
+    while (st().active && guard++ < 10) {
+      const it = D.itemById(st().active.current.itemId);
+      if (it.type === 'fill' && cond(it)) {
+        const v = typeof value === 'function' ? value(it) : value;
+        listeners.input({ target: { id: 'answerInput', value: v } });
+        click({ 'data-action': 'submit' });
+        return st().active && st().active.feedback;
+      }
+      click({ 'data-action': 'next' });
+    }
+    return null;
+  }
+  // 首字母大写题答案首字母大写：输全小写应判错，且反馈提示大写
+  const capFb = submitOn('S5', it => /^[A-Z]/.test(it.answer) && it.tag === 'mechanics.capital',
+    it => it.answer.toLowerCase());
+  check('首字母大写题写小写判错并提示大写', !!capFb && capFb.ok === false,
+    capFb ? capFb.lead + '/' + capFb.text : 'no capital fill in session');
+  check('大小写错误反馈明确提示大写', !!capFb && els.main.innerHTML.indexOf('大写') >= 0);
+  // 普通拼写题：首字母写成大写仍算对
+  const spellFb = submitOn('S1', it => /^[a-z]/.test(it.answer),
+    it => it.answer.charAt(0).toUpperCase() + it.answer.slice(1));
+  check('普通拼写题大小写不敏感', !!spellFb && spellFb.ok === true,
+    spellFb ? spellFb.lead : 'no spell fill in session');
+})();
+
 click({ 'data-action': 'nav', 'data-view': 'report' });
 check('周报视图渲染成功', els.main.innerHTML.indexOf('同类错误二次发生率') >= 0);
 check('周报含四项指标', (els.main.innerHTML.match(/class="metric"/g) || []).length === 4);

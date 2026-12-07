@@ -2307,6 +2307,14 @@ window.MVP_DATA = (function () {
       .replace(/[’`]/g, "'").replace(/\s+/g, ' ')
       .replace(/[.!?]+$/, '').trim();
   }
+  /* 首字母大写专项用的判分：保留字母大小写，只统一引号/空格/句末标点 */
+  function normCase(s) {
+    return String(s || '').trim()
+      .replace(/[’`]/g, "'").replace(/\s+/g, ' ')
+      .replace(/[.!?]+$/, '').trim();
+  }
+  /* 是否需要校验大小写：错因标签为首字母大写时，填 no 不算对（答案 No） */
+  function needsCase(item) { return item.tag === 'mechanics.capital'; }
   function pct(n) { return Math.round(n * 100) + '%'; }
   function uniq(a) { return Array.from(new Set(a)); }
 
@@ -2465,8 +2473,9 @@ window.MVP_DATA = (function () {
     var val = item.type === 'choice' ? (cur.selected || '') : (cur.typed || '');
     if (!String(val).trim()) { setMsg('先写答案，或点「提示」。'); return; }
 
-    var ok = norm(val) === norm(item.answer) ||
-      (item.acceptable || []).some(function (a) { return norm(a) === norm(val); });
+    var cmp = needsCase(item) ? normCase : norm;
+    var ok = cmp(val) === cmp(item.answer) ||
+      (item.acceptable || []).some(function (a) { return cmp(a) === cmp(val); });
     playTone(ok);
     var hints = cur.revealed;
     var sk = state.skills[item.skill];
@@ -2488,8 +2497,13 @@ window.MVP_DATA = (function () {
       masteredNow = true;
     }
 
-    if (!ok) remediate(item, hints);
-    var f = buildFeedback(ok, hints, item, masteredNow);
+    /* 只有大小写写错（其余都对）时，给精确提示，别让孩子以为是词写错了 */
+    var caseOnlyMiss = !ok && needsCase(item) && norm(val) === norm(item.answer) &&
+      normCase(val) !== normCase(item.answer);
+    if (!ok && !caseOnlyMiss) remediate(item, hints);
+    var f = caseOnlyMiss
+      ? { lead: '词写对了，差一点。', text: '句首第一个字母要大写，写成「' + item.answer + '」就对了。' }
+      : buildFeedback(ok, hints, item, masteredNow);
     ses.feedback = { ok: ok, lead: f.lead, text: f.text };
     save(); render();
   }
