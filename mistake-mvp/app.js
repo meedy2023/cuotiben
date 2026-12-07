@@ -212,14 +212,37 @@
     ses.queue.splice(ses.idx + 1, 0, pick.id);
   }
 
-  function buildFeedback(ok, hints, item, masteredNow) {
+  /* 答错反馈：说清错在哪、正确写法是什么，避免无关的空话 */
+  var WRONG_FEEDBACK = {
+    'spell.omission': '漏了字母，正确写法是「{a}」。',
+    'spell.substitution': '拼错了，正确写法是「{a}」。',
+    'syntax.article': '这里要加冠词，正确写法是「{a}」。',
+    'syntax.preposition': '这里要用介词，正确写法是「{a}」。',
+    'syntax.contraction': '缩写要加撇号，正确写法是「{a}」。',
+    'qa.mismatch': '和题目对不上，正确写法是「{a}」。',
+    'mechanics.capital': '句首字母要大写，正确写法是「{a}」。',
+    'mechanics.spacing': '词与词之间要留空格，正确写法是「{a}」。'
+  };
+  /* 按实际输入差异挑错因，不盲信题目标签：
+     例如空格专项题若写成 it is（答案 Is it），问题是大小写和词序，不是漏空格 */
+  function wrongReason(item, val) {
+    var a = String(item.answer || ''), v = String(val || '');
+    var tag = inferTag(item);
+    var noSpace = function (s) { return s.replace(/\s+/g, '').toLowerCase(); };
+    if (tag === 'mechanics.spacing') {
+      if (noSpace(a) !== noSpace(v)) return '词序写反了，正确写法是「{a}」。';
+      return WRONG_FEEDBACK[tag];
+    }
+    return WRONG_FEEDBACK[tag] || '再看一下题目，正确写法是「{a}」。';
+  }
+  function buildFeedback(ok, hints, item, masteredNow, val) {
     var f;
     if (ok && hints === 0) {
       f = { lead: '做对了！', text: '没用提示就写对了「' + item.answer + '」。' };
     } else if (ok) {
       f = { lead: '做对了！', text: '用了 ' + hints + ' 级提示，下次试试少用一级。' };
     } else {
-      f = { lead: '没关系，继续。', text: '先换一道更简单的，把要看的地方圈出来。' };
+      f = { lead: '这题错了，看清楚：', text: wrongReason(item, val).replace('{a}', item.answer) };
     }
     if (masteredNow) f.text += ' 这个技能已掌握，今天到这。';
     return f;
@@ -265,7 +288,7 @@
       ? { lead: '词写对了，差一点。', text: (/^[A-Z]/.test(item.answer)
           ? '句首第一个字母要大写，写成「' + item.answer + '」就对了。'
           : '这里字母要小写，写成「' + item.answer + '」就对了。') }
-      : buildFeedback(ok, hints, item, masteredNow);
+      : buildFeedback(ok, hints, item, masteredNow, val);
     ses.feedback = { ok: ok, lead: f.lead, text: f.text };
     save(); render();
   }

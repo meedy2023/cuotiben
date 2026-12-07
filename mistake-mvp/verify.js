@@ -1,4 +1,6 @@
 /* 闭环回归测试：无需浏览器，node verify.js 即可跑一遍完整状态机 */
+const fs = require('fs');
+const path = require('path');
 const store = {};
 global.localStorage = {
   getItem: k => (k in store ? store[k] : null),
@@ -271,6 +273,45 @@ check('降级题与原題不同', st().active.current.itemId !== firstItemId);
     suspendedTones.every(f => f >= 500) && global.__audioResumeCalls > resumeBefore,
     suspendedTones ? suspendedTones.join(',') : 'no tone');
   global.__audioSuspended = false;
+})();
+
+/* 答错反馈要明确：说出错在哪和正确写法，不能有「换一道更简单的」空话 */
+(function () {
+  function feedbackFor(cond, submitFn, skill) {
+    for (let attempt = 0; attempt < 8; attempt++) {
+      click({ 'data-action': 'quit' });
+      click({ 'data-action': 'start', 'data-skill': skill || 'S5' });
+      let guard = 0;
+      while (st().active && guard++ < 12) {
+        const it = D.itemById(st().active.current.itemId);
+        if (cond(it)) {
+          submitFn(it);
+          click({ 'data-action': 'submit' });
+          return st().active && st().active.feedback;
+        }
+        click({ 'data-action': 'next' });
+      }
+    }
+    return null;
+  }
+  // 空格专项题写成 it is（答案 Is it）：词序写反，不是漏空格
+  const orderFb = feedbackFor(
+    it => it.type === 'fill' && it.tag === 'mechanics.spacing' && /\s/.test(it.answer),
+    it => listeners.input({ target: { id: 'answerInput', value: it.answer.toLowerCase().split(/\s+/).reverse().join(' ') } }), 'S5');
+  check('词序写反给明确提示', !!orderFb && orderFb.text.indexOf('词序') >= 0 &&
+    orderFb.text.indexOf('正确写法') >= 0, orderFb ? orderFb.text : 'no spacing fill');
+  // 缩写选择题选 Whats（答案 What's）：要点明撇号
+  const aposFb = feedbackFor(
+    it => it.type === 'choice' && it.tag === 'syntax.contraction',
+    it => click({ 'data-action': 'choice', 'data-value': it.choices.find(c => c !== it.answer) }));
+  const aposAns = aposFb && (aposFb.text.match(/「(.+?)」/) || [])[1];
+  check('缩写漏撇号给明确提示', !!aposFb && aposFb.text.indexOf('撇号') >= 0 &&
+    !!aposAns && aposAns.indexOf("'") >= 0, aposFb ? aposFb.text : 'no contraction choice');
+  check('答错反馈无无关空话', [orderFb, aposFb].every(f => f && f.text.indexOf('换一道') < 0));
+  // 8 类错因各有专属反馈，答错都能说明错因、给出正确写法
+  const wrongSrc = fs.readFileSync(path.join(__dirname, 'app.js'), 'utf8');
+  check('8 类错因均有专属答错反馈', D.ERROR_TAGS.every(t =>
+    wrongSrc.indexOf("'" + t.id + "':") >= 0), D.ERROR_TAGS.map(t => t.id).join(','));
 })();
 
 click({ 'data-action': 'nav', 'data-view': 'report' });
