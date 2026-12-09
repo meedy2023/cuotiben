@@ -93,10 +93,43 @@ def main():
         "catch(e){reject(e);}});"
         "return window.__wbSdkPromise;};})();" % sdk_literal
     )
-    injection = (
-        '<script>\n%s\n</script>\n' % sdk_boot
-        + '\n'.join('<script>\n%s\n</script>' % safe_script(s) for s in scripts)
+
+    # 首屏秒开：业务脚本不在解析阶段同步执行，改用 type="text/plain" 数据块
+    # 承载源码（浏览器只当文本扫描，不编译、不执行），等静态骨架完成一次绘制后
+    # 再按顺序注入执行。这样首屏只有 CSS + 骨架 HTML 参与关键渲染路径。
+    sources = [sdk_boot] + scripts
+    data_blocks = '\n'.join(
+        '<script type="text/plain" data-mvp-boot="%d">\n%s\n</script>' % (i, safe_script(code))
+        for i, code in enumerate(sources)
     )
+    # rAF 回调在首次绘制前触发，回调里再排 setTimeout(0) 让注入落到绘制之后，
+    # 保证骨架先真正上屏；后台标签页 rAF 被节流时用短定时器兜底。
+    # inject 内幂等守卫防止两条路径重复执行。
+    boot_loader = (
+        '<script>\n'
+        '/* 首屏秒开：先绘制静态骨架，再注入业务脚本 */\n'
+        '(function () {\n'
+        '  var started = false;\n'
+        '  function inject() {\n'
+        '    if (started) return;\n'
+        '    started = true;\n'
+        '    var blocks = document.querySelectorAll(\'script[data-mvp-boot]\');\n'
+        '    for (var i = 0; i < blocks.length; i++) {\n'
+        '      var s = document.createElement(\'script\');\n'
+        '      s.textContent = blocks[i].textContent;\n'
+        '      document.head.appendChild(s);\n'
+        '    }\n'
+        '  }\n'
+        '  if (window.requestAnimationFrame) {\n'
+        '    requestAnimationFrame(function () { setTimeout(inject, 0); });\n'
+        '    setTimeout(inject, 300);\n'
+        '  } else {\n'
+        '    setTimeout(inject, 0);\n'
+        '  }\n'
+        '})();\n'
+        '</script>'
+    )
+    injection = data_blocks + '\n' + boot_loader
     shell = html.replace('</body>', '\n</body>')
     html = html.replace('</body>', injection + '\n</body>')
     OUT.write_text(html, encoding="utf-8")

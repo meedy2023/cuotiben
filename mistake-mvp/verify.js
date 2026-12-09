@@ -848,6 +848,28 @@ setTimeout(function () {
         sheetHTML.indexOf('sheet=') >= 0);
       check('分享链接未残留旧 sheet 参数', (sheetHTML.match(/sheet=/g) || []).length === 1);
     })();
+    /* 首屏秒开：业务脚本延迟到首帧绘制后注入，静态骨架先上屏 */
+    (function () {
+      const buildSrc = fs.readFileSync(path.join(__dirname, 'build_single.py'), 'utf8');
+      const tpl = fs.readFileSync(path.join(__dirname, '_template.html.txt'), 'utf8');
+      check('构建脚本用 text/plain 数据块承载业务源码',
+        buildSrc.indexOf('type="text/plain"') >= 0 && buildSrc.indexOf('data-mvp-boot') >= 0);
+      check('首帧后注入且幂等守卫防重复执行',
+        buildSrc.indexOf('requestAnimationFrame(function () { setTimeout(inject, 0); })') >= 0 &&
+        buildSrc.indexOf('if (started) return;') >= 0);
+      check('后台标签页 rAF 节流时有定时器兜底',
+        buildSrc.indexOf('setTimeout(inject, 300)') >= 0);
+      check('静态首屏骨架在业务脚本之前', tpl.indexOf('正在打开今日练习') >= 0 &&
+        tpl.indexOf('<main id="main"') >= 0 &&
+        tpl.indexOf('<script src="data.js">') > tpl.indexOf('正在打开今日练习'));
+      /* 产物结构：如果 index.html 已重建则核验数据块齐全且骨架在前 */
+      const built = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8');
+      const blocks = (built.match(/data-mvp-boot="/g) || []).length;
+      check('单文件产物含全部 7 个延迟数据块', blocks === 7, 'blocks=' + blocks);
+      check('产物骨架先于数据块、无同步业务脚本',
+        built.indexOf('正在打开今日练习') < built.indexOf('data-mvp-boot=') &&
+        built.indexOf('<script>window.MVP_DATA') < 0);
+    })();
     /* 独立子进程：预置「已掌握、无错题」的旧存档，模拟退出后再次打开程序 */
     const { execFileSync } = require('child_process');
     const bootScript = [
