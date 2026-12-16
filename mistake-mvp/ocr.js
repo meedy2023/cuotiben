@@ -14,7 +14,8 @@
   /* 云配置：本应用（英语错题小台阶）专属的 WorkBuddy 云服务。
      AI 识别只允许在 endpoint 对应的正式域名下调用。
      publishableKey 是公开标识（本身无权限），服务端按 Origin 精确校验。
-     单文件发布版会把 SDK 内联进 HTML，sdkUrl 仅作为多文件本地版的兜底加载地址。 */
+     单文件发布版不再内联 SDK：首屏只保留业务源码，拍照时从 sdkUrl 按需加载；
+     __loadWorkBuddyCloudSDK 分支仅为兼容旧缓存版本保留。 */
   var CONFIG = {
     endpoint: 'https://english-mistake-07273.app.workbuddy.host',
     oauthRelayBaseUrl: 'https://www.workbuddy.cn/v2/as/genie-baas/oauth',

@@ -2,8 +2,9 @@
 """把多文件源码打包成 WorkBuddy 发布应用可用的单文件 HTML。
 
 WorkBuddy 托管应用会拦截独立静态资源（js/css/图片外链 403），
-所以发布版必须把 CSS、JS、图标、manifest、云 SDK 全部内联进一个 HTML。
-多文件版本保留给本机 / GitHub Pages 使用，不改动。
+所以发布版必须把 CSS、业务 JS、图标、manifest 内联进一个 HTML。
+云 SDK 体积 71KB 且只有拍照识别才用，改为拍照时从 CDN 按需加载，
+不进入首屏关键路径。多文件版本保留给本机 / GitHub Pages 使用，不改动。
 
 用法：python build_single.py
 输出：app.html（与 index.html 同目录，作为发布入口）
@@ -52,7 +53,6 @@ def prerender_home():
 
 def main():
     css = text("styles.css")
-    sdk = text("sdk.bundle.js")
     scripts = [text(n) for n in (
         "data.js", "data-io.js", "sheet.js", "ocr.js", "sync.js", "app.js"
     )]
@@ -95,6 +95,10 @@ def main():
         if demo_badge:
             html = html.replace('<span class="badge" id="demoBadge"></span>',
                                 '<span class="badge" id="demoBadge">%s</span>' % demo_badge)
+        # 标记首屏内容已由真实 render() 生成：app.js 启动时跳过重复 innerHTML，
+        # 避免首帧后再次整块重建首页造成二次布局/闪烁。
+        html = html.replace('<main id="main" tabindex="-1">',
+                            '<main id="main" tabindex="-1" data-prerender="1">', 1)
     # 外部资源改为内联
     html = html.replace('<link rel="manifest" href="manifest.webmanifest">',
                         '<link rel="manifest" href="%s">' % manifest_uri)
@@ -114,31 +118,14 @@ def main():
         '', html, flags=re.S
     )
 
-    # 云 SDK 71KB：存成独立 text/plain 数据块，首次连字符串字面量都不构造，
-    # 彻底移出首屏关键路径；点拍照识别时才读 textContent 注入执行。
-    # 用 data-mvp-sdk 标记，注入器会跳过它（只注入 data-mvp-boot 业务脚本）。
-    sdk_block = (
-        '<script type="text/plain" data-mvp-sdk>\n%s\n</script>' % safe_script(sdk)
-    )
-    sdk_boot = (
-        "(function(){"
-        "window.__loadWorkBuddyCloudSDK=function(){"
-        "if(window.WorkBuddyCloud)return Promise.resolve();"
-        "if(window.__wbSdkPromise)return window.__wbSdkPromise;"
-        "window.__wbSdkPromise=new Promise(function(resolve,reject){"
-        "try{var el=document.querySelector('script[data-mvp-sdk]');"
-        "if(!el)throw new Error('SDK_BLOCK_MISSING');"
-        "var s=document.createElement('script');"
-        "s.textContent=el.textContent;document.head.appendChild(s);"
-        "window.WorkBuddyCloud?resolve():reject(new Error('SDK_LOAD'));}"
-        "catch(e){reject(e);}});"
-        "return window.__wbSdkPromise;};})();"
-    )
+    # 云 SDK 不再内联：71KB 源码只服务拍照识别，首屏下载/解析都是纯浪费。
+    # ocr.js 的 ensureSdk() 会在拍照时从 jsDelivr 加载（已验证线上页面可跨域加载），
+    # 同时保留对旧缓存版本中 __loadWorkBuddyCloudSDK 的兼容分支。
 
     # 首屏秒开：业务脚本不在解析阶段同步执行，改用 type="text/plain" 数据块
     # 承载源码（浏览器只当文本扫描，不编译、不执行），等静态预渲染首页完成
-    # 一次绘制后再按顺序注入执行。71KB SDK 不在这 6 段里，首次完全不解析。
-    sources = scripts  # 只注入 6 段业务脚本；sdk_boot 单独拼在注入器前
+    # 一次绘制后再按顺序注入执行。首屏 HTML 只保留 6 段业务源码，不带 SDK。
+    sources = scripts  # 只注入 6 段业务脚本
     data_blocks = '\n'.join(
         '<script type="text/plain" data-mvp-boot="%d">\n%s\n</script>' % (i, safe_script(code))
         for i, code in enumerate(sources)
@@ -170,10 +157,7 @@ def main():
         '})();\n'
         '</script>'
     )
-    # sdk_boot 是定义按需加载函数的小脚本（不含 71KB 源码），可立即执行；
-    # SDK 源码块放最后，type=text/plain 浏览器只当文本扫描，不构造字符串对象。
-    sdk_definer = '<script>\n%s\n</script>' % sdk_boot
-    injection = sdk_definer + '\n' + data_blocks + '\n' + boot_loader + '\n' + sdk_block
+    injection = data_blocks + '\n' + boot_loader
     shell = html.replace('</body>', '\n</body>')
     html = html.replace('</body>', injection + '\n</body>')
     OUT.write_text(html, encoding="utf-8")

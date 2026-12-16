@@ -3,13 +3,21 @@
 > 维护约定（用户明确要求，长期遵守）：**后续每次修改完成后，必须把本次修改过的所有问题统一补进本列表**，
 > 保证后续修改不会再出现相同问题。不要等用户提醒，作为收尾步骤主动执行。
 >
-> - 回归脚本：`node verify.js`（无浏览器闭环，当前 **195 条断言全 PASS**）。
+> - 回归脚本：`node verify.js`（无浏览器闭环，当前 **197 条断言全 PASS**）。
 > - 每条「问题」都在 `verify.js` 里有对应的 `check('用例名', 条件)` 断言；本表用**用例名**作锚点（比行号稳定）。
 > - 发布流程：`verify.js` 全 PASS → `python build_single.py` → `cp app.html index.html` → 同步备份 git push → 发布正式域名 → 线上字节核对。
 
 ---
 
 ## 〇、Bug ↔ 用例对照索引（最新修改在最前）
+
+### 2026-12-16 · 首帧已有首页但仍慢 → 首屏 HTML 再瘦身 + 去掉重复渲染
+
+| # | 问题 / 现象 | 根因 | 修复 | 对应回归用例（verify.js 断言名） |
+|---|---|---|---|---|
+| 0 | 首次打开仍慢；杀进程后立即再开却快 | 首屏 HTML 266KB（gzip 约 84KB）里仍带 71KB 云 SDK 文本块，浏览器要下载并 tokenize；启动后 `render()` 又把预渲染首页整块重建一次 | ① SDK 完全移出首屏 HTML，拍照时从 jsDelivr 按需加载（线上页面已验证可跨域加载），旧缓存 `__loadWorkBuddyCloudSDK` 分支保留兼容；② `<style>` 提到 manifest/图标 data URI 之前；③ `<main>` 加 `data-prerender="1"`，app.js 首次接管复用首页 HTML，不再重复 `innerHTML=viewHome()` | 首屏 HTML 不含内联云 SDK 数据块 / 单文件首屏体积小于 200KB（SDK 不回灌） / 关键样式先于 manifest/图标数据 URI / 预渲染 main 带标记且接管后跳过重复首页渲染 / 拍照识别从 CDN 按需加载 SDK / 旧缓存版本的内联 SDK 加载函数仍兼容 / 首次不构造 71KB SDK 字符串字面量 |
+
+> 优化后单文件产物由 266KB 降到 189.8KB（gzip 约 63KB），首屏不再包含云 SDK 源码；`node verify.js` 197 条断言全 PASS。
 
 ### 2026-12-16 · 首次启动仍白屏、杀进程后秒开 → 首帧即完整首页
 
@@ -75,7 +83,7 @@
 
 ## 一、发布前勾选清单（每次发布逐项确认）
 
-- [ ] `node verify.js` 全 PASS（当前 195 条，0 FAIL）
+- [ ] `node verify.js` 全 PASS（当前 197 条，0 FAIL）
 - [ ] 本次修改过的每个问题都已补进本表「〇、Bug ↔ 用例对照索引」
 - [ ] `python build_single.py` 重建，`app.html` 与 `index.html` 字节一致
 - [ ] 首屏秒开产物结构：完整首页预渲染在 `<main>` + 6 个 `data-mvp-boot` 业务数据块 + 1 个独立 `data-mvp-sdk` 块 + 首页在数据块之前 + 无同步业务脚本

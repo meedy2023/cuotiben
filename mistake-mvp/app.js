@@ -830,7 +830,16 @@
     else if (state.view === 'ocr') main.innerHTML = viewOCR();
     else if (state.view === 'report') main.innerHTML = viewReport();
     else if (state.view === 'data') main.innerHTML = viewData();
-    else { state.view = 'home'; main.innerHTML = viewHome(); }
+    else {
+      state.view = 'home';
+      /* 构建期已用同一个 render() 预渲染首页：首次接管时直接复用，
+         避免首帧刚绘制就整块重建 <main> 造成二次布局/闪烁。 */
+      if (main.getAttribute && main.getAttribute('data-prerender') === '1') {
+        if (main.removeAttribute) main.removeAttribute('data-prerender');
+      } else {
+        main.innerHTML = viewHome();
+      }
+    }
     if (state.view === 'ocr' && window.MVP_OCR) {
       window.MVP_OCR.mount(document.getElementById('ocrHost'));
     }

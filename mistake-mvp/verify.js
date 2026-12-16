@@ -848,7 +848,7 @@ setTimeout(function () {
         sheetHTML.indexOf('sheet=') >= 0);
       check('分享链接未残留旧 sheet 参数', (sheetHTML.match(/sheet=/g) || []).length === 1);
     })();
-    /* 首屏秒开 v2：构建期预渲染完整首页 + 业务脚本延迟注入 + SDK 移出首次解析 */
+    /* 首屏秒开 v3：预渲染完整首页 + 业务延迟注入 + SDK 从首屏 HTML 彻底移除，拍照时 CDN 按需加载 */
     (function () {
       const buildSrc = fs.readFileSync(path.join(__dirname, 'build_single.py'), 'utf8');
       const tpl = fs.readFileSync(path.join(__dirname, '_template.html.txt'), 'utf8');
@@ -864,25 +864,34 @@ setTimeout(function () {
         tpl.indexOf('<script src="data.js">') > tpl.indexOf('正在打开今日练习'));
       check('构建期调用真实 render 预渲染首页',
         buildSrc.indexOf('prerender_home') >= 0 && buildSrc.indexOf('_prerender.js') >= 0);
-      /* 产物结构：首帧即完整首页，6 段业务数据块 + 1 段独立 SDK 块 */
+      /* 产物结构：首帧即完整首页，6 段业务数据块；SDK 完全不进首屏 HTML */
       const built = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8');
       const blocks = (built.match(/data-mvp-boot="/g) || []).length;
       check('单文件产物含全部 6 个业务数据块', blocks === 6, 'blocks=' + blocks);
-      check('SDK 存为独立 text/plain 块（不参与首次注入）',
-        built.indexOf('data-mvp-sdk>') >= 0 &&
-        built.indexOf("querySelector('script[data-mvp-sdk]')") >= 0 &&
-        built.indexOf('data-mvp-boot="0">') < built.indexOf('data-mvp-sdk>'));
-      check('首次不构造 71KB SDK 字符串字面量',
-        built.indexOf('var CODE="') < 0);
-      /* SDK 必须仍能按需加载：加载函数读取 text/plain 块并注入；
-         ocr.js 的 ensureSdk 优先调用该全局函数，拍照识别链条不能断 */
+      check('首屏 HTML 不含内联云 SDK 数据块',
+        built.indexOf('data-mvp-sdk>') < 0 &&
+        built.indexOf('sdk.bundle.js') < 0);
+      check('单文件首屏体积小于 200KB（SDK 不回灌）',
+        Buffer.byteLength(built, 'utf8') < 200 * 1024,
+        'bytes=' + Buffer.byteLength(built, 'utf8'));
+      check('关键样式先于 manifest/图标数据 URI',
+        built.indexOf('<style>') > 0 &&
+        built.indexOf('<style>') < built.indexOf('rel="manifest"'));
+      const appSrc = fs.readFileSync(path.join(__dirname, 'app.js'), 'utf8');
+      check('预渲染 main 带标记且接管后跳过重复首页渲染',
+        built.indexOf('<main id="main" tabindex="-1" data-prerender="1">') >= 0 &&
+        appSrc.indexOf("getAttribute('data-prerender') === '1'") >= 0 &&
+        appSrc.indexOf("main.removeAttribute('data-prerender')") >= 0);
+      /* SDK 不内联后，拍照识别必须仍能从 CDN 按需加载；
+         旧缓存版本里的内联加载函数保留兼容分支。 */
       const ocrSrc = fs.readFileSync(path.join(__dirname, 'ocr.js'), 'utf8');
-      check('OCR 拍照时优先走内联 SDK 加载函数',
-        ocrSrc.indexOf('window.__loadWorkBuddyCloudSDK') >= 0 &&
-        ocrSrc.indexOf('window.__loadWorkBuddyCloudSDK()') >= 0);
-      check('SDK 加载函数读取 textContent 后注入执行',
-        built.indexOf("s.textContent=el.textContent;document.head.appendChild(s)") >= 0 &&
-        built.indexOf("window.WorkBuddyCloud?resolve():reject(new Error('SDK_LOAD'))") >= 0);
+      check('拍照识别从 CDN 按需加载 SDK',
+        ocrSrc.indexOf('cdn.jsdelivr.net/npm/@tencent-ai/workbuddy-cloud-sdk') >= 0 &&
+        ocrSrc.indexOf('s.src = CONFIG.sdkUrl') >= 0 &&
+        ocrSrc.indexOf('s.onerror') >= 0);
+      check('旧缓存版本的内联 SDK 加载函数仍兼容',
+        ocrSrc.indexOf('if (window.__loadWorkBuddyCloudSDK)') >= 0 &&
+        ocrSrc.indexOf('return window.__loadWorkBuddyCloudSDK()') >= 0);
       const homePos = built.indexOf('data-action="start"');
       const bootPos = built.indexOf('data-mvp-boot=');
       check('预渲染完整首页（含开始按钮与技能行）先于数据块、无同步业务脚本',
