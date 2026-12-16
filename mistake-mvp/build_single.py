@@ -12,6 +12,8 @@ from pathlib import Path
 import base64
 import json
 import re
+import subprocess
+import sys
 
 ROOT = Path(__file__).resolve().parent
 OUT = ROOT / "app.html"
@@ -31,12 +33,31 @@ def safe_script(code):
     return code.replace("</script", "<\\/script")
 
 
+def prerender_home():
+    """构建期用真实 app.js 的 render() 生成首屏首页 HTML。
+    每次启动 initState() 重置，首屏状态确定，预渲染与 JS 接管后字节一致，无闪烁。
+    这样首帧就是完整首页，而不是「正在打开…」一行字（视觉白屏）。"""
+    node = "node"
+    try:
+        out = subprocess.run(
+            [node, "_prerender.js"], cwd=str(ROOT),
+            stdout=subprocess.PIPE, stderr=subprocess.PIPE, check=True
+        )
+        data = json.loads(out.stdout.decode("utf-8"))
+        return data["mainHTML"], data["unitLine"], data["demoBadge"]
+    except Exception as exc:  # 预渲染失败则退回静态骨架，不影响构建
+        sys.stderr.write("预渲染首页失败，退回静态骨架: %s\n" % exc)
+        return None, None, None
+
+
 def main():
     css = text("styles.css")
     sdk = text("sdk.bundle.js")
     scripts = [text(n) for n in (
         "data.js", "data-io.js", "sheet.js", "ocr.js", "sync.js", "app.js"
     )]
+
+    home_html, unit_line, demo_badge = prerender_home()
 
     # manifest 内联为 data URI；图标同样内联。
     manifest = json.loads(text("manifest.webmanifest"))
@@ -60,6 +81,20 @@ def main():
     icon_uri = data_uri("icon-192.png", "image/png")
 
     html = text("_template.html.txt")
+    # 构建期预渲染：把静态「正在打开」骨架替换成完整首页，首帧即可见内容。
+    # 用 data-prerender 标记；JS 接管后 render() 生成完全相同的内容，无闪烁。
+    if home_html:
+        html = re.sub(
+            r'(<main id="main"[^>]*>).*?(</main>)',
+            lambda m: m.group(1) + home_html + m.group(2),
+            html, count=1, flags=re.S
+        )
+        if unit_line:
+            html = html.replace('<p id="unitLine"></p>',
+                                '<p id="unitLine">%s</p>' % unit_line)
+        if demo_badge:
+            html = html.replace('<span class="badge" id="demoBadge"></span>',
+                                '<span class="badge" id="demoBadge">%s</span>' % demo_badge)
     # 外部资源改为内联
     html = html.replace('<link rel="manifest" href="manifest.webmanifest">',
                         '<link rel="manifest" href="%s">' % manifest_uri)
@@ -79,25 +114,31 @@ def main():
         '', html, flags=re.S
     )
 
-    # 云 SDK 只在拍照识别时使用：先存成字符串，首屏不解析这 71KB 代码。
-    sdk_literal = json.dumps(sdk, ensure_ascii=True).replace('<', '\\u003c').replace('>', '\\u003e')
+    # 云 SDK 71KB：存成独立 text/plain 数据块，首次连字符串字面量都不构造，
+    # 彻底移出首屏关键路径；点拍照识别时才读 textContent 注入执行。
+    # 用 data-mvp-sdk 标记，注入器会跳过它（只注入 data-mvp-boot 业务脚本）。
+    sdk_block = (
+        '<script type="text/plain" data-mvp-sdk>\n%s\n</script>' % safe_script(sdk)
+    )
     sdk_boot = (
-        "(function(){var CODE=%s;"
+        "(function(){"
         "window.__loadWorkBuddyCloudSDK=function(){"
         "if(window.WorkBuddyCloud)return Promise.resolve();"
         "if(window.__wbSdkPromise)return window.__wbSdkPromise;"
         "window.__wbSdkPromise=new Promise(function(resolve,reject){"
-        "try{var s=document.createElement('script');"
-        "s.textContent=CODE;document.head.appendChild(s);"
+        "try{var el=document.querySelector('script[data-mvp-sdk]');"
+        "if(!el)throw new Error('SDK_BLOCK_MISSING');"
+        "var s=document.createElement('script');"
+        "s.textContent=el.textContent;document.head.appendChild(s);"
         "window.WorkBuddyCloud?resolve():reject(new Error('SDK_LOAD'));}"
         "catch(e){reject(e);}});"
-        "return window.__wbSdkPromise;};})();" % sdk_literal
+        "return window.__wbSdkPromise;};})();"
     )
 
     # 首屏秒开：业务脚本不在解析阶段同步执行，改用 type="text/plain" 数据块
-    # 承载源码（浏览器只当文本扫描，不编译、不执行），等静态骨架完成一次绘制后
-    # 再按顺序注入执行。这样首屏只有 CSS + 骨架 HTML 参与关键渲染路径。
-    sources = [sdk_boot] + scripts
+    # 承载源码（浏览器只当文本扫描，不编译、不执行），等静态预渲染首页完成
+    # 一次绘制后再按顺序注入执行。71KB SDK 不在这 6 段里，首次完全不解析。
+    sources = scripts  # 只注入 6 段业务脚本；sdk_boot 单独拼在注入器前
     data_blocks = '\n'.join(
         '<script type="text/plain" data-mvp-boot="%d">\n%s\n</script>' % (i, safe_script(code))
         for i, code in enumerate(sources)
@@ -129,7 +170,10 @@ def main():
         '})();\n'
         '</script>'
     )
-    injection = data_blocks + '\n' + boot_loader
+    # sdk_boot 是定义按需加载函数的小脚本（不含 71KB 源码），可立即执行；
+    # SDK 源码块放最后，type=text/plain 浏览器只当文本扫描，不构造字符串对象。
+    sdk_definer = '<script>\n%s\n</script>' % sdk_boot
+    injection = sdk_definer + '\n' + data_blocks + '\n' + boot_loader + '\n' + sdk_block
     shell = html.replace('</body>', '\n</body>')
     html = html.replace('</body>', injection + '\n</body>')
     OUT.write_text(html, encoding="utf-8")
