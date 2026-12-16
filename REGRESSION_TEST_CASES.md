@@ -13,6 +13,7 @@
 | 首次打开白屏时间长（head 阻塞 + 空容器） | s→t | TC-01 / TC-02 / TC-03 | 已修复 |
 | 冷启动仍慢白屏（服务器无 Cache-Control，每次重下 237KB） | t→u | TC-36 / TC-37 / TC-38 / TC-05 | 已修复（SW 缓存） |
 | 弱网/首次/断网/主屏仍白屏（骨架 DOM 在 24KB 字节流深处 + 主 CSS render-blocking） | u→w | TC-39 / TC-40 / TC-41 | 已修复（App Shell 启动画面） |
+| 长空闲已登录首次启动白屏（内联大脚本同任务执行，启动画面未获绘制帧） | w→x | TC-42 / TC-43 / TC-44 | 已修复（大脚本外置 + 双帧保底） |
 | 登录成功仍提示未登录（回调缺 provider / 竞态 / 状态残留） | q（已回退） | TC-10 / TC-11 | 已回退·保留用例 |
 | tab 切换白屏（目标 tab 与科目不符时全隐藏） | r（已回退） | TC-12 | 已回退·保留用例 |
 | 语文数据"丢失"（删主屏图标清空 localStorage） | p（已回退） | TC-13 | 已回退·保留用例 |
@@ -76,8 +77,8 @@
 ### TC-36 Service Worker 注册与缓存（u 版新增 · 冷启动秒开核心）
 - **场景**：首次在线访问。
 - **步骤**：① CDP 加载线上 URL；② 读 `navigator.serviceWorker.getRegistrations()`；③ 读 `caches.keys()`；④ 检查缓存条目 URL 是否含 sharecode。
-- **预期**：SW 注册成功，scope 为域名根 `/`；存在 `cuotiben-shell-v1` 缓存；缓存条目为 `https://<host>/?sharecode=<码>`；`controller=true`。
-- **关键**：SW 脚本 `sw.js` 需带 `?sharecode=` 才能访问（平台对无 sharecode 的静态资源返回 403），注册时从当前 URL 透传 sharecode。
+- **预期**：SW 注册成功，scope 为域名根 `/`；存在 `cuotiben-shell-v2` 缓存；缓存条目含 `https://<host>/?sharecode=<码>` 以及 `app.js?sharecode=<码>`、`sdk.js?sharecode=<码>`、`icons.js?sharecode=<码>`；`controller=true`。
+- **关键**：SW 脚本 `sw.js` 需带 `?sharecode=` 才能访问（平台对无 sharecode 的静态资源返回 403），注册时从当前 URL 透传 sharecode；外置脚本同样必须带 sharecode。
 
 ### TC-37 离线/断网冷启动秒开（u 版新增）
 - **场景**：模拟冷启动——SW 已缓存，清 HTTP 缓存并断网后重新导航。
@@ -106,6 +107,22 @@
 - **场景**：分享的练习纸快照（`?sheet`）+ 打印。
 - **步骤**：① 加载 `?sheet=1`，检查启动画面被移除、`body.sheetmode` 存在、`.app` display=none；② `@media print` 下启动画面 `display:none`。
 - **预期**：sheet 分支调用 `hideBoot()` 移除启动画面（该分支不走 `renderAll()`，曾会永久遮挡）；打印样式强制隐藏 `#bootscreen`，不污染练习纸打印。
+
+### TC-42 外置脚本让启动画面先绘制（x 版新增 · 长空闲冷启动根治）
+- **场景**：已登录用户长时间不启动应用后首次打开；或脚本编译缓存被回收、外置脚本响应慢。
+- **步骤**：① CDP `Fetch.enable` 拦截 `app.js` 并延迟 1.5s；② 导航到应用首页；③ 700ms 时读取 `#bootscreen` 数量、`.hint` 文案、容器高度；④ 加载完成后再读一次。
+- **预期**：脚本延迟期间 `#bootscreen` 数量=1、高度>400、提示为“首次打开需加载应用，请稍候…”；加载完成后 `#bootscreen`=0、`__appReady=true`、`#today` 有真实内容。证明外置脚本让解析器在 `<script src>` 处让出绘制机会，用户先看到启动画面而不是白屏。
+- **实测**：延迟 app.js 1500ms，700ms 时启动画面完整可见；3.9s 时启动画面移除、今日内容 397 字。
+
+### TC-43 外置资源顺序与 sharecode（x 版新增）
+- **场景**：拆壳后的资源加载与版本更新。
+- **步骤**：① 读取 `document.scripts` 中带 src 的资源顺序；② 检查每个 URL 是否带 `?sharecode=<码>`；③ 检查 `APP_VERSION` 只在 index.html 内联定义一次、app.js 无重复声明；④ `node --check` 检查 app.js / sdk.js / icons.js / sw.js。
+- **预期**：顺序固定为 `app.js → sdk.js → icons.js`；外置资源均带 sharecode（平台 403 限制）；版本号为 `20261203x` 且更新检测仍能匹配；四段 JS 语法检查全部通过。
+
+### TC-44 已登录长空闲冷启动白屏修复（x 版新增）
+- **场景**：登录态保持、模拟长时间未启动导致脚本编译缓存丢失。
+- **步骤**：① 登录并写入本地错字数据；② 清空 JS code cache / 使用全新 profile；③ 冷启动应用；④ 观察首帧与最终状态；⑤ 触发版本更新后再次启动。
+- **预期**：首帧可见启动画面（不是纯白）；`hideBoot()` 至少等待一个 rAF 帧且最短 100ms，确保启动画面真实绘制过；会话恢复与云同步不阻塞首屏；发现新版时先删除 `cuotiben-shell-*` 旧缓存再重载，外置资源重新拉取，不停留在旧版。
 
 ---
 
@@ -202,8 +219,9 @@
 - [ ] 本次涉及的 Bug 均有对应回归用例，编号连续无缺口
 - [ ] 第〇节对照索引已更新本次修改
 - [ ] 首屏类改动：关键 CSS 内联在最前、启动画面 DOM 在前 5KB、主 CSS `media=print` onload 切回、FCP 实测无回退
-- [ ] 若改动 `sw.js`：递增 CACHE 版本号、验证离线冷启动（TC-37）、验证更新穿透（TC-38）
-- [ ] 同步 `错题本MVP.html` 副本
+- [ ] 外置脚本改动：`app.js` / `sdk.js` / `icons.js` 均 `node --check` 通过；sharecode 透传正确；hideBoot 双帧保底（TC-42 / TC-43 / TC-44）
+- [ ] 若改动 `sw.js`：递增 CACHE 版本号、预缓存外置资源、验证离线冷启动（TC-37）、验证更新穿透（TC-38）
+- [ ] 同步 `错题本MVP.html` 副本及同级 `app.js` / `sdk.js` / `icons.js` / `sw.js`
 - [ ] `git commit` + `git push origin main`
 - [ ] `workbuddy_sites_deploy` 更新线上
 - [ ] curl 验证线上版本号与新标记
@@ -215,6 +233,7 @@
 
 | 日期 | 版本 | 变更 | 对应用例 |
 |---|---|---|---|
+| 2026-12-16 | 20261203x | 长空闲已登录首次启动白屏根治：业务脚本/云SDK/图标外置为 app.js/sdk.js/icons.js，让解析器先绘制启动画面；hideBoot 双 rAF + 最短 100ms 保底；SW v2 预缓存外置资源，更新时先清旧缓存 | TC-42 / TC-43 / TC-44 |
 | 2026-12-16 | 20261203w | 弱网/首次/断网白屏根治：App Shell 启动画面前置到字节流前 4KB（关键CSS内联+主CSS非阻塞+document.write启动画面），内容就绪后淡出移除；修复 sheet 快照页/打印遮挡 | TC-39 / TC-40 / TC-41 |
 | 2026-12-16 | 20261203u | 冷启动秒开根治：新增 Service Worker 预缓存整个应用，导航缓存优先；更新检测/版本重载走网络穿透缓存；版本检测放开到所有环境 | TC-36 / TC-37 / TC-38 / TC-05 |
 | 2026-12-09 | 20261203t | 首屏秒开进阶：图标 base64 三合一延后注入，head 90KB→20KB，文件 -48KB，FCP 436ms→244~272ms | TC-01~05 |

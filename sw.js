@@ -1,15 +1,20 @@
-/* 错题本 · 冷启动秒开 Service Worker
-   单文件应用（HTML/CSS/JS/图标全内联），SW 只需缓存这一个 HTML。
+/* 错题本 · 冷启动秒开 Service Worker v2
+   单文件拆壳后需要缓存：HTML 壳 + app.js + sdk.js + icons.js
    策略：
-   - 正常导航：缓存优先（Cache Storage 毫秒返回，无 TTFB/下载）→ 秒开；后台静默刷新缓存
-   - 带 _cv（更新检测）/ _v（更新后重载）的请求：强制走网络，保证版本更新能穿透缓存
-   - 离线：无网络时回退缓存，应用照常可用（数据都在 localStorage） */
-var CACHE = 'cuotiben-shell-v1';
+   - 正常导航/资源：缓存优先（Cache Storage 毫秒返回），后台静默刷新
+   - 带 _cv（更新检测）/ _v（更新重载）的请求：强制走网络，并刷新对应缓存
+   - 离线：无网络时回退缓存；数据都在 localStorage，应用照常可用 */
+var CACHE = 'cuotiben-shell-v2';
 var SC = '';
 try { SC = new URLSearchParams(self.location.search).get('sharecode') || ''; } catch (e) {}
 
+var ASSETS = ['app.js', 'sdk.js', 'icons.js'];
+
+function withSC(path) {
+  return './' + path + (SC ? '?sharecode=' + encodeURIComponent(SC) : '');
+}
 function shellKey() {
-  return './' + (SC ? '?sharecode=' + encodeURIComponent(SC) : '');
+  return withSC('');
 }
 function norm(u) {
   var x = new URL(u, self.location.href);
@@ -18,12 +23,18 @@ function norm(u) {
   if (SC) x.searchParams.set('sharecode', SC);
   return x.toString();
 }
+function refresh(url, res) {
+  if (!res || !res.ok) return;
+  var copy = res.clone();
+  caches.open(CACHE).then(function (c) { return c.put(url, copy); }).catch(function () {});
+}
 
 self.addEventListener('install', function (e) {
   self.skipWaiting();
   e.waitUntil(
     caches.open(CACHE).then(function (c) {
-      return c.add(shellKey()).catch(function () {});
+      var urls = [shellKey()].concat(ASSETS.map(withSC));
+      return Promise.all(urls.map(function (u) { return c.add(u).catch(function () {}); }));
     }).catch(function () {})
   );
 });
@@ -31,8 +42,9 @@ self.addEventListener('install', function (e) {
 self.addEventListener('activate', function (e) {
   e.waitUntil(
     caches.keys().then(function (keys) {
-      return Promise.all(keys.filter(function (k) { return k !== CACHE; })
-        .map(function (k) { return caches.delete(k); }));
+      return Promise.all(keys.filter(function (k) {
+        return String(k).indexOf('cuotiben-shell-') === 0 && k !== CACHE;
+      }).map(function (k) { return caches.delete(k); }));
     }).then(function () { return self.clients.claim(); }).catch(function () {})
   );
 });
@@ -47,13 +59,10 @@ self.addEventListener('fetch', function (e) {
   var isUpdate = url.searchParams.has('_cv') || url.searchParams.has('_v');
 
   if (isUpdate) {
-    // 版本检测/更新重载：强制走网络，成功则顺便刷新缓存
+    // 版本检测/更新重载：强制走网络，成功则刷新对应缓存（穿透旧版）
     e.respondWith(
       fetch(req).then(function (res) {
-        if (res && res.ok) {
-          var copy = res.clone();
-          caches.open(CACHE).then(function (c) { c.put(norm(req.url), copy); }).catch(function () {});
-        }
+        refresh(norm(req.url), res);
         return res;
       }).catch(function () { return caches.match(norm(req.url)); })
     );
@@ -61,22 +70,32 @@ self.addEventListener('fetch', function (e) {
   }
 
   if (req.mode === 'navigate') {
-    // 秒开核心：缓存优先，命中即毫秒返回；后台静默刷新
+    // 导航：缓存优先，毫秒返回；后台刷新 HTML 壳
     e.respondWith(
-      caches.match(norm(req.url)).then(function (cached) {
+      caches.match(shellKey()).then(function (cached) {
         var network = fetch(req).then(function (res) {
-          if (res && res.ok) {
-            var copy = res.clone();
-            caches.open(CACHE).then(function (c) { c.put(norm(req.url), copy); }).catch(function () {});
-          }
+          refresh(shellKey(), res);
           return res;
         }).catch(function () { return null; });
-        if (cached) return cached;                     // 缓存命中 → 立即返回，秒开
-        return network.then(function (r) {
+        return cached || network.then(function (r) {
           return r || caches.match(shellKey());
         });
       })
     );
+    return;
   }
-  // 其它同源请求（本应用无外部资源，理论上不会触发）：交给浏览器默认处理
+
+  // 同源静态资源（app.js / sdk.js / icons.js）：缓存优先 + 后台刷新
+  var key = norm(req.url);
+  e.respondWith(
+    caches.match(key).then(function (cached) {
+      var network = fetch(req).then(function (res) {
+        refresh(key, res);
+        return res;
+      }).catch(function () { return null; });
+      return cached || network.then(function (r) {
+        return r || new Response('', { status: 503, statusText: 'Asset unavailable' });
+      });
+    })
+  );
 });
