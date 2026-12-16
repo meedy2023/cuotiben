@@ -372,13 +372,25 @@
 
 
 <script>
+/* 冷启动秒开：尽早注册 Service Worker。缓存整个应用，之后打开走 Cache Storage，毫秒级呈现，无 TTFB/下载 */
+(function(){
+  try{
+    if(!('serviceWorker' in navigator)) return;
+    if(location.protocol !== 'https:') return;         // SW 仅 https 可用
+    var sc = new URLSearchParams(location.search).get('sharecode');
+    var swUrl = './sw.js' + (sc ? '?sharecode=' + encodeURIComponent(sc) : '');
+    navigator.serviceWorker.register(swUrl, {scope:'./'}).catch(function(){});
+  }catch(e){}
+})();
+</script>
+<script>
 'use strict';
 const LV = ['L0 描红','L1 部件填空','L2 结构提示','L3 独立默写'];
 const INTERVALS = [1,2,4,7,15,30];                 // 艾宾浩斯每日复习点：次日/隔2天/隔4天/隔7天/隔15天/隔30天
 const ROUND_LABEL = ['第1轮·次日复习','第2轮·隔2天','第3轮·隔4天','第4轮·隔7天','第5轮·隔15天','第6轮·隔30天'];
 const GRAD_AFTER = 6;                              // 撑过 6 轮 → 进入长期记忆（毕业）
 const KEY = 'errorbook_v1';
-const APP_VERSION = '20261203t';                       // 每次发布改这里，主屏幕 App 会自动检测并更新
+const APP_VERSION = '20261203u';                       // 每次发布改这里，主屏幕 App 会自动检测并更新
 /* iOS 主屏 App（添加到主屏幕后独立窗口）：输入框弹不出键盘，登录面板只保留扫码；普通浏览器两种登录都保留 */
 function isIOSStandalone(){
   try{
@@ -2028,11 +2040,10 @@ ${l.stack}`)}else c=o?.stack??"";let f=this.url.toString().length;return o?.name
 
 </script>
 <script>
-/* SDK 就绪后再恢复会话；更新检测仅主屏 App 需要，普通浏览器用 no-store 每次取最新，省一次整页拉取 */
+/* SDK 就绪后再恢复会话；有 SW 缓存后所有环境都要做版本检测（否则普通浏览器停在缓存旧版） */
 try{
   restoreAuth();
-  const isStandalone = !!(navigator.standalone || (window.matchMedia && matchMedia('(display-mode: standalone)').matches));
-  if(isStandalone && !new URLSearchParams(location.search).has('sheet')) checkAppUpdate();
+  if(!new URLSearchParams(location.search).has('sheet')) checkAppUpdate();
 }catch(e){ console.warn('startup', e); }
 </script>
 

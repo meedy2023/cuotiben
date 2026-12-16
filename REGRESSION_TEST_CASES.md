@@ -11,6 +11,7 @@
 | Bug / 问题简述 | 版本 | 对应用例 | 状态 |
 |---|---|---|---|
 | 首次打开白屏时间长（head 阻塞 + 空容器） | s→t | TC-01 / TC-02 / TC-03 | 已修复 |
+| 冷启动仍慢白屏（服务器无 Cache-Control，每次重下 237KB） | t→u | TC-36 / TC-37 / TC-38 / TC-05 | 已修复（SW 缓存） |
 | 登录成功仍提示未登录（回调缺 provider / 竞态 / 状态残留） | q（已回退） | TC-10 / TC-11 | 已回退·保留用例 |
 | tab 切换白屏（目标 tab 与科目不符时全隐藏） | r（已回退） | TC-12 | 已回退·保留用例 |
 | 语文数据"丢失"（删主屏图标清空 localStorage） | p（已回退） | TC-13 | 已回退·保留用例 |
@@ -65,10 +66,29 @@
 - **预期**：业务脚本渲染首屏时 SDK 未加载（`undefined`）也能完成；SDK 执行后 `WorkBuddyCloud` 就绪；启动脚本在 SDK 之后调用 `restoreAuth()`。
 - **验证法**：mock 测试须把三段 `<script>` 拼接后一次 `vm.runInThisContext` 执行（等同浏览器多 script 共享全局）；分段执行会产生假阴性。
 
-### TC-05 更新检测仅主屏触发
-- **场景**：普通浏览器 vs 主屏 App。
-- **步骤**：① 普通浏览器（standalone=false）加载，观察是否发起更新检测请求；② 模拟 standalone 加载。
-- **预期**：普通浏览器不额外拉整页（靠 no-store 取最新）；主屏 App 会触发 `checkAppUpdate()`。
+### TC-05 更新检测所有环境触发（u 版起，配合 SW）
+- **场景**：引入 SW 后普通浏览器也会命中缓存，故所有环境都需检测版本。
+- **步骤**：① 普通浏览器加载，观察是否发起带 `_cv` 的更新检测请求；② 主屏 App 加载；③ 练习纸 `?sheet` 快照页加载。
+- **预期**：普通浏览器与主屏 App 均触发 `checkAppUpdate()`（带 `_cv` 参数）；`?sheet` 快照页跳过检测（避免打印时被重载打断）。
+- **变更说明**：t 版为"仅主屏触发"；u 版因 SW 缓存优先会让普通浏览器停留旧版，改为所有环境检测。
+
+### TC-36 Service Worker 注册与缓存（u 版新增 · 冷启动秒开核心）
+- **场景**：首次在线访问。
+- **步骤**：① CDP 加载线上 URL；② 读 `navigator.serviceWorker.getRegistrations()`；③ 读 `caches.keys()`；④ 检查缓存条目 URL 是否含 sharecode。
+- **预期**：SW 注册成功，scope 为域名根 `/`；存在 `cuotiben-shell-v1` 缓存；缓存条目为 `https://<host>/?sharecode=<码>`；`controller=true`。
+- **关键**：SW 脚本 `sw.js` 需带 `?sharecode=` 才能访问（平台对无 sharecode 的静态资源返回 403），注册时从当前 URL 透传 sharecode。
+
+### TC-37 离线/断网冷启动秒开（u 版新增）
+- **场景**：模拟冷启动——SW 已缓存，清 HTTP 缓存并断网后重新导航。
+- **步骤**：① 首次在线访问让 SW 装好；② `Network.clearBrowserCache` + `Network.emulateNetworkConditions({offline:true})`；③ 新标签页导航到应用；④ 轮询 `#today` 出现真实内容。
+- **预期**：完全断网仍能完整加载（标题、`#today` 内容、body 齐全）；`swController=true`；今日内容就绪 < 300ms（实测在线 165ms / 离线 103ms）。
+- **意义**：证明不再依赖 TTFB + 237KB 下载，冷启动从 Cache Storage 毫秒返回。
+
+### TC-38 更新检测穿透 SW 缓存（u 版新增 · 防卡旧版）
+- **场景**：SW 缓存优先时，版本更新必须能拿到线上最新 HTML。
+- **步骤**：① SW 已缓存旧版；② 发起带 `_cv` 的 fetch（`cache:'no-store'`）；③ CDP 监听 `Network.responseReceived`。
+- **预期**：带 `_cv` 请求 `status=200`、`fromDiskCache=false`，确属真实网络响应；版本号为线上最新；`location.replace(?_v=...)` 更新重载同样走网络并刷新缓存。
+- **理由**：SW 对 `_cv`/`_v` 请求直接走网络分支，缓存仅用于普通导航；否则用户会永久卡在缓存旧版。
 
 ---
 
@@ -165,6 +185,7 @@
 - [ ] 本次涉及的 Bug 均有对应回归用例，编号连续无缺口
 - [ ] 第〇节对照索引已更新本次修改
 - [ ] 首屏类改动：head ≤ 25KB、骨架在 body 起始、FCP 实测无回退
+- [ ] 若改动 `sw.js`：递增 CACHE 版本号、验证离线冷启动（TC-37）、验证更新穿透（TC-38）
 - [ ] 同步 `错题本MVP.html` 副本
 - [ ] `git commit` + `git push origin main`
 - [ ] `workbuddy_sites_deploy` 更新线上
@@ -177,6 +198,7 @@
 
 | 日期 | 版本 | 变更 | 对应用例 |
 |---|---|---|---|
+| 2026-12-16 | 20261203u | 冷启动秒开根治：新增 Service Worker 预缓存整个应用，导航缓存优先；更新检测/版本重载走网络穿透缓存；版本检测放开到所有环境 | TC-36 / TC-37 / TC-38 / TC-05 |
 | 2026-12-09 | 20261203t | 首屏秒开进阶：图标 base64 三合一延后注入，head 90KB→20KB，文件 -48KB，FCP 436ms→244~272ms | TC-01~05 |
 | 2026-12-04 | 20261203s | 首屏秒开：静态骨架 + SDK 延后 + 更新检测仅主屏 | TC-01 / TC-04 / TC-05 |
 | 2026-12-03 | 20261203l | 全量审计 8 项低风险修复 | TC-06 / TC-16 / TC-19 等 |
