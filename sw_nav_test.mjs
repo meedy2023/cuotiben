@@ -48,7 +48,7 @@ function navigateEvent(preloadMode) {
   return { ev, getResp: () => responder };
 }
 
-const BUDGET = 8500; // 测试自身保护：超过此时间视为永久挂起（失败）
+const BUDGET = 5500; // 测试自身保护：超过此时间视为永久挂起（失败）；导航硬超时已降到 3s
 function withBudget(p, ms, label) {
   return Promise.race([
     p.then(v => ({ ok: true, v })),
@@ -71,7 +71,7 @@ async function run() {
     results.push({ name: '缓存命中立即返回', pass: out.ok && body.includes('CACHED') && ms < 2000, ms, detail: out.ok ? body.slice(0, 30) : out.err });
   }
 
-  // 场景2：缓存空 + 网络永久挂起 + preload 永久挂起 → 应 6s 内返回内联兜底页
+  // 场景2：缓存空 + 网络永久挂起 + preload 永久挂起 → 应 3s 内返回内联兜底页
   {
     const { listeners } = makeSW({ cachedHtml: null, netMode: 'never' });
     const { ev, getResp } = navigateEvent('never');
@@ -80,10 +80,10 @@ async function run() {
     const out = await withBudget(getResp(), BUDGET, '场景2 双挂起');
     const ms = Date.now() - t0;
     const body = out.ok ? await out.v.text() : '';
-    results.push({ name: '缓存空+网络全挂起→兜底页', pass: out.ok && body.includes('点此重试') && ms < 8000, ms, detail: out.ok ? ('含兜底:' + body.includes('正在准备今日练习')) : out.err });
+    results.push({ name: '缓存空+网络全挂起→兜底页(3s)', pass: out.ok && body.includes('点此重试') && ms < 4000, ms, detail: out.ok ? ('含兜底:' + body.includes('正在准备今日练习')) : out.err });
   }
 
-  // 场景3：缓存空 + 网络失败 + 无 preload → 应立即兜底（不应等满 6s）
+  // 场景3：缓存空 + 网络失败 + 无 preload → 应立即兜底（不应等满 3s）
   {
     const { listeners } = makeSW({ cachedHtml: null, netMode: 'fail' });
     const { ev, getResp } = navigateEvent('none');

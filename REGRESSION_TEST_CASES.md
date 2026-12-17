@@ -17,6 +17,7 @@
 | 5G 下杀进程后首次启动仍白屏（PWA 原生启动图白色 + SW 冷启动等待） | x→y | TC-45 / TC-46 | 已修复（启动图同色 + 导航预加载） |
 | 外置脚本加载失败时启动画面永久停留（app.js 失败/403/挂起/顶层异常，hideBoot 只在 app.js 内） | y→z | TC-47 / TC-48 / TC-49 / TC-50 / TC-51 / TC-52 | 已修复（onerror 即时 + 全局 error + 12s 看门狗） |
 | 主屏 PWA 长时间不用首次打开永久白屏进不去（iOS 清 SW 缓存+冻结，`e.preloadResponse` 无超时永久挂起，HTML 卡在 SW 门外） | z→20261204a | TC-53 / TC-54 / TC-55 / TC-56 | 已修复（导航硬超时竞速 + 内联兜底壳 + 缓存版本 v4） |
+| 兜底硬超时 6s 等待过久，用户干等白屏时间长 | 20261204a→b | TC-54 | 已调优（导航竞速 6s→3s，弱网不误伤，缓存 v5） |
 | 登录成功仍提示未登录（回调缺 provider / 竞态 / 状态残留） | q（已回退） | TC-10 / TC-11 | 已回退·保留用例 |
 | tab 切换白屏（目标 tab 与科目不符时全隐藏） | r（已回退） | TC-12 | 已回退·保留用例 |
 | 语文数据"丢失"（删主屏图标清空 localStorage） | p（已回退） | TC-13 | 已回退·保留用例 |
@@ -181,17 +182,17 @@
 - **预期**：`caches.match(shellKey())` 命中时立即返回缓存（0ms 级），网络刷新放后台；不因 `fetch`/`preloadResponse` 挂起而延迟首帧。
 - **实测**：`_sw_test.mjs` 场景1——缓存命中 0ms 返回 `<title>CACHED</title>`，网络设为永久挂起也不影响。
 
-### TC-54 SW 缓存空 + 网络/preload 全挂起 → 6s 兜底页（本 Bug 核心回归）
+### TC-54 SW 缓存空 + 网络/preload 全挂起 → 3s 兜底页（本 Bug 核心回归）
 - **场景**：主屏 PWA 长时间不用，iOS 清空了 Cache Storage 且冻结 SW；导航请求到达 SW，但 `e.preloadResponse` 与 `fetch(req)` 均永久挂起（旧版此处 `respondWith` 永不兑现 = 永久白屏进不去）。
 - **步骤**：① mock SW 运行环境，`caches.match` 返回 null，`fetch`/`preloadResponse` 为永不 settle 的 Promise；② 触发 navigate fetch 事件；③ 计时观察 `respondWith` 是否兑现。
-- **预期**：6s 硬超时竞速触发，返回内联兜底页（浅蓝底 + "正在准备今日练习…" + "点此重试"，含最多 3 次自动重试），**绝不永久挂起**；页面代码从此有机会执行并自愈。
-- **实测**：`_sw_test.mjs` 场景2——6001ms 准时返回兜底页，含兜底文案=true。
+- **预期**：3s 硬超时竞速触发，返回内联兜底页（浅蓝底 + "正在准备今日练习…" + "点此重试"，含最多 3 次自动重试），**绝不永久挂起**；页面代码从此有机会执行并自愈。3s 足够覆盖 5G/弱网（0.3Mbps 实测 1~2s）真实网络，不误伤慢网用户；不低于 2s 以免弱网被兜底页打断。
+- **实测**：`sw_nav_test.mjs` 场景2——约 3001ms 准时返回兜底页，含兜底文案=true。
 
 ### TC-55 SW 网络失败/成功路径正确兜底（20261204a 版新增）
 - **场景**：缓存为空时网络请求失败或成功。
 - **步骤**：① mock `fetch` 抛错（离线）、无 preload；② mock `fetch` 正常返回真实 HTML。
-- **预期**：失败→立即返回内联兜底页（不等满 6s）；成功→返回真实 HTML。两条路径都在有限时间内兑现。
-- **实测**：`_sw_test.mjs` 场景3 失败 0ms 兜底、场景4 成功返回 `<title>LIVE</title>`。
+- **预期**：失败→立即返回内联兜底页（不等满 3s）；成功→返回真实 HTML。两条路径都在有限时间内兑现。
+- **实测**：`sw_nav_test.mjs` 场景3 失败 0ms 兜底、场景4 成功返回 `<title>LIVE</title>`。
 
 ### TC-56 版本更新清旧缓存 + CACHE 版本递增（20261204a 版新增）
 - **场景**：已装旧版用户端存在损坏/过期的 `cuotiben-shell-*` 缓存。
@@ -295,7 +296,7 @@
 - [ ] 第〇节对照索引已更新本次修改
 - [ ] 首屏类改动：关键 CSS 内联在最前、启动画面 DOM 在前 5KB、主 CSS `media=print` onload 切回、FCP 实测无回退
 - [ ] 外置脚本改动：`app.js` / `sdk.js` / `icons.js` 均 `node --check` 通过；sharecode 透传正确；hideBoot 双帧保底（TC-42 / TC-43 / TC-44）
-- [ ] 若改动 `sw.js`：递增 CACHE 版本号、预缓存外置资源、开启 navigationPreload（TC-46）、验证离线冷启动（TC-37）、验证更新穿透（TC-38）；**导航/更新/资源每条路径都必须带超时兜底（TC-53~TC-56）**，`_sw_test.mjs` 四场景全绿
+- [ ] 若改动 `sw.js`：递增 CACHE 版本号、预缓存外置资源、开启 navigationPreload（TC-46）、验证离线冷启动（TC-37）、验证更新穿透（TC-38）；**导航/更新/资源每条路径都必须带超时兜底（TC-53~TC-56）**，`sw_nav_test.mjs` 四场景全绿；导航竞速硬超时=3s（不 >3s 不 <2s，TC-54）
 - [ ] 若改版本号：`APP_VERSION`（index.html）与 `CACHE`（sw.js）必须同时递增，否则旧缓存不清/版本检测失效（TC-56）
 - [ ] 若改动 PWA 外观：manifest 两处 `background_color` 与启动画面同色（TC-45）
 - [ ] 启动兜底：外置 `<script>` 带 `onerror`、`window.__assetFail`/全局 `error`/`__bootWatchdog` 三道兜底齐全，失败时显示重试而非永久"请稍候"（TC-47~TC-50）
@@ -311,6 +312,7 @@
 
 | 日期 | 版本 | 变更 | 对应用例 |
 |---|---|---|---|
+| 2026-12-17 | 20261204b | 导航兜底硬超时 6s→3s（覆盖真实弱网 1~2s、不误伤；卡死时 3s 出兜底页），CACHE→v5，APP_VERSION→20261204b，测试脚本预算与断言同步 | TC-54 |
 | 2026-12-17 | 20261204a | 主屏 PWA 长时间不用首次打开永久白屏根治：SW 导航分支加硬超时竞速（缓存 1.5s / 网络+preload 6s / 资源 8s）+ 内联浅蓝兜底启动页（带≤3次自动重试）；任何路径都不再永久挂起 HTML；CACHE→v4，APP_VERSION→20261204a 触发已装用户清旧缓存自愈 | TC-53 / TC-54 / TC-55 / TC-56 |
 | 2026-12-17 | 20261203z | 全面白屏卡点审计：修复外置脚本加载失败时启动画面永久停留——HTML 壳内置三道兜底（script `onerror`→`__assetFail`、全局 `error` 监听 JS 顶层异常、12s `__bootWatchdog` 看门狗），失败时显示"加载失败·点此重试"而非无限"请稍候" | TC-47 / TC-48 / TC-49 / TC-50 / TC-51 / TC-52 |
 | 2026-12-17 | 20261203y | 5G 杀进程首启白屏：manifest `background_color` 由白改启动画面同色 `#f0f4ff`；SW v3 开启 navigationPreload 并用 `e.preloadResponse` 并行发导航请求 | TC-45 / TC-46 |

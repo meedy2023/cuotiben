@@ -3,7 +3,7 @@
  * iOS 从主屏冷启动 + 长时间不用会清 Cache Storage 并冻结 SW，旧的
  * e.preloadResponse 无超时会永久挂起 → 系统白色启动图一直盖着 = 白屏进不去。
  */
-var CACHE = 'cuotiben-shell-v4';
+var CACHE = 'cuotiben-shell-v5';
 var SC = '';
 try { SC = new URLSearchParams(self.location.search).get('sharecode') || ''; } catch (e) {}
 
@@ -122,7 +122,8 @@ self.addEventListener('fetch', function (event) {
           .catch(function () {});
         return cached;
       }
-      // 2) 无缓存：preload 与 fetch 竞速，双路并发，取最先成功者；整体 6s 硬超时
+      // 2) 无缓存：preload 与 fetch 竞速，双路并发，取最先成功者；整体 3s 硬超时
+      //    3s 足够覆盖 5G/弱网（0.3Mbps 实测 1~2s）真实网络；真卡死时 3s 即出兜底页，不再让用户干等 6s
       var attempts = [];
       try { if (event.preloadResponse) attempts.push(event.preloadResponse); } catch (e) {}
       try { attempts.push(fetch(req)); } catch (e) {}
@@ -130,7 +131,7 @@ self.addEventListener('fetch', function (event) {
       try {
         res = await race(
           attempts.length ? Promise.any(attempts.map(function (p) { return Promise.resolve(p); })).catch(function () { return null; }) : Promise.resolve(null),
-          6000,
+          3000,
           null
         );
       } catch (e) {}
