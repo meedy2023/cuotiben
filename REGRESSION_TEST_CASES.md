@@ -16,6 +16,7 @@
 | 长空闲已登录首次启动白屏（内联大脚本同任务执行，启动画面未获绘制帧） | w→x | TC-42 / TC-43 / TC-44 | 已修复（大脚本外置 + 双帧保底） |
 | 5G 下杀进程后首次启动仍白屏（PWA 原生启动图白色 + SW 冷启动等待） | x→y | TC-45 / TC-46 | 已修复（启动图同色 + 导航预加载） |
 | 外置脚本加载失败时启动画面永久停留（app.js 失败/403/挂起/顶层异常，hideBoot 只在 app.js 内） | y→z | TC-47 / TC-48 / TC-49 / TC-50 / TC-51 / TC-52 | 已修复（onerror 即时 + 全局 error + 12s 看门狗） |
+| 主屏 PWA 长时间不用首次打开永久白屏进不去（iOS 清 SW 缓存+冻结，`e.preloadResponse` 无超时永久挂起，HTML 卡在 SW 门外） | z→20261204a | TC-53 / TC-54 / TC-55 / TC-56 | 已修复（导航硬超时竞速 + 内联兜底壳 + 缓存版本 v4） |
 | 登录成功仍提示未登录（回调缺 provider / 竞态 / 状态残留） | q（已回退） | TC-10 / TC-11 | 已回退·保留用例 |
 | tab 切换白屏（目标 tab 与科目不符时全隐藏） | r（已回退） | TC-12 | 已回退·保留用例 |
 | 语文数据"丢失"（删主屏图标清空 localStorage） | p（已回退） | TC-13 | 已回退·保留用例 |
@@ -174,6 +175,30 @@
 - **预期**：sheet 分支由 app.js 调 `hideBoot()` 移除启动画面（此时 app.js 正常加载，兜底不介入）；`@media print` 强制隐藏启动画面，不污染打印。全局 error 监听不因 sheet 页正常逻辑误触发。
 - **实测**：sheet 页 1s 时 boot=false、sheetmode=true。
 
+### TC-53 SW 导航缓存命中立即返回（20261204a 版新增 · 秒开不回退）
+- **场景**：SW 已缓存 HTML 壳，主屏/浏览器常规冷启动。
+- **步骤**：① SW activate 后导航；② 观察 `respondWith` 兑现耗时；③ 确认网络刷新在后台进行、不阻塞首帧。
+- **预期**：`caches.match(shellKey())` 命中时立即返回缓存（0ms 级），网络刷新放后台；不因 `fetch`/`preloadResponse` 挂起而延迟首帧。
+- **实测**：`_sw_test.mjs` 场景1——缓存命中 0ms 返回 `<title>CACHED</title>`，网络设为永久挂起也不影响。
+
+### TC-54 SW 缓存空 + 网络/preload 全挂起 → 6s 兜底页（本 Bug 核心回归）
+- **场景**：主屏 PWA 长时间不用，iOS 清空了 Cache Storage 且冻结 SW；导航请求到达 SW，但 `e.preloadResponse` 与 `fetch(req)` 均永久挂起（旧版此处 `respondWith` 永不兑现 = 永久白屏进不去）。
+- **步骤**：① mock SW 运行环境，`caches.match` 返回 null，`fetch`/`preloadResponse` 为永不 settle 的 Promise；② 触发 navigate fetch 事件；③ 计时观察 `respondWith` 是否兑现。
+- **预期**：6s 硬超时竞速触发，返回内联兜底页（浅蓝底 + "正在准备今日练习…" + "点此重试"，含最多 3 次自动重试），**绝不永久挂起**；页面代码从此有机会执行并自愈。
+- **实测**：`_sw_test.mjs` 场景2——6001ms 准时返回兜底页，含兜底文案=true。
+
+### TC-55 SW 网络失败/成功路径正确兜底（20261204a 版新增）
+- **场景**：缓存为空时网络请求失败或成功。
+- **步骤**：① mock `fetch` 抛错（离线）、无 preload；② mock `fetch` 正常返回真实 HTML。
+- **预期**：失败→立即返回内联兜底页（不等满 6s）；成功→返回真实 HTML。两条路径都在有限时间内兑现。
+- **实测**：`_sw_test.mjs` 场景3 失败 0ms 兜底、场景4 成功返回 `<title>LIVE</title>`。
+
+### TC-56 版本更新清旧缓存 + CACHE 版本递增（20261204a 版新增）
+- **场景**：已装旧版用户端存在损坏/过期的 `cuotiben-shell-*` 缓存。
+- **步骤**：① 检查 `index.html` 的 `APP_VERSION` 已升到 `20261204a`、`sw.js` 的 `CACHE` 为 `cuotiben-shell-v4`；② 触发 `checkAppUpdate()`；③ 观察旧缓存被删 + 重载带 `_v` 参数。
+- **预期**：更新检测匹配到新版版本号 → 删除所有 `cuotiben-shell-*` 旧缓存 → 带 `_v` 重载拿新版；SW activate 也清理非 v4 的旧缓存并 `skipWaiting`+`clients.claim` 立即接管。已装用户 1~2 次打开内自愈。
+- **关键**：`APP_VERSION`（index.html 内联）与 `CACHE`（sw.js）必须同时递增，只改其一会导致旧缓存不清或版本检测失效。
+
 ---
 
 ## 二、数据与存储
@@ -270,7 +295,8 @@
 - [ ] 第〇节对照索引已更新本次修改
 - [ ] 首屏类改动：关键 CSS 内联在最前、启动画面 DOM 在前 5KB、主 CSS `media=print` onload 切回、FCP 实测无回退
 - [ ] 外置脚本改动：`app.js` / `sdk.js` / `icons.js` 均 `node --check` 通过；sharecode 透传正确；hideBoot 双帧保底（TC-42 / TC-43 / TC-44）
-- [ ] 若改动 `sw.js`：递增 CACHE 版本号、预缓存外置资源、开启 navigationPreload（TC-46）、验证离线冷启动（TC-37）、验证更新穿透（TC-38）
+- [ ] 若改动 `sw.js`：递增 CACHE 版本号、预缓存外置资源、开启 navigationPreload（TC-46）、验证离线冷启动（TC-37）、验证更新穿透（TC-38）；**导航/更新/资源每条路径都必须带超时兜底（TC-53~TC-56）**，`_sw_test.mjs` 四场景全绿
+- [ ] 若改版本号：`APP_VERSION`（index.html）与 `CACHE`（sw.js）必须同时递增，否则旧缓存不清/版本检测失效（TC-56）
 - [ ] 若改动 PWA 外观：manifest 两处 `background_color` 与启动画面同色（TC-45）
 - [ ] 启动兜底：外置 `<script>` 带 `onerror`、`window.__assetFail`/全局 `error`/`__bootWatchdog` 三道兜底齐全，失败时显示重试而非永久"请稍候"（TC-47~TC-50）
 - [ ] 同步 `错题本MVP.html` 副本及同级 `app.js` / `sdk.js` / `icons.js` / `sw.js`
@@ -285,6 +311,7 @@
 
 | 日期 | 版本 | 变更 | 对应用例 |
 |---|---|---|---|
+| 2026-12-17 | 20261204a | 主屏 PWA 长时间不用首次打开永久白屏根治：SW 导航分支加硬超时竞速（缓存 1.5s / 网络+preload 6s / 资源 8s）+ 内联浅蓝兜底启动页（带≤3次自动重试）；任何路径都不再永久挂起 HTML；CACHE→v4，APP_VERSION→20261204a 触发已装用户清旧缓存自愈 | TC-53 / TC-54 / TC-55 / TC-56 |
 | 2026-12-17 | 20261203z | 全面白屏卡点审计：修复外置脚本加载失败时启动画面永久停留——HTML 壳内置三道兜底（script `onerror`→`__assetFail`、全局 `error` 监听 JS 顶层异常、12s `__bootWatchdog` 看门狗），失败时显示"加载失败·点此重试"而非无限"请稍候" | TC-47 / TC-48 / TC-49 / TC-50 / TC-51 / TC-52 |
 | 2026-12-17 | 20261203y | 5G 杀进程首启白屏：manifest `background_color` 由白改启动画面同色 `#f0f4ff`；SW v3 开启 navigationPreload 并用 `e.preloadResponse` 并行发导航请求 | TC-45 / TC-46 |
 | 2026-12-16 | 20261203x | 长空闲已登录首次启动白屏根治：业务脚本/云SDK/图标外置为 app.js/sdk.js/icons.js，让解析器先绘制启动画面；hideBoot 双 rAF + 最短 100ms 保底；SW v2 预缓存外置资源，更新时先清旧缓存 | TC-42 / TC-43 / TC-44 |
