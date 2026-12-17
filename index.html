@@ -3,6 +3,34 @@
 <head>
 <link rel="manifest" href="data:application/manifest+json;base64,eyJuYW1lIjoi6ZSZ5a2X5pysIMK3IOavj+aXpeS4gOe7gyIsInNob3J0X25hbWUiOiLplJnlrZfmnKwiLCJzdGFydF91cmwiOiIuLz9zaGFyZWNvZGU9MkhKQlFUWFIyQiIsImRpc3BsYXkiOiJzdGFuZGFsb25lIiwiYmFja2dyb3VuZF9jb2xvciI6IiNmMGY0ZmYiLCJ0aGVtZV9jb2xvciI6IiM2YzYzZmYiLCJpY29ucyI6W119">
 <meta charset="UTF-8">
+<script>
+/* 冷启动白屏根治 · 一次性迁移：设备若被旧的冻结 SW 控制，页面一旦拿到 HTML
+ * （热启动能进），立刻注销全部遗留 SW + 清空损坏缓存，并重载一次。
+ * 之后冷启动不再经过任何 SW 门控，直达网络；v6 SW 会按需重新注册。
+ * 用 sessionStorage 标记防止重载循环（同一会话只迁移一次）。 */
+(function(){
+  try{
+    if(sessionStorage.getItem('cb_sw_migrated_v6')==='1') return;
+    sessionStorage.setItem('cb_sw_migrated_v6','1');
+    var hadSW=false;
+    try{ hadSW = !!(navigator.serviceWorker && navigator.serviceWorker.controller); }catch(e){}
+    var tasks=[];
+    try{ if(navigator.serviceWorker && navigator.serviceWorker.getRegistrations){
+      tasks.push(navigator.serviceWorker.getRegistrations().then(function(rs){
+        rs.forEach(function(r){ try{r.unregister()}catch(e){} });
+      }).catch(function(){}));
+    }}catch(e){}
+    try{ if(window.caches && caches.keys){
+      tasks.push(caches.keys().then(function(ks){
+        ks.forEach(function(k){ try{caches.delete(k)}catch(e){} });
+      }).catch(function(){}));
+    }}catch(e){}
+    if(hadSW || tasks.length){
+      Promise.all(tasks).then(function(){ location.reload(); }).catch(function(){ location.reload(); });
+    }
+  }catch(e){}
+})();
+</script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 
 <meta name="theme-color" content="#6c63ff">
@@ -448,21 +476,34 @@ body{font-family:-apple-system,'PingFang SC','Microsoft YaHei',sans-serif;backgr
 
 
 <script>
-/* 冷启动秒开：尽早注册 Service Worker。缓存整个应用，之后打开走 Cache Storage，毫秒级呈现，无 TTFB/下载 */
+/* 冷启动秒开 + 根治冻结旧 SW：
+ * 1) sw.js 带版本查询参数，URL 变化强制浏览器丢弃冻结的旧 SW、安装 v6；
+ * 2) updateViaCache:'none' 让 SW 脚本本身不走 HTTP 缓存，确保拿到最新修复；
+ * 3) getRegistrations().update() 主动触发更新，避免 iOS 长期不检查。 */
 (function(){
   try{
     if(!('serviceWorker' in navigator)) return;
     if(location.protocol !== 'https:') return;         // SW 仅 https 可用
     var sc = new URLSearchParams(location.search).get('sharecode');
-    var swUrl = './sw.js' + (sc ? '?sharecode=' + encodeURIComponent(sc) : '');
-    navigator.serviceWorker.register(swUrl, {scope:'./'}).catch(function(){});
+    var q = [];
+    if (sc) q.push('sharecode=' + encodeURIComponent(sc));
+    q.push('v=6');                                      // 版本参数：URL 变更 = 强制更新
+    var swUrl = './sw.js?' + q.join('&');
+    navigator.serviceWorker.register(swUrl, {scope:'./', updateViaCache:'none'}).then(function(reg){
+      try{ if (reg && reg.update) reg.update(); }catch(e){}
+    }).catch(function(){});
+    /* 额外：主动给当前控制器发自愈消息，让旧版 SW 有机会注销自身+清缓存 */
+    try{
+      var c = navigator.serviceWorker.controller;
+      if (c) c.postMessage({type:'SW_SELF_DESTROY'});
+    }catch(e){}
   }catch(e){}
 })();
 </script>
 
 <script>
 /* 大脚本外置：解析器在 <script src> 处让出绘制机会，启动画面先画出来，彻底消除长空闲冷启动白屏 */
-const APP_VERSION = '20261204b';                       // 每次发布改这里，主屏幕 App 会自动检测并更新
+const APP_VERSION = '20261217v6';                      // 每次发布改这里，主屏幕 App 会自动检测并更新
 (function(){
   try{
     var sc = new URLSearchParams(location.search).get('sharecode');

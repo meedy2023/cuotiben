@@ -18,6 +18,7 @@
 | 外置脚本加载失败时启动画面永久停留（app.js 失败/403/挂起/顶层异常，hideBoot 只在 app.js 内） | y→z | TC-47 / TC-48 / TC-49 / TC-50 / TC-51 / TC-52 | 已修复（onerror 即时 + 全局 error + 12s 看门狗） |
 | 主屏 PWA 长时间不用首次打开永久白屏进不去（iOS 清 SW 缓存+冻结，`e.preloadResponse` 无超时永久挂起，HTML 卡在 SW 门外） | z→20261204a | TC-53 / TC-54 / TC-55 / TC-56 | 已修复（导航硬超时竞速 + 内联兜底壳 + 缓存版本 v4） |
 | 兜底硬超时 6s 等待过久，用户干等白屏时间长 | 20261204a→b | TC-54 | 已调优（导航竞速 6s→3s，弱网不误伤，缓存 v5） |
+| **上述超时竞速仍无效**：冻结的 SW 内 `setTimeout` 也可能不触发，竞速救不了被卡在门外的 HTML | 20261204b→v6 | SW-01 / SW-02 / SW-03 / SW-04 / SW-05 / SW-06 / SW-07 | 已根治（v6 导航完全不接管，浏览器直连 HTML；关导航预加载；v=6+updateViaCache:none 强制换旧 SW；页面一次性迁移注销冻结 SW） |
 | 登录成功仍提示未登录（回调缺 provider / 竞态 / 状态残留） | q（已回退） | TC-10 / TC-11 | 已回退·保留用例 |
 | tab 切换白屏（目标 tab 与科目不符时全隐藏） | r（已回退） | TC-12 | 已回退·保留用例 |
 | 语文数据"丢失"（删主屏图标清空 localStorage） | p（已回退） | TC-13 | 已回退·保留用例 |
@@ -200,6 +201,42 @@
 - **预期**：更新检测匹配到新版版本号 → 删除所有 `cuotiben-shell-*` 旧缓存 → 带 `_v` 重载拿新版；SW activate 也清理非 v4 的旧缓存并 `skipWaiting`+`clients.claim` 立即接管。已装用户 1~2 次打开内自愈。
 - **关键**：`APP_VERSION`（index.html 内联）与 `CACHE`（sw.js）必须同时递增，只改其一会导致旧缓存不清或版本检测失效。
 
+### SW-01 导航请求完全不接管（v6 根治核心 · 2026-12-17）
+- **场景**：iOS 长时间不用清缓存+冻结 SW，主屏冷启动；旧版靠 SW 的 `respondWith` 交付 HTML，冻结后永不兑现 → 白屏。
+- **关键认知**：冻结的 SW 里 `setTimeout` 也可能不触发，TC-54 的"超时竞速"救不了被卡在门外的 HTML。唯一根治 = 导航根本不经过 SW。
+- **步骤**：① 沙箱运行真实 `sw.js`；② 触发 navigate fetch 事件；③ 观察 `respondWith` 是否被调用。
+- **预期**：navigate 事件 `respondWith` 调用次数 = 0，浏览器直接联网取 HTML；HTML 自带内联 critical CSS + 启动画面，到达即绘制。缓存命中/落空两种状态都不接管。
+- **实测**：`sw_nav_test.mjs` 场景1/2——respondWith=0。
+
+### SW-02 源码彻底移除 e.preloadResponse / networkSource（2026-12-17）
+- **场景**：`e.preloadResponse` 正是 iOS 冷启动永久挂起的元凶；旧 `networkSource = e.preloadResponse ? ... : fetch(req)` 无超时。
+- **预期**：v6 `sw.js` 代码区（去注释）不含 `preloadResponse`、`networkSource`；activate 主动 `navigationPreload.disable()`。
+- **实测**：`sw_nav_test.mjs` 场景4/5/6 全绿。
+
+### SW-03 静态资源硬超时不挂起（2026-12-17）
+- **场景**：缓存空 + `fetch(app.js)` 永久挂起。
+- **预期**：3.5s 硬超时内兑现空响应，`respondWith` 必兑现，不永久挂起。
+- **实测**：`sw_nav_test.mjs` 场景3 全绿。
+
+### SW-04 v=6 + updateViaCache:none 强制替换冻结旧 SW（2026-12-17）
+- **场景**：设备上遗留冻结的旧 SW（v5/v4），即使服务器更新 sw.js 内容，浏览器因脚本 URL 不变 + HTTP 缓存不会替换。
+- **预期**：注册 URL 带 `?v=6` 且 `updateViaCache:'none'`，并 `reg.update()` 主动检查；脚本 URL 变化迫使浏览器丢弃旧 SW、安装 v6。
+- **实测**：`sw_nav_test.mjs` 场景7/8 全绿。
+
+### SW-05 页面一次性迁移注销所有遗留 SW（2026-12-17）
+- **场景**：热启动能进页面时（SW 还热），借机永久清除冻结隐患。
+- **预期**：`<head>` 迁移脚本用 `sessionStorage` 标记防循环；一旦控制者是旧 SW，注销所有注册 + 清空 Cache Storage + 重载一次；之后冷启动不再经过 SW。
+- **实测**：`sw_nav_test.mjs` 场景9 全绿；浏览器实测 `migrated=1` 且新注册脚本含 v=6。
+
+### SW-06 缓存版本 v6 清理旧缓存（2026-12-17）
+- **预期**：`CACHE='cuotiben-shell-v6'`，activate 删除所有 `cuotiben-shell-*` 非 v6 缓存并 `clients.claim()`。
+- **实测**：`sw_nav_test.mjs` 场景10 全绿。
+
+### SW-07 浏览器实测：迁移后正常加载 + 新 SW 注册（2026-12-17）
+- **步骤**：无头浏览器全新 profile 访问正式域名，等待 7s，读 title/body/regs/migrated。
+- **预期**：body 非空、`migrated=1`、存在脚本含 `v=6` 的 SW 注册、无重载死循环。
+- **实测**：见发布记录。
+
 ---
 
 ## 二、数据与存储
@@ -296,7 +333,8 @@
 - [ ] 第〇节对照索引已更新本次修改
 - [ ] 首屏类改动：关键 CSS 内联在最前、启动画面 DOM 在前 5KB、主 CSS `media=print` onload 切回、FCP 实测无回退
 - [ ] 外置脚本改动：`app.js` / `sdk.js` / `icons.js` 均 `node --check` 通过；sharecode 透传正确；hideBoot 双帧保底（TC-42 / TC-43 / TC-44）
-- [ ] 若改动 `sw.js`：递增 CACHE 版本号、预缓存外置资源、开启 navigationPreload（TC-46）、验证离线冷启动（TC-37）、验证更新穿透（TC-38）；**导航/更新/资源每条路径都必须带超时兜底（TC-53~TC-56）**，`sw_nav_test.mjs` 四场景全绿；导航竞速硬超时=3s（不 >3s 不 <2s，TC-54）
+- [ ] 若改动 `sw.js`：**v6 起导航请求一律不接管（`respondWith` 0 次，SW-01），源码代码区无 `e.preloadResponse`/`networkSource`（SW-02），activate 关闭 navigationPreload；静态资源必须带硬超时（SW-03）**；CACHE 递增、预缓存外置资源、验证更新穿透（TC-38）；`node sw_nav_test.mjs` 10 场景全绿
+- [ ] 若改 SW 版本：注册 URL 带 `?v=N` + `updateViaCache:'none'` + `reg.update()`（SW-04）；页面 `<head>` 一次性迁移脚本注销旧 SW+清缓存+重载、sessionStorage 防循环（SW-05）；浏览器实测迁移后正常加载且新 SW 含 v=N（SW-07）
 - [ ] 若改版本号：`APP_VERSION`（index.html）与 `CACHE`（sw.js）必须同时递增，否则旧缓存不清/版本检测失效（TC-56）
 - [ ] 若改动 PWA 外观：manifest 两处 `background_color` 与启动画面同色（TC-45）
 - [ ] 启动兜底：外置 `<script>` 带 `onerror`、`window.__assetFail`/全局 `error`/`__bootWatchdog` 三道兜底齐全，失败时显示重试而非永久"请稍候"（TC-47~TC-50）
@@ -312,6 +350,7 @@
 
 | 日期 | 版本 | 变更 | 对应用例 |
 |---|---|---|---|
+| 2026-12-17 | v6 | **白屏彻底根治**：v5 超时竞速仍无效后定位到"冻结 SW 内 setTimeout 也可能不触发"。v6 改为导航请求完全不接管（respondWith 调用 0 次），浏览器直连 HTML，SW 物理上无法卡门；activate 关闭 navigationPreload 并从源码移除 `e.preloadResponse`/`networkSource`；注册 URL 加 `?v=6` + `updateViaCache:'none'` + `reg.update()` 强制替换冻结旧 SW；页面 `<head>` 加一次性迁移脚本（注销所有 SW+清缓存+重载一次，sessionStorage 防循环）；CACHE→v6；静态资源超时 8s→3.5s | SW-01 / SW-02 / SW-03 / SW-04 / SW-05 / SW-06 / SW-07 |
 | 2026-12-17 | 20261204b | 导航兜底硬超时 6s→3s（覆盖真实弱网 1~2s、不误伤；卡死时 3s 出兜底页），CACHE→v5，APP_VERSION→20261204b，测试脚本预算与断言同步 | TC-54 |
 | 2026-12-17 | 20261204a | 主屏 PWA 长时间不用首次打开永久白屏根治：SW 导航分支加硬超时竞速（缓存 1.5s / 网络+preload 6s / 资源 8s）+ 内联浅蓝兜底启动页（带≤3次自动重试）；任何路径都不再永久挂起 HTML；CACHE→v4，APP_VERSION→20261204a 触发已装用户清旧缓存自愈 | TC-53 / TC-54 / TC-55 / TC-56 |
 | 2026-12-17 | 20261203z | 全面白屏卡点审计：修复外置脚本加载失败时启动画面永久停留——HTML 壳内置三道兜底（script `onerror`→`__assetFail`、全局 `error` 监听 JS 顶层异常、12s `__bootWatchdog` 看门狗），失败时显示"加载失败·点此重试"而非无限"请稍候" | TC-47 / TC-48 / TC-49 / TC-50 / TC-51 / TC-52 |

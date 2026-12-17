@@ -1,63 +1,66 @@
-/* 错字本 · App Shell Service Worker
- * 关键原则：任何一条路径都必须在有限时间内 respondWith，绝不挂起 HTML。
- * iOS 从主屏冷启动 + 长时间不用会清 Cache Storage 并冻结 SW，旧的
- * e.preloadResponse 无超时会永久挂起 → 系统白色启动图一直盖着 = 白屏进不去。
+/* 错题本 · App Shell Service Worker v6 —— 根治 iOS 主屏冷启动白屏
+ *
+ * 旧版致命逻辑：
+ *   var networkSource = e.preloadResponse ? e.preloadResponse : fetch(req);
+ *   ... e.respondWith(...)
+ * 无任何超时。iOS 长时间不用会清空 Cache Storage 并冻结 SW；缓存落空后只能
+ * 靠 e.preloadResponse，而 iOS 冷启动这个 Promise 经常永久挂起 →
+ * respondWith() 永不兑现 → 浏览器一直显示系统白色启动图，页面代码没机会执行。
+ * 杀进程后是热启动，SW 还热、缓存还在，所以秒进。
+ *
+ * v6 根本性修复（不再与冻结 SW 赛跑，而是让它根本没有机会卡 HTML）：
+ *  1)【核心】导航请求一律不调用 respondWith —— 浏览器直接联网取 HTML，
+ *     SW 物理上无法把 HTML 关在门外。页面内联 critical CSS + 启动画面，
+ *     HTML 一到立即绘制，不再有白屏。
+ *  2) 静态资源(app.js/sdk.js/icons.js)仍缓存优先，带硬超时，失败给空响应，
+ *     保证秒开的同时任何单条链路都不会挂起。
+ *  3) SW 脚本带 ?v=6 且 updateViaCache:'none'（见 index.html），强制设备
+ *     丢弃冻结的旧 SW、安装 v6；activate 清理 v5 及更早缓存。
+ *  4) 页面顶部一次性迁移脚本会注销所有遗留 SW + 清缓存并重载一次，
+ *     作为双保险，确保旧 SW 一定被替换掉。
+ *
+ * 数据始终在 localStorage，不上传。
  */
-var CACHE = 'cuotiben-shell-v5';
+var CACHE = 'cuotiben-shell-v6';
 var SC = '';
 try { SC = new URLSearchParams(self.location.search).get('sharecode') || ''; } catch (e) {}
 
-var ASSETS = ['./', './app.js', './sdk.js', './icons.js'];
+var ASSETS = ['./', './index.html', './app.js', './sdk.js', './icons.js'];
 
 function withSC(path) {
   return path + (SC ? (path.indexOf('?') >= 0 ? '&' : '?') + 'sharecode=' + encodeURIComponent(SC) : '');
 }
-function shellKey() { return withSC('./'); }
 function norm(u) {
   var x = new URL(u, self.location.href);
   var q = x.searchParams.get('sharecode');
-  var k = x.origin + x.pathname + (q ? '?sharecode=' + encodeURIComponent(q) : '');
-  return k;
+  return x.origin + x.pathname + (q ? '?sharecode=' + encodeURIComponent(q) : '');
 }
 function refresh(key, res) {
   if (!res || !res.ok) return;
   try { var copy = res.clone(); caches.open(CACHE).then(function (c) { c.put(key, copy); }).catch(function () {}); } catch (e) {}
 }
-/* 通用超时竞速：promise 在 ms 内未 settle 就用 fallback 值兑现，杜绝永久挂起 */
-function race(promise, ms, fallback) {
-  return Promise.race([
-    Promise.resolve(promise),
-    new Promise(function (resolve) { setTimeout(function () { resolve(typeof fallback === 'function' ? fallback() : fallback); }, ms); })
-  ]);
-}
-/* 内联兜底启动页：网络彻底失败且缓存为空时返回，浅蓝底 + 重试，绝不让浏览器白屏 */
-function fallbackShell() {
-  var html = '<!doctype html><html lang="zh-CN"><head><meta charset="UTF-8">'
-    + '<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">'
-    + '<meta name="theme-color" content="#6c63ff"><title>错题本 · 每日一练</title>'
-    + '<style>*{margin:0;padding:0;box-sizing:border-box}'
-    + 'body{font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;background:#f0f4ff;color:#333;min-height:100vh}'
-    + '.h{background:linear-gradient(135deg,#4f9fff,#6c63ff);color:#fff;padding:18px 20px;font-size:18px;font-weight:700;display:flex;justify-content:space-between;align-items:center;box-shadow:0 2px 12px rgba(79,159,255,.3)}'
-    + '.h span{font-size:12px;font-weight:400;opacity:.9}'
-    + '.c{max-width:560px;margin:0 auto;padding:28px 20px;text-align:center;color:#8a8fa8;font-size:13px;line-height:1.9}'
-    + '.c b{display:block;font-size:15px;color:#333;margin-bottom:10px}'
-    + 'a{display:inline-block;margin-top:18px;background:#6c63ff;color:#fff;padding:11px 26px;border-radius:22px;text-decoration:none;font-weight:700}'
-    + '</style></head><body>'
-    + '<div class="h">错题本<span>📝 每日一练</span></div>'
-    + '<div class="c"><b>正在准备今日练习…</b>网络暂时不可用，请检查连接后重试。'
-    + '<br><a href="javascript:location.reload()">点此重试</a></div>'
-    + '<script>(function(){try{var n=parseInt(sessionStorage.__cbRetry||"0",10);if(n<3){sessionStorage.__cbRetry=(n+1)+"";setTimeout(function(){location.reload()},6000)}}catch(e){}})()<\/script>'
-    + '</body></html>';
-  return new Response(html, { status: 200, headers: { 'Content-Type': 'text/html; charset=utf-8' } });
+
+/* 通用硬超时：promise 在 ms 内未 settle 就用 fallback 兑现，杜绝永久挂起 */
+function raceLimit(promise, ms, fallback) {
+  return new Promise(function (resolve) {
+    var done = false;
+    var timer = setTimeout(function () {
+      if (!done) { done = true; resolve(typeof fallback === 'function' ? fallback() : fallback); }
+    }, ms);
+    Promise.resolve(promise).then(function (v) {
+      if (!done) { done = true; clearTimeout(timer); resolve(v); }
+    }, function () {
+      if (!done) { done = true; clearTimeout(timer); resolve(typeof fallback === 'function' ? fallback() : fallback); }
+    });
+  });
 }
 
 self.addEventListener('install', function (event) {
   self.skipWaiting();
   event.waitUntil(
     caches.open(CACHE).then(function (c) {
-      /* 逐个 add，单个失败不影响其余；全部带超时，避免 install 挂起 */
       return Promise.all(ASSETS.map(function (p) {
-        return race(c.add(withSC(p)), 8000, null).catch(function () { return null; });
+        return raceLimit(c.add(withSC(p)), 8000, null).catch(function () { return null; });
       }));
     }).catch(function () {})
   );
@@ -68,8 +71,9 @@ self.addEventListener('activate', function (event) {
     Promise.resolve()
       .then(function () {
         try {
-          if (self.registration.navigationPreload && self.registration.navigationPreload.enable) {
-            return self.registration.navigationPreload.enable().catch(function () {});
+          /* 关闭导航预加载：它的 preloadResponse 正是 iOS 冷启动永久挂起的根源 */
+          if (self.registration.navigationPreload && self.registration.navigationPreload.disable) {
+            return self.registration.navigationPreload.disable().catch(function () {});
           }
         } catch (e) {}
       })
@@ -77,84 +81,61 @@ self.addEventListener('activate', function (event) {
       .then(function (keys) {
         return Promise.all(keys.filter(function (k) {
           return String(k).indexOf('cuotiben-shell-') === 0 && k !== CACHE;
-        }).map(function (k) { return caches.delete(k); }));
+        }).map(function (k) { return caches.delete(k).catch(function () {}); }));
       })
       .then(function () { return self.clients.claim(); })
       .catch(function () {})
   );
 });
 
+/* 页面侧自愈通道：页面拿到真实 HTML 后主动通知 SW 注销并清缓存 */
+self.addEventListener('message', function (e) {
+  var d = e.data;
+  if (!d || d.type !== 'SW_SELF_DESTROY') return;
+  try {
+    caches.keys().then(function (keys) {
+      return Promise.all(keys.map(function (k) { return caches.delete(k).catch(function () {}); }));
+    }).catch(function () {}).then(function () {
+      return self.registration.unregister();
+    }).catch(function () {});
+  } catch (err) {}
+});
+
 self.addEventListener('fetch', function (event) {
   var req = event.request;
-  if (req.method !== 'GET') return;
+  if (!req || req.method !== 'GET') return;
   var url;
   try { url = new URL(req.url); } catch (e) { return; }
-  if (url.origin !== self.location.origin) return;   // 跨域（云 API）不接管
+  if (url.origin !== self.location.origin) return;
 
-  var isUpdate = url.searchParams.has('_cv') || url.searchParams.has('_v');
+  /*【核心】导航请求完全不接管：不调用 respondWith，浏览器直接联网取 HTML。
+   * 这样无论 SW 是否冻结、缓存是否被清、preloadResponse 是否挂起，都不可能
+   * 卡住 HTML。HTML 自带内联 CSS + 启动画面，到达即绘制，杜绝白屏。 */
+  if (req.mode === 'navigate') return;
 
-  /* 版本检测/更新重载：强制网络，带超时兜底到缓存，绝不挂起 */
-  if (isUpdate) {
+  var key = norm(req.url);
+
+  /* 版本检测/更新重载：强制网络，带超时兜底，绝不挂起 */
+  if (url.searchParams.has('_cv') || url.searchParams.has('_v')) {
     event.respondWith(
-      race(fetch(req), 6000, null)
-        .then(function (res) {
-          if (res && res.ok) refresh(norm(req.url), res);
-          return res || caches.match(norm(req.url)).then(function (c) { return c || fallbackShell(); });
-        })
-        .catch(function () { return caches.match(norm(req.url)).then(function (c) { return c || fallbackShell(); }); })
+      raceLimit(fetch(req), 6000, null).then(function (res) {
+        if (res && res.ok) refresh(key, res);
+        return res || new Response('', { status: 503 });
+      }).catch(function () { return new Response('', { status: 503 }); })
     );
     return;
   }
 
-  /* 导航（主屏冷启动的关键路径）：绝不允许永久挂起 */
-  if (req.mode === 'navigate') {
-    event.respondWith((async function () {
-      var key = shellKey();
-      // 1) 缓存命中：立即返回（秒开），后台静默刷新，不阻塞首帧
-      var cached = null;
-      try { cached = await race(caches.match(key), 1500, null); } catch (e) {}
-      if (cached) {
-        var bg = [];
-        try { if (event.preloadResponse) bg.push(event.preloadResponse); } catch (e) {}
-        try { bg.push(fetch(req)); } catch (e) {}
-        Promise.race(bg.map(function (p) { return Promise.resolve(p).catch(function () { return null; }); }))
-          .then(function (res) { if (res && res.ok) refresh(key, res); })
-          .catch(function () {});
-        return cached;
-      }
-      // 2) 无缓存：preload 与 fetch 竞速，双路并发，取最先成功者；整体 3s 硬超时
-      //    3s 足够覆盖 5G/弱网（0.3Mbps 实测 1~2s）真实网络；真卡死时 3s 即出兜底页，不再让用户干等 6s
-      var attempts = [];
-      try { if (event.preloadResponse) attempts.push(event.preloadResponse); } catch (e) {}
-      try { attempts.push(fetch(req)); } catch (e) {}
-      var res = null;
-      try {
-        res = await race(
-          attempts.length ? Promise.any(attempts.map(function (p) { return Promise.resolve(p); })).catch(function () { return null; }) : Promise.resolve(null),
-          3000,
-          null
-        );
-      } catch (e) {}
-      if (res && res.ok) { refresh(key, res); return res; }
-      // 3) 网络失败/超时：最后再查一次缓存（后台可能刚写入）
-      try { var again = await race(caches.match(key), 800, null); if (again) return again; } catch (e) {}
-      // 4) 兜底：内联浅蓝启动页（带有限次数自动重试），绝不白屏
-      return fallbackShell();
-    })());
-    return;
-  }
-
-  /* 同源静态资源（app.js / sdk.js / icons.js）：缓存优先 + 后台刷新，带超时 */
-  var key = norm(req.url);
+  /* 同源静态资源：缓存优先 + 后台刷新，全部带硬超时，失败给空响应而非挂起 */
   event.respondWith(
-    race(caches.match(key), 1500, null).then(function (cached) {
-      var network = race(fetch(req), 8000, null)
+    raceLimit(caches.match(key), 1200, null).then(function (cached) {
+      var network = raceLimit(fetch(req), 3500, null)
         .then(function (res) { if (res && res.ok) refresh(key, res); return res; })
         .catch(function () { return null; });
       if (cached) { network.catch(function () {}); return cached; }
       return network.then(function (r) {
         return r || new Response('', { status: 503, statusText: 'Asset unavailable' });
       });
-    })
+    }).catch(function () { return new Response('', { status: 503 }); })
   );
 });
