@@ -1,16 +1,22 @@
 #!/usr/bin/env python3
-"""把多文件源码打包成 WorkBuddy 发布应用可用的单文件 HTML。
+"""把多文件源码打包成 WorkBuddy 发布应用可用的单文件入口 HTML。
 
-WorkBuddy 托管应用会拦截独立静态资源（js/css/图片外链 403），
-所以发布版必须把 CSS、业务 JS、图标、manifest 内联进一个 HTML。
-云 SDK 体积 71KB 且只有拍照识别才用，改为拍照时从 CDN 按需加载，
-不进入首屏关键路径。多文件版本保留给本机 / GitHub Pages 使用，不改动。
+WorkBuddy 托管应用会拦截同站独立静态资源（js/css/图片外链 403）。
+首屏策略：
+1) CSS、图标、manifest、完整首页 HTML 内联，HTML 到达即可绘制首页；
+2) 6 段业务 JS 不再内嵌到 HTML（体积占 160KB），首帧后从 jsDelivr /
+   GitHub Pages 拉取并缓存到 localStorage，按顺序注入执行；
+3) 71KB 云 SDK 完全不进首屏，拍照识别时再从 CDN 按需加载。
+
+这样首次冷启动只下载约 30KB 入口 HTML，消除“白屏等待 JS 下载/解析”；
+二次启动直接读 localStorage 里的业务代码，无需网络即可秒进。
 
 用法：python build_single.py
 输出：app.html（与 index.html 同目录，作为发布入口）
 """
 from pathlib import Path
 import base64
+import hashlib
 import json
 import re
 import subprocess
@@ -18,6 +24,7 @@ import sys
 
 ROOT = Path(__file__).resolve().parent
 OUT = ROOT / "app.html"
+SCRIPT_NAMES = ("data.js", "data-io.js", "sheet.js", "ocr.js", "sync.js", "app.js")
 
 
 def text(name):
@@ -27,11 +34,6 @@ def text(name):
 def data_uri(name, mime):
     raw = (ROOT / name).read_bytes()
     return "data:%s;base64,%s" % (mime, base64.b64encode(raw).decode("ascii"))
-
-
-def safe_script(code):
-    """避免内联 JS 里出现 </script> 提前闭合标签。"""
-    return code.replace("</script", "<\\/script")
 
 
 def prerender_home():
@@ -51,11 +53,75 @@ def prerender_home():
         return None, None, None
 
 
+def asset_loader(version):
+    """首帧后拉取业务脚本；优先 jsDelivr，失败回落 GitHub Pages，成功后本地缓存。"""
+    return '''<script>
+/* 首屏秒开 v4：入口 HTML 只带首页；业务脚本首帧后再取，缓存复用。 */
+(function () {
+  var VERSION = '__VERSION__';
+  var FILES = ['data.js', 'data-io.js', 'sheet.js', 'ocr.js', 'sync.js', 'app.js'];
+  var BASES = [
+    'https://cdn.jsdelivr.net/gh/meedy2023/cuotiben@main/mistake-mvp/',
+    'https://meedy2023.github.io/cuotiben/mistake-mvp/'
+  ];
+  var CACHE_KEY = 'mistake_mvp_assets_' + VERSION;
+  var started = false;
+  function injectAll(codes) {
+    for (var i = 0; i < codes.length; i++) {
+      var s = document.createElement('script');
+      s.textContent = codes[i];
+      document.head.appendChild(s);
+    }
+  }
+  function readCache() {
+    try {
+      var c = JSON.parse(localStorage.getItem(CACHE_KEY) || 'null');
+      if (c && FILES.every(function (f) { return typeof c[f] === 'string' && c[f].length > 100; })) return c;
+    } catch (e) {}
+    return null;
+  }
+  function fetchText(url) {
+    return fetch(url, { cache: 'force-cache' }).then(function (r) {
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      return r.text();
+    });
+  }
+  function fetchOne(name) {
+    return fetchText(BASES[0] + name + '?v=' + VERSION)
+      .catch(function () { return fetchText(BASES[1] + name + '?v=' + VERSION); });
+  }
+  function load() {
+    if (started) return;
+    started = true;
+    var cached = readCache();
+    if (cached) {
+      injectAll(FILES.map(function (f) { return cached[f]; }));
+      return;
+    }
+    Promise.all(FILES.map(function (f) { return fetchOne(f); })).then(function (codes) {
+      var obj = {};
+      FILES.forEach(function (f, i) { obj[f] = codes[i]; });
+      try { localStorage.setItem(CACHE_KEY, JSON.stringify(obj)); } catch (e) {}
+      injectAll(codes);
+    }).catch(function () {
+      var m = document.getElementById('msg');
+      if (m) { m.textContent = '脚本加载失败，请检查网络后重试'; m.classList.add('warn'); }
+    });
+  }
+  if (window.requestAnimationFrame) {
+    requestAnimationFrame(function () { setTimeout(load, 0); });
+    setTimeout(load, 400);
+  } else {
+    setTimeout(load, 0);
+  }
+})();
+</script>'''.replace("__VERSION__", version)
+
+
 def main():
     css = text("styles.css")
-    scripts = [text(n) for n in (
-        "data.js", "data-io.js", "sheet.js", "ocr.js", "sync.js", "app.js"
-    )]
+    scripts = [text(n) for n in SCRIPT_NAMES]
+    asset_version = hashlib.sha1("\n".join(scripts).encode("utf-8")).hexdigest()[:10]
 
     home_html, unit_line, demo_badge = prerender_home()
 
@@ -109,7 +175,7 @@ def main():
     html = html.replace('<link rel="stylesheet" href="styles.css">',
                         '<style>\n%s\n</style>' % css)
 
-    # 移除全部外链 script 标签
+    # 移除模板里的全部外链 script 标签（业务脚本改由首帧后按需拉取）。
     html = re.sub(r'<script src="[^"]+"></script>\s*', '', html)
 
     # 单文件版不注册外部 sw.js（云平台会 403）；数据仍在 localStorage。
@@ -118,46 +184,7 @@ def main():
         '', html, flags=re.S
     )
 
-    # 云 SDK 不再内联：71KB 源码只服务拍照识别，首屏下载/解析都是纯浪费。
-    # ocr.js 的 ensureSdk() 会在拍照时从 jsDelivr 加载（已验证线上页面可跨域加载），
-    # 同时保留对旧缓存版本中 __loadWorkBuddyCloudSDK 的兼容分支。
-
-    # 首屏秒开：业务脚本不在解析阶段同步执行，改用 type="text/plain" 数据块
-    # 承载源码（浏览器只当文本扫描，不编译、不执行），等静态预渲染首页完成
-    # 一次绘制后再按顺序注入执行。首屏 HTML 只保留 6 段业务源码，不带 SDK。
-    sources = scripts  # 只注入 6 段业务脚本
-    data_blocks = '\n'.join(
-        '<script type="text/plain" data-mvp-boot="%d">\n%s\n</script>' % (i, safe_script(code))
-        for i, code in enumerate(sources)
-    )
-    # rAF 回调在首次绘制前触发，回调里再排 setTimeout(0) 让注入落到绘制之后，
-    # 保证骨架先真正上屏；后台标签页 rAF 被节流时用短定时器兜底。
-    # inject 内幂等守卫防止两条路径重复执行。
-    boot_loader = (
-        '<script>\n'
-        '/* 首屏秒开：先绘制静态骨架，再注入业务脚本 */\n'
-        '(function () {\n'
-        '  var started = false;\n'
-        '  function inject() {\n'
-        '    if (started) return;\n'
-        '    started = true;\n'
-        '    var blocks = document.querySelectorAll(\'script[data-mvp-boot]\');\n'
-        '    for (var i = 0; i < blocks.length; i++) {\n'
-        '      var s = document.createElement(\'script\');\n'
-        '      s.textContent = blocks[i].textContent;\n'
-        '      document.head.appendChild(s);\n'
-        '    }\n'
-        '  }\n'
-        '  if (window.requestAnimationFrame) {\n'
-        '    requestAnimationFrame(function () { setTimeout(inject, 0); });\n'
-        '    setTimeout(inject, 300);\n'
-        '  } else {\n'
-        '    setTimeout(inject, 0);\n'
-        '  }\n'
-        '})();\n'
-        '</script>'
-    )
-    injection = data_blocks + '\n' + boot_loader
+    injection = asset_loader(asset_version)
     shell = html.replace('</body>', '\n</body>')
     html = html.replace('</body>', injection + '\n</body>')
     OUT.write_text(html, encoding="utf-8")
@@ -166,7 +193,7 @@ def main():
     leftovers = re.findall(r'(?:src|href)="(?!data:|https?:|#)([^"]+)"', shell)
     if leftovers:
         raise SystemExit("内联遗漏: " + ", ".join(leftovers[:10]))
-    print("app.html 生成完毕: %.1f KB" % (OUT.stat().st_size / 1024))
+    print("app.html 生成完毕: %.1f KB (资产版本 %s)" % (OUT.stat().st_size / 1024, asset_version))
 
 
 if __name__ == "__main__":

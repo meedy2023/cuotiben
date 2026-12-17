@@ -848,32 +848,42 @@ setTimeout(function () {
         sheetHTML.indexOf('sheet=') >= 0);
       check('分享链接未残留旧 sheet 参数', (sheetHTML.match(/sheet=/g) || []).length === 1);
     })();
-    /* 首屏秒开 v3：预渲染完整首页 + 业务延迟注入 + SDK 从首屏 HTML 彻底移除，拍照时 CDN 按需加载 */
+    /* 首屏秒开 v4：入口只含预渲染首页；业务脚本首帧后 CDN 拉取并缓存到 localStorage */
     (function () {
       const buildSrc = fs.readFileSync(path.join(__dirname, 'build_single.py'), 'utf8');
       const tpl = fs.readFileSync(path.join(__dirname, '_template.html.txt'), 'utf8');
-      check('构建脚本用 text/plain 数据块承载业务源码',
-        buildSrc.indexOf('type="text/plain"') >= 0 && buildSrc.indexOf('data-mvp-boot') >= 0);
-      check('首帧后注入且幂等守卫防重复执行',
-        buildSrc.indexOf('requestAnimationFrame(function () { setTimeout(inject, 0); })') >= 0 &&
-        buildSrc.indexOf('if (started) return;') >= 0);
-      check('后台标签页 rAF 节流时有定时器兜底',
-        buildSrc.indexOf('setTimeout(inject, 300)') >= 0);
+      check('构建脚本改为首帧后按需拉取业务脚本',
+        buildSrc.indexOf('asset_loader') >= 0 &&
+        buildSrc.indexOf("fetch(url, { cache: 'force-cache' })") >= 0);
+      check('业务脚本优先 jsDelivr 并回落 GitHub Pages',
+        buildSrc.indexOf('cdn.jsdelivr.net/gh/meedy2023/cuotiben@main/mistake-mvp/') >= 0 &&
+        buildSrc.indexOf('meedy2023.github.io/cuotiben/mistake-mvp/') >= 0 &&
+        buildSrc.indexOf("BASES[1] + name + '?v=' + VERSION") >= 0);
+      check('业务脚本按版本缓存并固定注入顺序',
+        buildSrc.indexOf("var CACHE_KEY = 'mistake_mvp_assets_' + VERSION") >= 0 &&
+        buildSrc.indexOf("FILES.forEach(function (f, i) { obj[f] = codes[i]; })") >= 0 &&
+        buildSrc.indexOf("s.textContent = codes[i]") >= 0);
+      check('首帧后加载且幂等守卫防重复执行',
+        buildSrc.indexOf('requestAnimationFrame(function () { setTimeout(load, 0); })') >= 0 &&
+        buildSrc.indexOf('if (started) return;') >= 0 &&
+        buildSrc.indexOf('setTimeout(load, 400)') >= 0);
       check('多文件模板仍有静态骨架兜底', tpl.indexOf('正在打开今日练习') >= 0 &&
         tpl.indexOf('<main id="main"') >= 0 &&
         tpl.indexOf('<script src="data.js">') > tpl.indexOf('正在打开今日练习'));
       check('构建期调用真实 render 预渲染首页',
         buildSrc.indexOf('prerender_home') >= 0 && buildSrc.indexOf('_prerender.js') >= 0);
-      /* 产物结构：首帧即完整首页，6 段业务数据块；SDK 完全不进首屏 HTML */
+      /* 产物结构：轻量入口 + 完整首页；业务源码/SDK 均不进首屏 HTML */
       const built = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8');
-      const blocks = (built.match(/data-mvp-boot="/g) || []).length;
-      check('单文件产物含全部 6 个业务数据块', blocks === 6, 'blocks=' + blocks);
-      check('首屏 HTML 不含内联云 SDK 数据块',
+      check('单文件入口小于 60KB（首屏不再携带业务源码）',
+        Buffer.byteLength(built, 'utf8') < 60 * 1024,
+        'bytes=' + Buffer.byteLength(built, 'utf8'));
+      check('首屏 HTML 不含业务源码与内联云 SDK',
+        built.indexOf('data-mvp-boot') < 0 &&
+        built.indexOf('window.MVP_DATA') < 0 &&
         built.indexOf('data-mvp-sdk>') < 0 &&
         built.indexOf('sdk.bundle.js') < 0);
-      check('单文件首屏体积小于 200KB（SDK 不回灌）',
-        Buffer.byteLength(built, 'utf8') < 200 * 1024,
-        'bytes=' + Buffer.byteLength(built, 'utf8'));
+      const versionMatch = built.match(/var VERSION = '([0-9a-f]{10})'/);
+      check('业务资产版本随源码变化', !!versionMatch, 'version=' + (versionMatch && versionMatch[1]));
       check('关键样式先于 manifest/图标数据 URI',
         built.indexOf('<style>') > 0 &&
         built.indexOf('<style>') < built.indexOf('rel="manifest"'));
@@ -893,12 +903,11 @@ setTimeout(function () {
         ocrSrc.indexOf('if (window.__loadWorkBuddyCloudSDK)') >= 0 &&
         ocrSrc.indexOf('return window.__loadWorkBuddyCloudSDK()') >= 0);
       const homePos = built.indexOf('data-action="start"');
-      const bootPos = built.indexOf('data-mvp-boot=');
-      check('预渲染完整首页（含开始按钮与技能行）先于数据块、无同步业务脚本',
-        homePos > 0 && homePos < bootPos &&
-        built.indexOf('skill-row') > 0 && built.indexOf('skill-row') < bootPos &&
-        built.indexOf('<script>window.MVP_DATA') < 0,
-        'home=' + homePos + ' boot=' + bootPos);
+      const loaderPos = built.indexOf('首屏秒开 v4');
+      check('预渲染完整首页（含开始按钮与技能行）先于业务加载器',
+        homePos > 0 && homePos < loaderPos &&
+        built.indexOf('skill-row') > 0 && built.indexOf('skill-row') < loaderPos,
+        'home=' + homePos + ' loader=' + loaderPos);
       check('预渲染填充单元标题与演示标记',
         built.indexOf('<p id="unitLine">外研三上') >= 0 &&
         built.indexOf('id="demoBadge">演示：今天') >= 0);
