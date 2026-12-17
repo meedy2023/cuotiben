@@ -7,7 +7,7 @@
     // 更新 manifest：补回 icons（部分浏览器需要完整 manifest 才准许安装）
     var ml=document.querySelector('link[rel=manifest]');
     if(ml){
-      var mf={name:'错字本 · 每日一练',short_name:'错字本',start_url:'./?sharecode=2HJBQTXR2B',display:'standalone',background_color:'#ffffff',theme_color:'#6c63ff',icons:[{src:ICON,sizes:'192x192',type:'image/png'}]};
+      var mf={name:'错字本 · 每日一练',short_name:'错字本',start_url:'./?sharecode=2HJBQTXR2B',display:'standalone',background_color:'#f0f4ff',theme_color:'#6c63ff',icons:[{src:ICON,sizes:'192x192',type:'image/png'}]};
       ml.href='data:application/manifest+json;base64,'+btoa(unescape(encodeURIComponent(JSON.stringify(mf))));
     }
   }catch(e){}

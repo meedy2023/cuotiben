@@ -14,6 +14,7 @@
 | 冷启动仍慢白屏（服务器无 Cache-Control，每次重下 237KB） | t→u | TC-36 / TC-37 / TC-38 / TC-05 | 已修复（SW 缓存） |
 | 弱网/首次/断网/主屏仍白屏（骨架 DOM 在 24KB 字节流深处 + 主 CSS render-blocking） | u→w | TC-39 / TC-40 / TC-41 | 已修复（App Shell 启动画面） |
 | 长空闲已登录首次启动白屏（内联大脚本同任务执行，启动画面未获绘制帧） | w→x | TC-42 / TC-43 / TC-44 | 已修复（大脚本外置 + 双帧保底） |
+| 5G 下杀进程后首次启动仍白屏（PWA 原生启动图白色 + SW 冷启动等待） | x→y | TC-45 / TC-46 | 已修复（启动图同色 + 导航预加载） |
 | 登录成功仍提示未登录（回调缺 provider / 竞态 / 状态残留） | q（已回退） | TC-10 / TC-11 | 已回退·保留用例 |
 | tab 切换白屏（目标 tab 与科目不符时全隐藏） | r（已回退） | TC-12 | 已回退·保留用例 |
 | 语文数据"丢失"（删主屏图标清空 localStorage） | p（已回退） | TC-13 | 已回退·保留用例 |
@@ -77,7 +78,7 @@
 ### TC-36 Service Worker 注册与缓存（u 版新增 · 冷启动秒开核心）
 - **场景**：首次在线访问。
 - **步骤**：① CDP 加载线上 URL；② 读 `navigator.serviceWorker.getRegistrations()`；③ 读 `caches.keys()`；④ 检查缓存条目 URL 是否含 sharecode。
-- **预期**：SW 注册成功，scope 为域名根 `/`；存在 `cuotiben-shell-v2` 缓存；缓存条目含 `https://<host>/?sharecode=<码>` 以及 `app.js?sharecode=<码>`、`sdk.js?sharecode=<码>`、`icons.js?sharecode=<码>`；`controller=true`。
+- **预期**：SW 注册成功，scope 为域名根 `/`；存在 `cuotiben-shell-v3` 缓存；缓存条目含 `https://<host>/?sharecode=<码>` 以及 `app.js?sharecode=<码>`、`sdk.js?sharecode=<码>`、`icons.js?sharecode=<码>`；`controller=true`；`navigationPreload.getState().enabled===true`。
 - **关键**：SW 脚本 `sw.js` 需带 `?sharecode=` 才能访问（平台对无 sharecode 的静态资源返回 403），注册时从当前 URL 透传 sharecode；外置脚本同样必须带 sharecode。
 
 ### TC-37 离线/断网冷启动秒开（u 版新增）
@@ -123,6 +124,16 @@
 - **场景**：登录态保持、模拟长时间未启动导致脚本编译缓存丢失。
 - **步骤**：① 登录并写入本地错字数据；② 清空 JS code cache / 使用全新 profile；③ 冷启动应用；④ 观察首帧与最终状态；⑤ 触发版本更新后再次启动。
 - **预期**：首帧可见启动画面（不是纯白）；`hideBoot()` 至少等待一个 rAF 帧且最短 100ms，确保启动画面真实绘制过；会话恢复与云同步不阻塞首屏；发现新版时先删除 `cuotiben-shell-*` 旧缓存再重载，外置资源重新拉取，不停留在旧版。
+
+### TC-45 PWA 原生启动图与应用底色一致（y 版新增）
+- **场景**：5G 网络下杀掉进程后首次从主屏图标启动。
+- **步骤**：① 检查 manifest（head 内联版 + icons.js 运行时重建版）的 `background_color`；② 主屏冷启动观察 OS/浏览器原生启动图颜色。
+- **预期**：两处 `background_color` 均为 `#f0f4ff`（与 `#bootscreen` 背景一致），原生启动图不再是刺眼纯白 `#ffffff`；Web 内容首帧出现时颜色连续，无白→蓝跳变。
+
+### TC-46 Service Worker 导航预加载（y 版新增）
+- **场景**：进程被杀后 Service Worker 冷启动。
+- **步骤**：① 注册 SW 并等待 activate；② 读 `navigator.serviceWorker.ready` → `registration.navigationPreload.getState()`；③ 冷启动导航并观察 `fetch` 事件中 `e.preloadResponse` 是否被使用。
+- **预期**：`navigationPreload.enabled===true`；导航请求在 SW 启动期间已并行发出，缓存命中时仍走缓存优先，同时用预加载响应刷新缓存；不再出现"等 SW 启动完才发导航请求"的白屏空档。
 
 ---
 
@@ -220,7 +231,8 @@
 - [ ] 第〇节对照索引已更新本次修改
 - [ ] 首屏类改动：关键 CSS 内联在最前、启动画面 DOM 在前 5KB、主 CSS `media=print` onload 切回、FCP 实测无回退
 - [ ] 外置脚本改动：`app.js` / `sdk.js` / `icons.js` 均 `node --check` 通过；sharecode 透传正确；hideBoot 双帧保底（TC-42 / TC-43 / TC-44）
-- [ ] 若改动 `sw.js`：递增 CACHE 版本号、预缓存外置资源、验证离线冷启动（TC-37）、验证更新穿透（TC-38）
+- [ ] 若改动 `sw.js`：递增 CACHE 版本号、预缓存外置资源、开启 navigationPreload（TC-46）、验证离线冷启动（TC-37）、验证更新穿透（TC-38）
+- [ ] 若改动 PWA 外观：manifest 两处 `background_color` 与启动画面同色（TC-45）
 - [ ] 同步 `错题本MVP.html` 副本及同级 `app.js` / `sdk.js` / `icons.js` / `sw.js`
 - [ ] `git commit` + `git push origin main`
 - [ ] `workbuddy_sites_deploy` 更新线上
@@ -233,6 +245,7 @@
 
 | 日期 | 版本 | 变更 | 对应用例 |
 |---|---|---|---|
+| 2026-12-17 | 20261203y | 5G 杀进程首启白屏：manifest `background_color` 由白改启动画面同色 `#f0f4ff`；SW v3 开启 navigationPreload 并用 `e.preloadResponse` 并行发导航请求 | TC-45 / TC-46 |
 | 2026-12-16 | 20261203x | 长空闲已登录首次启动白屏根治：业务脚本/云SDK/图标外置为 app.js/sdk.js/icons.js，让解析器先绘制启动画面；hideBoot 双 rAF + 最短 100ms 保底；SW v2 预缓存外置资源，更新时先清旧缓存 | TC-42 / TC-43 / TC-44 |
 | 2026-12-16 | 20261203w | 弱网/首次/断网白屏根治：App Shell 启动画面前置到字节流前 4KB（关键CSS内联+主CSS非阻塞+document.write启动画面），内容就绪后淡出移除；修复 sheet 快照页/打印遮挡 | TC-39 / TC-40 / TC-41 |
 | 2026-12-16 | 20261203u | 冷启动秒开根治：新增 Service Worker 预缓存整个应用，导航缓存优先；更新检测/版本重载走网络穿透缓存；版本检测放开到所有环境 | TC-36 / TC-37 / TC-38 / TC-05 |
