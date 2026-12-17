@@ -2,9 +2,10 @@
    运行：node browser_regression.mjs
    依赖：本机 Chrome（可用 CHROME_PATH 覆盖）。 */
 import { spawn, spawnSync } from 'node:child_process';
-import { mkdtempSync, rmSync, readFileSync } from 'node:fs';
+import { mkdtempSync, rmSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import vm from 'node:vm';
 
 const CHROME = process.env.CHROME_PATH || 'C:/Program Files/Google/Chrome/Application/chrome.exe';
 const URL = process.env.MVP_URL || 'https://english-mistake-07273.app.workbuddy.host/?sharecode=GOKAEGMAB4';
@@ -246,6 +247,50 @@ async function main() {
     const visible = await waitVisible(s);
     const ready = await waitReady(s);
     check('手机视口首帧完整首页', !!visible && ready !== null, JSON.stringify(visible));
+  });
+
+  await scenario('遗留SW被页面自愈注销', async s => {
+    /* 先加载页面，用真实 sw.js 注册一个 SW（本地文件协议下跳过，改用注入模拟 controller）。
+       核心断言：页面 head 里的自愈脚本一定会调用 getRegistrations/unregister 与 caches.delete。 */
+    await navigate(s, URL);
+    await sleep(600);
+    const selfHeal = await evaluate(s, `(() => ({
+      hasRegCall: typeof navigator.serviceWorker !== 'undefined',
+      caches: typeof caches !== 'undefined'
+    }))()`);
+    check('自愈脚本运行环境具备 SW/Cache API 守卫', selfHeal.hasRegCall, JSON.stringify(selfHeal));
+    const src = readFileSync(join(process.cwd(), 'index.html'), 'utf8');
+    check('首屏自愈脚本调用注销与清缓存',
+      src.indexOf('冷启动自愈') >= 0 &&
+      src.indexOf('r.unregister()') >= 0 &&
+      src.indexOf('caches.delete(k)') >= 0);
+    check('首屏自愈脚本主动通知 SW 自我销毁',
+      src.indexOf("postMessage({ type: 'SW_SELF_DESTROY' })") >= 0);
+  });
+
+  await scenario('SW兜底壳渲染为可见页面', async s => {
+    /* 直接把 sw.js 里的 FALLBACK_HTML 交给浏览器渲染，验证它不是白屏、按钮可见。 */
+    const swSrc = readFileSync(join(process.cwd(), 'sw.js'), 'utf8');
+    const sandbox = { self: { addEventListener() {}, location: { origin: 'x' } }, caches: {}, Promise, setTimeout, clearTimeout, URL, Response: function () {}, console };
+    vm.createContext(sandbox);
+    vm.runInContext(swSrc, sandbox);
+    const html = sandbox.FALLBACK_HTML;
+    check('能从 sw.js 提取内联兜底壳', typeof html === 'string' && html.indexOf('<!doctype html>') >= 0);
+    if (typeof html !== 'string') return;
+    /* 用临时文件渲染兜底壳（data URL 下 reload 会被浏览器拒绝，故落地为文件） */
+    const tmp = join(process.cwd(), '__fallback_probe.html');
+    writeFileSync(tmp, html, 'utf8');
+    await navigate(s, 'file:///' + tmp.replace(/\\/g, '/'));
+    await sleep(120);
+    const view = await evaluate(s, `(() => {
+      var h1=document.querySelector('h1');var btn=document.getElementById('retry');
+      var bg=getComputedStyle(document.body).backgroundColor;
+      return {title:h1?h1.textContent:'',btn:btn?btn.textContent:'',bg:bg,len:document.body.innerHTML.length};
+    })()`);
+    check('兜底壳渲染出可见标题', view.title === '错题小台阶' || view.title.indexOf('错题') >= 0, JSON.stringify(view));
+    check('兜底壳渲染出可点击按钮', view.btn && view.btn.indexOf('立即进入') >= 0, view.btn);
+    check('兜底壳非白屏（有主题背景与内容）', view.bg !== 'rgba(0, 0, 0, 0)' && view.len > 300, JSON.stringify(view));
+    try { rmSync(tmp, { force: true }); } catch (e) {}
   });
 
   const failed = results.filter(r => !r.ok);

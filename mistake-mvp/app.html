@@ -1,0 +1,563 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<script>
+/* 冷启动自愈：注销历史遗留 SW，清空可能已损坏的缓存，根治 iOS 冻结 SW 导致的白屏。*/
+(function () {
+  try {
+    if (!('serviceWorker' in navigator)) return;
+    if (navigator.serviceWorker.controller) {
+      try { navigator.serviceWorker.controller.postMessage({ type: 'SW_SELF_DESTROY' }); } catch (e) {}
+    }
+    navigator.serviceWorker.getRegistrations().then(function (regs) {
+      regs.forEach(function (r) { try { r.unregister(); } catch (e) {} });
+    }).catch(function () {});
+    if (window.caches && caches.keys) {
+      caches.keys().then(function (keys) {
+        keys.forEach(function (k) { try { caches.delete(k); } catch (e) {} });
+      }).catch(function () {});
+    }
+  } catch (e) {}
+})();
+</script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<meta name="theme-color" content="#0F6E56">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="错题小台阶">
+<title>错题小台阶 · 英语 Unit 1</title>
+<style>
+:root {
+  --bg: #FAFAF7;
+  --surface: #FFFFFF;
+  --surface-2: #F1EFE8;
+  --line: #D9D7CE;
+  --text: #2C2C2A;
+  --muted: #5F5E5A;
+  --teal: #0F6E56;
+  --teal-soft: #E1F5EE;
+  --blue: #185FA5;
+  --blue-soft: #E6F1FB;
+  --amber: #BA7517;
+  --amber-soft: #FAEEDA;
+  --radius: 12px;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", system-ui, sans-serif;
+  font-size: 15px;
+  line-height: 1.7;
+}
+
+.app { max-width: 940px; margin: 0 auto; padding: 24px 20px 40px; }
+
+.topbar {
+  display: grid; grid-template-columns: 1fr auto; align-items: center;
+  gap: 14px 18px; padding-bottom: 16px; margin-bottom: 22px;
+  border-bottom: 1px solid var(--line);
+}
+.brand { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.mark {
+  width: 34px; height: 34px; border-radius: 10px; background: var(--teal-soft);
+  border: 1px solid var(--teal); position: relative; flex: none;
+}
+.mark::before, .mark::after {
+  content: ""; position: absolute; left: 8px; right: 8px; height: 4px;
+  border-radius: 2px; background: var(--teal);
+}
+.mark::before { bottom: 12px; }
+.mark::after { bottom: 20px; width: 12px; }
+.brand h1 { margin: 0; font-size: 17px; font-weight: 500; }
+.brand p { margin: 0; font-size: 12px; color: var(--muted); }
+.nav { grid-column: 1 / -1; display: flex; gap: 6px; flex-wrap: wrap; }
+.nav-btn {
+  border: 1px solid transparent; background: transparent; color: var(--muted);
+  padding: 8px 14px; border-radius: 999px; font-size: 14px; cursor: pointer;
+  font-family: inherit;
+  transition: background .15s, color .15s, border-color .15s, transform .08s;
+}
+.nav-btn:hover { background: var(--surface-2); color: var(--text); }
+.nav-btn:active { transform: translateY(1px); }
+.nav-btn.active { background: var(--teal-soft); color: var(--teal); border-color: var(--teal); }
+.badge {
+  justify-self: end;
+  font-size: 12px; color: var(--muted); background: var(--surface-2);
+  padding: 4px 10px; border-radius: 999px; white-space: nowrap;
+}
+
+h2 { font-size: 19px; font-weight: 500; margin: 0 0 6px; }
+h3 { font-size: 15px; font-weight: 500; margin: 0 0 10px; }
+p { margin: 0 0 12px; }
+.muted { color: var(--muted); }
+.small { font-size: 13px; }
+.tiny { font-size: 12px; }
+
+.card {
+  background: var(--surface); border: 1px solid var(--line);
+  border-radius: var(--radius); padding: 22px; margin-bottom: 18px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, .03);
+}
+.card.tint { background: var(--blue-soft); border-color: #B5D4F4; }
+.card.soft { background: var(--surface-2); }
+
+.btn {
+  font-family: inherit; font-size: 15px; cursor: pointer; line-height: 1.4;
+  border: 1px solid var(--line); background: var(--surface); color: var(--text);
+  padding: 10px 18px; border-radius: 10px; min-height: 42px;
+  transition: background .15s, border-color .15s, color .15s, transform .08s;
+}
+.btn:hover { border-color: var(--muted); background: var(--surface-2); }
+.btn:active { transform: translateY(1px); }
+.btn:focus-visible, .nav-btn:focus-visible, .file-btn:focus-visible, .choice:focus-visible {
+  outline: 3px solid var(--blue); outline-offset: 2px;
+}
+.btn-primary { background: var(--teal); color: #fff; border-color: var(--teal); font-size: 16px; padding: 12px 24px; min-height: 46px; }
+.btn-primary:hover { background: #085041; border-color: #085041; }
+.btn-quiet { background: transparent; border-color: transparent; color: var(--blue); padding: 8px 10px; min-height: 36px; }
+.btn-quiet:hover { background: var(--blue-soft); border-color: transparent; }
+.btn-danger { color: var(--amber); }
+.btn-danger:hover { background: var(--amber-soft); border-color: var(--amber); }
+.btn:disabled, .btn-primary:disabled { opacity: .45; cursor: not-allowed; transform: none; }
+.btn:disabled:hover, .btn-primary:disabled:hover { background: var(--surface); border-color: var(--line); }
+.btn-primary:disabled:hover { background: var(--teal); border-color: var(--teal); }
+.btn-row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-top: 14px; }
+
+.grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; }
+.grid-4 { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; }
+
+.skill-row {
+  display: flex; align-items: center; gap: 14px; padding: 14px 0;
+  border-bottom: 1px solid var(--line);
+}
+.skill-row:last-child { border-bottom: 0; }
+.skill-name { flex: 1 1 auto; min-width: 0; }
+.skill-name b { font-weight: 500; display: block; }
+.skill-name span { font-size: 12px; color: var(--muted); }
+.track { height: 8px; border-radius: 99px; background: var(--surface-2); overflow: hidden; margin-top: 7px; }
+.fill { height: 100%; background: var(--teal); border-radius: 99px; }
+.fill.blue { background: var(--blue); }
+.fill.amber { background: var(--amber); }
+
+.pill {
+  display: inline-block; font-size: 12px; padding: 2px 9px; border-radius: 999px;
+  background: var(--amber-soft); color: #854F0B; border: 1px solid #FAC775;
+  white-space: nowrap;
+}
+.pill.ok { background: var(--teal-soft); color: var(--teal); border-color: #9FE1CB; }
+.pill.info { background: var(--blue-soft); color: var(--blue); border-color: #B5D4F4; }
+
+/* 练习：单题聚焦 */
+.session-head {
+  display: flex; align-items: center; gap: 10px 12px; flex-wrap: wrap; margin-bottom: 16px;
+  padding-bottom: 14px; border-bottom: 1px solid var(--line);
+}
+.session-head .step { font-size: 13px; color: var(--muted); }
+.session-head .track { flex: 1 1 100%; order: 9; margin-top: 2px; }
+.session-head .sheet-btn { order: 10; margin-left: auto; }
+.question { text-align: center; padding: 8px 0 4px; }
+.visual { display: flex; flex-direction: column; align-items: center; gap: 2px; margin: 0 auto 10px; }
+.visual svg { display: block; }
+.visual .cap { font-size: 12px; color: var(--muted); }
+.prompt { font-size: 24px; line-height: 1.55; margin: 0 auto 22px; max-width: 660px; }
+.prompt .en { font-family: Georgia, "Times New Roman", serif; }
+
+.choices { display: grid; gap: 10px; max-width: 520px; margin: 0 auto; }
+.choice {
+  font-family: Georgia, "Times New Roman", serif; font-size: 20px; text-align: left;
+  padding: 12px 18px; border-radius: 10px; border: 1px solid var(--line);
+  background: var(--surface); color: var(--text); cursor: pointer;
+  transition: background .15s, border-color .15s, transform .08s;
+}
+.choice:hover { border-color: var(--blue); background: var(--blue-soft); }
+.choice:active { transform: translateY(1px); }
+.choice.selected { border-color: var(--teal); background: var(--teal-soft); }
+
+.lined {
+  max-width: 520px; margin: 0 auto; padding: 8px 14px 10px;
+  background: repeating-linear-gradient(to bottom, transparent 0, transparent 33px, #D3D1C7 33px, #D3D1C7 34px, transparent 34px, transparent 67px, #B5D4F4 67px, #B5D4F4 68px);
+  border: 1px solid var(--line); border-radius: 10px;
+}
+.lined input {
+  width: 100%; border: 0; outline: 0; background: transparent;
+  font-family: Georgia, "Times New Roman", serif; font-size: 26px;
+  line-height: 34px; height: 36px; color: var(--text); letter-spacing: 1px;
+}
+.lined input::placeholder { color: #B4B2A9; font-size: 18px; }
+
+.hints { margin-top: 20px; text-align: center; }
+.hint-item {
+  display: flex; gap: 10px; padding: 9px 12px; margin-top: 8px; text-align: left;
+  background: var(--surface-2); border-radius: 9px; font-size: 14px;
+}
+.hint-item .num { color: var(--blue); font-weight: 500; flex: none; }
+.hint-item:last-child { background: var(--blue-soft); }
+
+.feedback {
+  margin-top: 18px; padding: 16px 18px; border-radius: 10px;
+  background: var(--teal-soft); border: 1px solid #9FE1CB; font-size: 16px;
+}
+.feedback.retry { background: var(--amber-soft); border-color: #FAC775; }
+.feedback .lead { font-weight: 500; display: block; margin-bottom: 4px; }
+.submit-row { display: flex; justify-content: center; gap: 10px; margin-top: 20px; }
+.form-msg { min-height: 20px; font-size: 13px; color: var(--amber); margin: 8px 0 0; }
+.form-msg.warn {
+  display: block; padding: 10px 12px; margin-top: 10px;
+  font-size: 14px; font-weight: 600; color: #8A4B00;
+  background: #FFF4E5; border: 1px solid #E8A33D; border-radius: 8px;
+}
+
+/* 出题单元范围开关 */
+.range-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.range-head h3 { margin: 0; }
+.switch {
+  display: inline-flex; align-items: center; gap: 8px; min-height: 38px;
+  padding: 5px 12px 5px 6px; border-radius: 20px; border: 1px solid var(--line);
+  background: var(--surface-2); color: var(--muted); font-size: 14px; cursor: pointer;
+}
+.switch .knob {
+  width: 26px; height: 26px; border-radius: 50%; background: #fff;
+  border: 1px solid var(--line); box-shadow: 0 1px 3px rgba(0,0,0,.12);
+}
+.switch.on { background: var(--teal-soft); border-color: var(--teal); color: var(--teal); }
+.switch.on .knob { background: var(--teal); border-color: var(--teal); box-shadow: none; }
+.unit-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.unit-chip {
+  padding: 8px 12px; min-height: 38px; border-radius: 18px;
+  border: 1px solid var(--line); background: var(--surface); color: var(--muted);
+  font-size: 14px; cursor: pointer;
+}
+.unit-chip.on { background: var(--teal-soft); border-color: var(--teal); color: var(--teal); font-weight: 600; }
+
+/* 表单与列表 */
+label { display: block; font-size: 13px; color: var(--muted); margin: 0 0 4px; }
+.field { margin-bottom: 12px; }
+input[type="text"], select, textarea {
+  width: 100%; font-family: inherit; font-size: 15px; color: var(--text);
+  padding: 9px 11px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface);
+}
+textarea { resize: vertical; min-height: 56px; }
+input[type="file"] { font-size: 13px; }
+.mistake-item {
+  display: flex; gap: 12px; align-items: flex-start; padding: 12px 0;
+  border-bottom: 1px solid var(--line);
+}
+.mistake-item:last-child { border-bottom: 0; }
+.mistake-item .body { flex: 1; min-width: 0; }
+.mistake-item .body b { font-weight: 500; }
+.mistake-item .body .line { font-size: 13px; color: var(--muted); }
+.mistake-item img { width: 64px; height: 64px; object-fit: cover; border-radius: 8px; border: 1px solid var(--line); }
+
+.metric {
+  background: var(--surface); border: 1px solid var(--line);
+  border-radius: var(--radius); padding: 16px;
+}
+.metric .label { font-size: 13px; color: var(--muted); }
+.metric .value { font-size: 26px; font-weight: 500; margin: 4px 0 2px; }
+.metric .note { font-size: 12px; color: var(--muted); }
+.bar-row { display: flex; align-items: center; gap: 10px; margin: 8px 0; font-size: 13px; }
+.bar-row .name { width: 150px; flex: none; }
+.bar-row .track { flex: 1; margin: 0; }
+.bar-row .num { width: 42px; text-align: right; color: var(--muted); }
+
+.advice {
+  background: var(--teal-soft); border: 1px solid #9FE1CB;
+  border-radius: var(--radius); padding: 18px 20px; font-size: 16px;
+}
+.foot {
+  display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+  margin-top: 24px; padding-top: 16px; border-top: 1px solid var(--line);
+  font-size: 12px; color: var(--muted);
+}
+
+/* ---------- 拍照切题与核对页 ---------- */
+.ocr-note {
+  background: var(--blue-soft); border: 1px solid var(--blue); color: var(--text);
+  border-radius: var(--radius); padding: 10px 14px; font-size: 13px; margin-bottom: 14px;
+}
+.ocr-prev { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 12px; }
+.ocr-thumb {
+  width: 92px; border: 1px solid var(--line); border-radius: 8px; overflow: hidden;
+  background: var(--surface-2); text-align: center; font-size: 11px; color: var(--muted);
+}
+.ocr-thumb img { width: 100%; height: 110px; object-fit: cover; display: block; }
+.ocr-thumb span { display: block; padding: 2px 0; }
+.ocr-row {
+  display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px;
+  border: 1px solid var(--line); border-radius: 9px; margin-top: 8px;
+  background: var(--surface); cursor: pointer;
+}
+.ocr-row-warn { background: var(--amber-soft); border-color: var(--amber); }
+.ocr-pick { margin-top: 5px; width: 16px; height: 16px; flex: none; accent-color: var(--teal); }
+.ocr-body { flex: 1; min-width: 0; font-size: 14px; }
+.ocr-body b { font-weight: 500; }
+.ocr-body .line { font-size: 13px; color: var(--muted); margin-top: 2px; }
+.ocr-warn { color: var(--amber); font-weight: 500; }
+#ocrStatus { min-height: 20px; }
+#ocrStatus .ok { color: var(--teal); }
+#ocrStatus .ocr-warn { color: var(--amber); }
+
+/* ---------- 数据备份 ---------- */
+.file-btn {
+  display: inline-block; font-size: 15px; cursor: pointer; line-height: 1.4;
+  border: 1px solid var(--line); background: var(--surface); color: var(--text);
+  padding: 10px 18px; border-radius: 10px; min-height: 42px;
+  transition: background .15s, border-color .15s, transform .08s;
+}
+.file-btn:hover { border-color: var(--muted); background: var(--surface-2); }
+.file-btn:active { transform: translateY(1px); }
+.file-btn input { display: none; }
+
+/* ---------- 四线三格练习纸 ---------- */
+#sheet { display: none; }
+body.sheetmode #sheet { display: block; }
+body.sheetmode .app { display: none; }
+body.sheetmode { background: #E9EDF5; }
+body.sheetmode #sheet { max-width: 210mm; margin: 0 auto; padding: 14mm 16mm 20mm;
+  box-shadow: 0 4px 24px rgba(0,0,0,.14); min-height: 100vh; box-sizing: border-box;
+  background: #fff; font-family: Georgia, "Times New Roman", serif; }
+body.sheetmode .topbar { display: none; }
+#sheet .shead { text-align: center; margin-bottom: 9mm; }
+#sheet .shead h2 { font-family: inherit; font-size: 16pt; letter-spacing: 1px; margin: 0 0 2mm; }
+#sheet .shead .sd { font-size: 10pt; color: #555; }
+#sheet .grp { break-inside: avoid; margin-bottom: 5mm; }
+#sheet .ghint { font-size: 12pt; margin-bottom: 2mm; color: #222; font-family: "PingFang SC", "Microsoft YaHei", sans-serif; }
+#sheet .ghint .no { color: var(--blue); }
+#sheet .ghint .wd { color: var(--teal); }
+#sheet .ghint .gd { color: #777; font-size: 10.5pt; }
+#sheet .ghint .picon { display: inline-flex; align-items: center; justify-content: center;
+  width: 44px; height: 44px; margin-left: 5px; vertical-align: middle;
+  background: #fff; border: 1px solid #D7DBE1; border-radius: 8px; box-sizing: border-box; }
+#sheet .ghint .picon svg { width: 40px; height: 40px; }
+#sheet .ghint .kindtag { font-size: 9pt; color: var(--teal); background: var(--teal-soft);
+  border: 1px solid var(--teal); border-radius: 999px; padding: 1px 8px; vertical-align: middle; }
+#sheet .ex { margin: 1mm 0 1.5mm; }
+#sheet .ex .exq { font-size: 11pt; margin-bottom: 1mm; line-height: 1.7; }
+#sheet .ex .exno { color: var(--blue); font-weight: 600; }
+#sheet .ex .exframe { letter-spacing: 1px; }
+#sheet .ex .exblank { display: inline-block; min-width: 5ch; border-bottom: 1.5px solid #555; }
+#sheet .ex .exblank-word { min-width: 12ch; }
+#sheet .ex .exhint { color: #888; font-size: 9.5pt; margin-left: 6px; }
+#sheet .ex .picon { width: 30px; height: 30px; }
+#sheet .ex .picon svg { width: 26px; height: 26px; }
+/* 四线三格（按标准样张）：红色线条，第一/第四条实线、第二/第三条点状虚线，三格等高 */
+.lines4 { width: 100%; }
+.fourline {
+  --flh: 13mm;
+  --xh: calc(var(--flh) / 3);
+  height: var(--flh); position: relative; margin-bottom: 2mm;
+  background-image:
+    linear-gradient(#E28D9A, #E28D9A),
+    repeating-linear-gradient(to right, #E28D9A 0 3px, transparent 3px 8px),
+    repeating-linear-gradient(to right, #E28D9A 0 3px, transparent 3px 8px),
+    linear-gradient(#E28D9A, #E28D9A);
+  background-size: 100% 1.5px, 100% 1.5px, 100% 1.5px, 100% 1.5px;
+  background-position: 0 0, 0 calc(var(--xh) - 0.75px),
+    0 calc(var(--xh) * 2 - 0.75px), 0 100%;
+  background-repeat: no-repeat, repeat-x, repeat-x, no-repeat;
+}
+.sheetbar { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+  max-width: 210mm; margin: 0 auto 12px; padding: 10px 14px; background: #fff; border: 1px solid var(--line);
+  border-radius: 12px; font-size: 13px; box-sizing: border-box; }
+.sheetbar .sb-title { font-weight: 500; }
+.sheetbar .sb-tip { color: var(--muted); font-size: 12px; }
+.sheetbar .sb-acts { display: flex; gap: 8px; flex-wrap: wrap; }
+.sheetmodal { display: none; position: fixed; inset: 0; background: rgba(0,0,0,.45); z-index: 9999;
+  align-items: center; justify-content: center; padding: 20px; }
+.sheetmodal.show { display: flex; }
+.sheetmodal .sm-box { background: #fff; border-radius: 14px; padding: 20px; max-width: 420px; width: 100%; }
+.sheetmodal .sm-title { font-size: 15px; margin-bottom: 12px; }
+.sheetmodal textarea { width: 100%; }
+#sheettoast { position: fixed; left: 50%; bottom: 40px; transform: translateX(-50%);
+  background: #2C2C2A; color: #fff; padding: 10px 18px; border-radius: 22px; font-size: 13px;
+  z-index: 10000; opacity: 0; pointer-events: none; transition: opacity .2s; }
+#sheettoast.show { opacity: 1; }
+@media print {
+  @page { size: A4 portrait; margin: 0; }
+  body, body.sheetmode { background: #fff !important; padding: 0; }
+  body.sheetmode #sheet { max-width: none; margin: 0; padding: 14mm 16mm; box-shadow: none; min-height: 0; }
+  .noprint { display: none !important; }
+}
+@media (max-width: 620px) {
+  body.sheetmode #sheet { padding: 8mm 5mm 14mm; }
+  .fourline { --flh: 11mm; }
+  .prompt { font-size: 20px; }
+  .app { padding: 18px 14px 32px; }
+  .topbar { gap: 10px; }
+  .brand p { display: none; }
+  .nav { gap: 4px; }
+  .nav-btn { padding: 7px 10px; font-size: 13px; }
+  .card { padding: 16px; margin-bottom: 14px; }
+  .card h2 { font-size: 18px; }
+  .metric .value { font-size: 22px; }
+  .bar-row .name { width: 104px; }
+  .ocr-thumb { width: 76px; }
+  .ocr-thumb img { height: 92px; }
+  .sheetbar { padding: 10px; }
+  .sheetbar .sb-acts { width: 100%; }
+  .sheetbar .sb-acts .btn { flex: 1 1 auto; }
+}
+
+</style>
+<link rel="manifest" href="data:application/manifest+json;base64,eyJuYW1lIjogIumUmemimOWwj+WPsOmYtiDCtyDoi7Hor60gVW5pdCAxIiwgInNob3J0X25hbWUiOiAi6ZSZ6aKY5bCP5Y+w6Zi2IiwgImRlc2NyaXB0aW9uIjogIumUmeWboOmpseWKqOeahOiEmuaJi+aetue7g+S5oO+8muS4gOmimOS4gOWxj+OAgeS6lOe6p+aPkOekuuOAgemXtOmalOWkjeS5oOOAgiIsICJzdGFydF91cmwiOiAiLi9pbmRleC5odG1sP3NoYXJlY29kZT1HT0tBRUdNQUI0IiwgInNjb3BlIjogIi4vIiwgImRpc3BsYXkiOiAic3RhbmRhbG9uZSIsICJvcmllbnRhdGlvbiI6ICJwb3J0cmFpdCIsICJiYWNrZ3JvdW5kX2NvbG9yIjogIiNGQUZBRjciLCAidGhlbWVfY29sb3IiOiAiIzBGNkU1NiIsICJpY29ucyI6IFt7InNyYyI6ICJkYXRhOmltYWdlL3BuZztiYXNlNjQsaVZCT1J3MEtHZ29BQUFBTlNVaEVVZ0FBQU1BQUFBREFDQUlBQUFEZHZ2dFFBQUFGTGtsRVFWUjRuTzNkdjBwY1FSaUc4YU9rU2VWQ3F1bjJTbXhUcGxSU2lUY2dObDZFVGZBR0pKWEUwakp0cm1TN1ZPSUdCQzFUTElSbC8yVm0zcGs1Wjc3ditWVkJDQzZaeDIvbTdEa2JqMTdlWHdjZzEzSDIzd1FJQ0NvbUVDUUVCQWtCUVVKQWtCQVFKQVFFQ1FGQlFrQ1FFQkFrSDRheHpXOHV4MzRKZlZ2YzNvLzQzWS9hMzB5bEdFczl0UXVJYmt5VzFDSWcwakdjVWQyQVl0SlozajNXZXdFZXpLN09Sc3lvVmtDSDB5R2FVV0txa1ZHVmdQYlZRemVqbDFTOG9mSUI3YXlIZEthVFVkbUdTZ1pFT2c0ektoYlFkajFNbllsblZLU2hNcmN5cUdmNnRuK2VpN3k5VWlBZzZ2SGNrTHFGYmJ3Q3RxMGV0ek5sTDVNbUVQVjBhdVBuWEpsRHhSN25ZUGIwcGRSNjVRZkVIUzVMc2xjek15QTJMd09XSlRheW5JQ294NHlsM0pCNkJ1TG8wenR4QlpNRDR1aGoyenh4Q0VrVGlQRmpnN0tPYVFFeGZqeVlwd3loL0FuRStMRWtlelVUQW1MOCtER1BIa0taRTRqeFk4OHlhd2p4eVZSSVlnTmkvL0ptSHJlTDVVd2c5aStybHVtN0dGc1lKQVFFQ1FHaGZrRHI1eWtPUUxZdDE0NUJNZWRvSmhBa0JBUUpBVUZDUUpBUUVDUUVCQWtCUVVKQWtCQVFKQVFFQ1FGQlFrQ1FFQkFrQkFRSkFVRkNRSkFRRUNRRUJBa0JRVUpBNlB4M3BpYjkzaXRNN2FNTlRDQklDQWhXdHJEcGpHWEVZd0pCUWtDUUVCQWtCQVFKQVVGQ1FKQVFFQ1FFQkFrQlFVSkFrQkFRSkFRRUNRRkJRa0FqQ3hjUFE4OElhUHg2UXM4TkVkQm93bG8zL1RaRVFPTUlXOFYwMnRDRW5rajg4ZXZuNE1QMS9mUDJGNzlkZm9yL0Z6Zy8vVHhNQXhOb0t2VU1mU0tncHE1dDFUT3RMV3c2WTdtU3NPdVU4L3Y3MTZGblRLQkdnc1Y2Q0tpUllMUWVBbW9oMksySGdLb0xwdXNob0xxQzlYb0lxS0xnb0I0Q3FpWDRxSWVBcWdodTZpR2c4b0tuZWdpb3NPQ3NIZ0lxS2Zpcmg0Q0tDUzdySWFBeWd0ZDZDS2lBNExnZUFsSUYzL1dZQ3FqOU04WEJmVDEyQW1yLytSanFzZk5RL2Zwem91SGlvY0VUb3ZwVDhXYWUzdXgrQW0ydjVjN1ZyZm9kaDg2ZmEzWWQwTTZWcTljUTlVeDNDOHNleStlbk8wNGsxL2ZQeGErR09QY1luRUFyTzFzcGU2YW1Ic3NCMVc2SWV1d0hWSzhoNnZFU1VJMkdxTWRYUUdVYm9oNlBBWlZxaUhyOEJxUTNSRDNlQTFJYW9wNTRsZ1BLYTRoNmtoZ1BLTFVoNmtsbFA2RDRocWduZzR1QVlocWluanhlQWpyY0VQVmtjeFJRMG5uSTFYUE5DbDhCUlpaQlBmSGNCZlRmUHFnbmljZUFEbFJDUFIwL2tUaTdPbXY2L1U2R2ozKytySC9oN2VScGR2VTA5R0I1OXpoTWc5TUp0UEoyOHJUenoraHlBbzJDYnV3RU5KMnhqSGl1dHpEb0NBZ1NBb0tFZ0NBaElFZ0lDQklDZ29TQUlDRWdTQWdJRWdLQ2hJQWdJU0JJQ0FnU0FvS0VnQ0FoSUVnSUNCSUNRdjJBRnJmM28zMzRCbTJ0cisvNnV1L0RCSUtFZ0NBaElEUVBpR09RVmJQMEEyNXNRREhuS1ZnU3VlSnNZWkJrQnNRdVpzOHM2dzJhaElEWXhmeFlSSjlZOHJjd2hwQWwyYXVaRmhCRHlJTkZ5Z1dUZElobUNObWdyR055UUF3aDJ4YUo3OWVvbC9FTW9kNkpLM2lzUjBwRC9kcFl1NHp0SlhNQzBaQUJNN2tlYVF2ak1HUko5bW9XdTVYQlJ0YVhVdXNsQmNSRzVubnpXamw2ZVg4Vlg4Mzg1bkxqSy95SHZSME5IdkVvVW1BTDIzNEZiR2RPNmlsMkJxSWhuL1dVMmNJTzdHVnNaMU93YzBNb2RSRmRNcUFWTW5LU1RxMkE5alhFTkdwcDN6RzArTHQzVlFJNjBOQUtsMm1WSEw1OHFmSGViNjJBWWpKYUlTWlJ6RFZ2dmRzR2RRT0t6d2lWMUw3ajFDS2dGVEpxck0zTnluWUIvVU5KVlRXK3lUMUNRQnZvU1RUdVl4SGpCNFN1OGNsVVNBZ0lFZ0tDaElBZ0lTQklDQWdTQW9LRWdDQWhJRWdJQ0lQaUx5VTJGUzAwRE9zRkFBQUFBRWxGVGtTdVFtQ0MiLCAic2l6ZXMiOiAiMTkyeDE5MiIsICJ0eXBlIjogImltYWdlL3BuZyIsICJwdXJwb3NlIjogImFueSJ9LCB7InNyYyI6ICJkYXRhOmltYWdlL3BuZztiYXNlNjQsaVZCT1J3MEtHZ29BQUFBTlNVaEVVZ0FBQWdBQUFBSUFDQUlBQUFCN0drT3RBQUFQQ0VsRVFWUjRuTzNkdjQ0Y1ZSckc0V2JrWkNOS2NrVEdsWkFTYm1oRWhId0RGZ2tYUVdMNUJpd2loRU5DVXE2a01pSkVyNFFFNFFyTkNyeTJwNmU2NjgvNXpubWZKMTJ2WGR0ZXZiOCtWZDNqajM3NzgvY1RBSG51V2w4QUFHMElBRUFvQVFBSUpRQUFvUVFBSUpRQUFJUVNBSUJRQWdBUVNnQUFRZ2tBUUNnQkFBZ2xBQUNoQkFBZ2xBQUFoQklBZ0ZBQ0FCQktBQUJDQ1FCQUtBRUFDQ1VBQUtFRUFDQ1VBQUNFRWdDQVVBSUFFRW9BQUVJSkFFQW9BUUFJSlFBQW9RUUFJSlFBQUlRU0FJQlFUMXBmUUlSUHYzbmUraEtnUC9PM3IxdGZ3dUErK3UzUDMxdGZ3MUJzUGV4S0ZUWWtBR3RaZkdoSUQ5WVFnRnNZZlNoSURLNGxBRXNaZmVpSUdDd2hBSSt3KzlBMUpiaEFBQjVrK21FWU12QkJBdkF1dXc4RFU0SzNDY0EvVEQrRWtJRjdBdkFYMHcrQjV2Z3ZtcVVINEpqcFA3OTZjOENmQW9PWlhqdzc0RStaZ3pPUUc0Q2RwdC9XUTQ5Vm1DTXprQmlBemFmZjZNTVlNWmpETXBBVmdBMm4zK2pEcURHWVl6SVFGSUJOMXQvdVEwSUo1b3dHUkFSZy9mVGJmUWdzd1R4NkJzWVB3TXIxTi8yUW5JRjU2QWFNSElBMTAyLzNZVEJyU2pBUG1vRmhBM0R6K3B0K0dOak5HWmhIYk1DWUFiaHQvVTAvaExndEEvTndEUmd0QUtZZldHaUt6OEJRQWJoaC9iM3JoM0RUOVJrWTVpaHdkeHFGOVFkdWNMNytSM1VOOCtNakJ6a0JYUHYzNFkwL3NQSW9NTUE1b1BzQW1INWdRMU5TQnZxK0JXVDlnVzJkcjd3ajFQWHRvSTREWVAyQlBaeGpHdERyTGFDclhuRjMvSUc5YndmTkhkNEw2dklFWVAyQkE1eXZPUXIwZUE3b0x3RFdIempNZWVnR2RIWUxhUG5yNjdZUDBPUjIwTnpQdmFDZVRnRFdIMmhsK1h2S2pzNEIzUVRBK2dOdG5ZZHJRRGNCV01pZEg4RENEQldBaFRtMS9zRGV6c3ZPQVYwY0Fqb0lnUFVIU2ptUDBvRHFBYkQrUUVIbklScFFPZ0RXSHlqcjNIOERTZ2RnQ2ZmOUFmc3pXZ0NXWk5QNkEyMmRGNXdEeWg0Q2lnYkErZ085T0hmYmdJb0JxUGxLQVF5MmJCVURzSVNiUDBBZDUrdi9ZZUVLeWdYQXpSK2dSK2NPYndUVkNvRDFCL3AxN3EwQnRRSUFRR0lBdlAwSGVuZnU2aEJRSlFEV0h4akR1WjhHVkFuQXFBL1pnVURuVHZhcVJBQ0t4QkFnYXZkS0JHQ1luQUowdEZydEExQWhnd0NCNjljK0FHT0VGS0M3N2JvckhzRDZyeURBelF2VzloRFF3UWtBZ05FQzRPMC9NTHh6NFVPQUV3QkFxR1lCOFBZZkNIR3VlZ2h3QWdBSTFTWUEzdjREVWM0bER3Rk9BQUNoS2diQVovK0I4WnpyZmF2cEx2RGJ6d0FGSGIrTkZVOEFBQXdZQUk5L2dWam5ZbytDblFBQVF0VUtRTUdISkFDanJ0eWhBZkQ0RjZET1R0WTZBUUNRR0lCU0p5T0E0YmV1VUFBQUdETUFIZ0FBbEZyTEtpZUFPbWNpZ0pERnF4SUFBQTRtQUFDaERncUFCd0FBMVRhenhBbWd5TzB3Z0tqZEt4RUFBSTRuQUFDaEJBQWcxRjN6cHhrVmJvUUJITy95K2gzd0hOZ0pBQ0NVQUFDRUVnQ0FVQUlBRUVvQUFFSUpBRUNvM1FQZ002QUFOVDhKNmdRQUVFb0FBRUlKQUVBb0FRQUlKUUFBb1FRQUlKUUFBSVFTQUlCUUFnQVFTZ0FBUWdrQVFDZ0JBQWdsQUFDaEJBQWdsQUFBaEJJQWdGQUNBQkJLQUFCQ0NRQkFLQUVBQ0NVQUFLRUVBQ0NVQUFDRUVnQ0FVQUlBRUVvQUFFSUpBRUFvQVFBSUpRQUFvUVFBSUpRQUFJUVNBSUJRQWdBUVNnQUFRZ2tBUUNnQkFBZ2xBQUNoQkFBZ2xBQUFoQklBZ0ZBQ0FCQktBQUJDQ1FCQUtBRUFDQ1VBQUtFRUFDQ1VBQUNFRWdDQVVBSUFFRW9BQUVJOWFYMEJXYVlYejFwZkFwUjJmdldtOVNVRWNRSUFDQ1VBQUtFRUFDQ1VBQUNFRWdDQVVBSUFFRW9BQUVJSkFFQW9Yd1E3bEMrNUFIVTRBUUNFRWdDQVVBSUFFRW9BQUVJSkFFQW9BUUFJSlFBQW9RUUFJSlFBQUlRU0FJQlFBZ0FRU2dBQVFna0FRQ2dCQUFnbEFBQ2hCQUFnbEFBQWhCSUFnRkFDQUJCS0FBQkNDUUJBS0FFQUNDVUFBS0VFQUNDVUFBQ0VFZ0NBVUFJQUVFb0FBRUlKQUVBb0FRQUlKUUFBb1FRQUlKUUFBSVFTQUlCUUFnRFJQdm5xKzlhWFFETUNBT25ycndHeEJBQkN2YjM3R3BCSkFDRFIrNHV2QVlFRUFPSTh0UFVha0VZQUlNdmxsZGVBS0FJQVFaYnN1d2JrRUFCSXNYelpOU0NFQUVDRWF6ZGRBeElJQUl6dnRqWFhnT0VKQUF4dXpZNXJ3TmdFQUVhMmZzRTFZR0JQV2w5QWxoOSsvcW4xSlJEazY5ZS9idkw3ZlBMVjl5K2ZQejBkNG92UFBqL21EOElKQUlhMTFmcWZUcWZEMXArRHVRVUVBN0wrTENFQU1CcnJ6MElDQUVPeC9pd25BREFPNjg5VkJBQUdZZjI1bGdEQUNLdy9OeEFBNko3MTV6YStDSFlvWDNKaGN4dCtVL2VYNzc3YzZyZWlDMDRBMERIcnp4b0NBTDJ5L3F3a0FOQWw2ODk2QWdEOXNmNXNRZ0NnTTlhZnJRZ0E5TVQ2c3lFQmdHNVlmN1lsQU5BSDY4L21CQUE2WVAzWmd3QkFkZGFmblFnQWxHYjkyWThBUUYzV24xMEpBQlJsL2RtYkFFQkYxcDhEQ0FDVVkvMDVoZ0JBTGRhZnd3Z0FGR0w5T1pJQVFCWFduNE1KQUpSZy9UbWVBRUI3MXA4bUJBQWFzLzYwSWdEUWt2V25JUUdBWnF3L2JRa0F0R0g5YVU0QW9BSHJUd1VDQUVlei9oUWhBSEFvNjA4ZEFnREhzZjZVSWdCd0VPdFBOUUlBUjdEK0ZDUUFzRHZyVDAwQ0FQdXkvcFFsQUxBajYwOWxBZ0I3c2Y0VUp3Q3dDK3RQZlFJQTI3UCtkRUVBWUdQV24xNDhhWDBCTUk0TnAvOTBPdjN5M1pjYi9tN3dQaWNBMkliMXB6c0N3RUdMTmpiclQ0OEVnRXVMcGdGTFdIODZKUUE4c21nYWNKbjFwMThDd09PTHBnRVBzZjUwVFFCWXRHZ2FzUGRyNGpNL0hFOEFXTHBvR3JEZnEySDlhVUlBdUdMUk5HQ1AxOEg2MDRvdmdoM3FoNTkvT3BYMDlldGZGLzdLVDc3Ni91WHpwNmRneTErckpWNCtmMXIyL3hWTmZQSFo1NjB2SVlnVEFGY3YycllMR0w3K0cvNXVjQzBCU0hmYm9tVTJ3UG96R0FHSXRtYlIwaHF3NGYvZWw4K2ZldTlQQlFLUWEvMmk1VFJnMi9YZjZyZUNsUVFnMUZhTGx0QUE2OCtvQkNEVWh1OUR4MjZBOVdkZ0FwQkxBeDVsL1JtYkFFVFRnQXVzUDhQelJiRDBMN2w4OGRsbTMydjkrdld2dzN5cDFUL3JTQUluQUxiOFVRUmovS3dJNjA4SUFlQXZHdkEzNjA4T0FlQi9OTUQ2azBZQStFZDRBN3ozSjQwQThIOWlHMkQ5Q1NRQXZDdXdBZGFmVEFKQWVnT3NQN0VFZ09nR1dIK1NDUUM1RGJEK2hCTUFRaHRnL1VFQVNHeUE5UWNuQUJJYllQM2huaE1BV1Eydy92QTNBU0NvQWRZZjNpWUFwRFRBK3NNN0JJQ0lCbGgvZUo4QU1INERyRDk4a0FBd2VBT3NQenhFQUJpNUFkWWZMaEFBaG0yQTlZZkxCSUF4RzJEOTRWRUN3SUFOc1A2d2hBQXdXZ09zUHl3a0FBelZBT3NQeXdrQTR6VEErc05WQklCQkdtRDk0Vm9Dd0FnTnNQNXdBd0dnK3daWWY3aU5BTkIzQTZ3LzNFd0E2TGdCMWgvV0VBQjZiWUQxaDVVRWdDNGJZUDFoUFFHZ3Z3WllmOWlFQUJEeEhiRzlyd3A2SkFBY3BOcmFWcnNlT0o0QWtMaTVkYTRFR2hJQTRwYTN3alZBQlFKQTF2NWFmL2liQUJDMHd0WWYzaVlBbkVLMjJQckRPd1NBWm81Y1pPc1A3eE1BV2pwbWw2MC9mSkFBME5qZTYyejk0U0VDUUh2N2JiVDFod3NFZ0JMMldHcnJENWNKQUZWc3U5ZldIeDRsQUJTeTFXcGJmMWppeWFKZnhVYW1GOCs4bG8vNCtQU3YvL3g3emF2MHg4Yy9UaTkrOURwMzZ2enFUZXRMQ09JRVFEbC9mUHhqay84dXBCRUFLcnB0eDYwL1hFVUFLT3JhTmJmK2NDMEJvSzdsbTI3OTRRWWVBbFBhL2JJLzlGalk3c01hVGdCMDRJTkRiLzFoSlNjQSttRHVZWE5PQUFDaG5BQU81VXN1UUIxT0FBQ2hCQUFnbEFBQWhCSUFnRkFDQUJCS0FBQkNDUUJBS0FFQUNDVUFBS0VFQUNDVUFBQ0VFZ0NBVUFJQUVFb0FBRUlKQUVBb0FRQUlKUUFBb1FRQUlKUUFBSVFTQUlCUUFnQVFTZ0FBUWdrQVFDZ0JBQWdsQUFDaEJBQWdsQUFBaEJJQWdGQUNBQkJLQUFCQ0NRQkFLQUVBQ0NVQUFLRUVBQ0NVQUFDRUVnQ0FVQUlBRUVvQUFFSUpBRUFvQVFBSUpRQUFvUVFBSUpRQUFJUVNBSUJRQWdBUWF2Y0F6TisrdnZDZlRpK2U3WDBCQUdWTkZ6Znc4bjZ1NXdRQUVFb0FBRUlKQUVBb0FRQUlKUUFBb1FRQUlOUVJBZkJKVUlCcW53RjFBZ0RJNVJZUVFDZ0JBQWhWSWdCK0lBU1FaaXJ3ZzNBT0NzQUJUek1BaGpFZnNwa2xUZ0FBSEU4QUFFSlZDVUNGMjJFQVVZdDNYQUE4QmdBb3RaWlZUZ0FBSEt4UUFJcWNpUUJDdHE1UUFBQVlOZ0FlQXdEVTJjbGFKNEE2SnlPQTRWZXVWZ0FBR0RZQWo1NXVTdVVSWUVPUDd0dkI5OG1kQUFCQ05RaUFSOEVBRmJheDRnbkFYU0JnUEZPOSs5c1ZBd0RBc0FId0tCaUlNaFY3L0h2UENRQWdWTE1BT0FRQUlhYVNiLytkQUFCeXRid0Y1QkFBREcrcSt2YmZDUUFnVitPSHdBNEJ3TUNtd20vLzJ3ZWcwMjlQQUF5d1hlMEQ0Q2REQUpubXBtLy9Td1JnakpBQ2RMZGFKUUxRUElNQWdidFhJZ0RENUJUZzFNOWUzWFVVdzE1ZVV5RFp0R0NwS3J6OUx4UUFEUUFHTVBXei9yVUNBRUJ1QU53SUF2bzFkZlgydjF3QU5BRG8xTlRiK2xjTXdFSWVDQU4xVEgxK1JLVmlBS3BGRW1ESVphc1lBRGVDZ0k1TUhkNzhLUjBBRFFDNk1IVzcvcVVETVBhdE4yQUFVK2Y3VXpvQUM3UForOThCMEtOcDJmS1VmZnRmUFFBYUFOUTA5Yi8rSFFSQUE0QnFwaUhXdjQ4QWFBQlF4elRLK25jVGdPVThEd0FzekdnQldKNVREUUQyTUMzK3ZFa1hiLzk3Q29BR0FBMU53NjMvNlhUNjZMYy9mejkxNWROdm5pLy94ZWRYYi9hOEZtQjgwelVmTk85by9UczdBZHp3K3JvZEJLd3hqYnYrWFFaQUE0QmpURU92ZjVlM2dHNjdGK1IyRUxEZnpZTzV3L1h2OVFSdzJ5dnVkaEN3eDFiTWZhNS8zd0hRQUdCelU4ejY5MzBMNkcxdUJ3RXJUVW5UUDFRQWJtaUFwd0xBemZlSEIxai83bThCcmZ6NzhGUUFtRkxYZjZnVHdNM25BRWNCeURUZDlFK0pETFArQXdiZ25nd0FGNWora1FOd2N3T2NCbUJzTjkvNG5RZDY0ejkrQU5ZMFFBWmdQR3VlK2MwanJ2L2dBVmlmQVNXQTNxMzhyTWM4NlBTbkJHQjlBMlFBZXJUK1kzN3owT3VmRW9DdE1xQUVVTjhtSCsrZVI1Lyt1QUJzMVlCNy9xVUJLR1hEci9YTUdlc2ZGNEROTTNCUERLQ0p6Yi9MT2NkTWYyNEFkc3JBUFRHQVhlMzBCZjQ1YlByVEE3QnJCdDZoQ25DRFkzNVl5eHc1L2ZmU0EzQmtCb0JTNXVEcHZ5Y0EvNUFCQ0dINjd3bkF1MlFBQm1iNjN5WUFEMUlDR0liZC95QUJlSVFNUU5kTS93VUNzSlFTUUVmcy9oSUNjQXN4Z0lLTS9yVUVZQzB4Z0lhTS9ob0NzREU5Z0YxWi9BMEp3QkZVQVc1ZzYvY21BQUNoN2xwZkFBQnRDQUJBS0FFQUNDVUFBS0VFQUNDVUFBQ0VFZ0NBVUFJQUVFb0FBRUlKQUVBb0FRQUlKUUFBb1FRQUlKUUFBSVFTQUlCUUFnQVFTZ0FBUWdrQVFDZ0JBQWdsQUFDaEJBQWdsQUFBaEJJQWdGQUNBQkJLQUFCQ0NRQkFLQUVBQ0NVQUFLRUVBQ0NVQUFDY012MFgvTEJkY3c1bFlvSUFBQUFBU1VWT1JLNUNZSUk9IiwgInNpemVzIjogIjUxMng1MTIiLCAidHlwZSI6ICJpbWFnZS9wbmciLCAicHVycG9zZSI6ICJhbnkgbWFza2FibGUifV19">
+<link rel="icon" type="image/png" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAMAAAADACAIAAADdvvtQAAAFLklEQVR4nO3dv0pcQRiG8aOkSeVCqun2SmxTplRSiTcgNl6ETfAGJJXE0jJtrmS7VOIGBC1TLIRl/2Vm3pk5Z77v+VVBCC6Zx2/m7Dkbj17eXwcg13H23wQICComECQEBAkBQUJAkBAQJAQECQFBQkCQEBAkH4axzW8ux34JfVvc3o/43Y/a30ylGEs9tQuIbkyW1CIg0jGcUd2AYtJZ3j3WewEezK7ORsyoVkCH0yGaUWKqkVGVgPbVQzejl1S8ofIB7ayHdKaTUdmGSgZEOg4zKhbQdj1MnYlnVKShMrcyqGf6tn+ei7y9UiAg6vHckLqFbbwCtq0etzNlL5MmEPV0auPnXJlDxR7nYPb0pdR65QfEHS5LslczMyA2LwOWJTaynICox4yl3JB6BuLo0ztxBZMD4uhj2zxxCEkTiPFjg7KOaQExfjyYpwyh/AnE+LEkezUTAmL8+DGPHkKZE4jxY88yawjxyVRIYgNi//JmHreL5Uwg9i+rlum7GFsYJAQECQGhfkDr5ykOQLYt145BMedoJhAkBAQJAUFCQJAQECQEBAkBQUJAkBAQJAQECQFBQkCQEBAkBAQJAUFCQJAQECQEBAkBQUJA6Px3pib93itM7aMNTCBICAhWtrDpjGXEYwJBQkCQEBAkBAQJAUFCQJAQECQEBAkBQUJAkBAQJAQECQFBQkAjCxcPQ88IaPx6Qs8NEdBowlo3/TZEQOMIW8V02tCEnkj88evn4MP1/fP2F79dfor/Fzg//TxMAxNoKvUMfSKgpq5t1TOtLWw6Y7mSsOuU8/v716FnTKBGgsV6CKiRYLQeAmoh2K2HgKoLpushoLqC9XoIqKLgoB4CqiX4qIeAqghu6iGg8oKnegiosOCsHgIqKfirh4CKCS7rIaAygtd6CKiA4LgeAlIF3/WYCqj9M8XBfT12Amr/+RjqsfNQ/fpzouHiocETovpT8Wae3ux+Am2v5c7Vrfodh86fa3Yd0M6Vq9cQ9Ux3C8sey+enO04k1/fPxa+GOPcYnEArO1spe6amHssB1W6IeuwHVK8h6vESUI2GqMdXQGUboh6PAZVqiHr8BqQ3RD3eA1Iaop54lgPKa4h6khgPKLUh6kllP6D4hqgng4uAYhqinjxeAjrcEPVkcxRQ0nnI1XPNCl8BRZZBPfHcBfTfPqgniceADlRCPR0/kTi7Omv6/U6Gj3++rH/h7eRpdvU09GB59zhMg9MJtPJ28rTzz+hyAo2CbuwENJ2xjHiutzDoCAgSAoKEgCAhIEgICBICgoSAICEgSAgIEgKChIAgISBICAgSAoKEgCAhIEgICBICQv2AFrf3o334Bm2tr+/6uu/DBIKEgCAhIDQPiGOQVbP0A25sQDHnKVgSueJsYZBkBsQuZs8s6w2ahIDYxfxYRJ9Y8rcwhpAl2auZFhBDyINFygWTdIhmCNmgrGNyQAwh2xaJ79eol/EMod6JK3isR0pD/dpYu4ztJXMC0ZABM7keaQvjMGRJ9moWu5XBRtaXUuslBcRG5nnzWjl6eX8VX8385nLjK/yHvR0NHvEoUmAL234FbGdO6il2BqIhn/WU2cIO7GVsZ1Owc0ModRFdMqAVMnKSTq2A9jXENGpp3zG0+Lt3VQI60NAKl2mVHL58qfHeb62AYjJaISZRzDVvvdsGdQOKzwiV1L7j1CKgFTJqrM3NynYB/UNJVTW+yT1CQBvoSTTuYxHjB4Su8clUSAgIEgKChIAgISBICAgSAoKEgCAhIEgICIPiLyU2FS00DOsFAAAAAElFTkSuQmCC">
+<link rel="apple-touch-icon" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAMAAAADACAIAAADdvvtQAAAFLklEQVR4nO3dv0pcQRiG8aOkSeVCqun2SmxTplRSiTcgNl6ETfAGJJXE0jJtrmS7VOIGBC1TLIRl/2Vm3pk5Z77v+VVBCC6Zx2/m7Dkbj17eXwcg13H23wQICComECQEBAkBQUJAkBAQJAQECQFBQkCQEBAkH4axzW8ux34JfVvc3o/43Y/a30ylGEs9tQuIbkyW1CIg0jGcUd2AYtJZ3j3WewEezK7ORsyoVkCH0yGaUWKqkVGVgPbVQzejl1S8ofIB7ayHdKaTUdmGSgZEOg4zKhbQdj1MnYlnVKShMrcyqGf6tn+ei7y9UiAg6vHckLqFbbwCtq0etzNlL5MmEPV0auPnXJlDxR7nYPb0pdR65QfEHS5LslczMyA2LwOWJTaynICox4yl3JB6BuLo0ztxBZMD4uhj2zxxCEkTiPFjg7KOaQExfjyYpwyh/AnE+LEkezUTAmL8+DGPHkKZE4jxY88yawjxyVRIYgNi//JmHreL5Uwg9i+rlum7GFsYJAQECQGhfkDr5ykOQLYt145BMedoJhAkBAQJAUFCQJAQECQEBAkBQUJAkBAQJAQECQFBQkCQEBAkBAQJAUFCQJAQECQEBAkBQUJA6Px3pib93itM7aMNTCBICAhWtrDpjGXEYwJBQkCQEBAkBAQJAUFCQJAQECQEBAkBQUJAkBAQJAQECQFBQkAjCxcPQ88IaPx6Qs8NEdBowlo3/TZEQOMIW8V02tCEnkj88evn4MP1/fP2F79dfor/Fzg//TxMAxNoKvUMfSKgpq5t1TOtLWw6Y7mSsOuU8/v716FnTKBGgsV6CKiRYLQeAmoh2K2HgKoLpushoLqC9XoIqKLgoB4CqiX4qIeAqghu6iGg8oKnegiosOCsHgIqKfirh4CKCS7rIaAygtd6CKiA4LgeAlIF3/WYCqj9M8XBfT12Amr/+RjqsfNQ/fpzouHiocETovpT8Wae3ux+Am2v5c7Vrfodh86fa3Yd0M6Vq9cQ9Ux3C8sey+enO04k1/fPxa+GOPcYnEArO1spe6amHssB1W6IeuwHVK8h6vESUI2GqMdXQGUboh6PAZVqiHr8BqQ3RD3eA1Iaop54lgPKa4h6khgPKLUh6kllP6D4hqgng4uAYhqinjxeAjrcEPVkcxRQ0nnI1XPNCl8BRZZBPfHcBfTfPqgniceADlRCPR0/kTi7Omv6/U6Gj3++rH/h7eRpdvU09GB59zhMg9MJtPJ28rTzz+hyAo2CbuwENJ2xjHiutzDoCAgSAoKEgCAhIEgICBICgoSAICEgSAgIEgKChIAgISBICAgSAoKEgCAhIEgICBICQv2AFrf3o334Bm2tr+/6uu/DBIKEgCAhIDQPiGOQVbP0A25sQDHnKVgSueJsYZBkBsQuZs8s6w2ahIDYxfxYRJ9Y8rcwhpAl2auZFhBDyINFygWTdIhmCNmgrGNyQAwh2xaJ79eol/EMod6JK3isR0pD/dpYu4ztJXMC0ZABM7keaQvjMGRJ9moWu5XBRtaXUuslBcRG5nnzWjl6eX8VX8385nLjK/yHvR0NHvEoUmAL234FbGdO6il2BqIhn/WU2cIO7GVsZ1Owc0ModRFdMqAVMnKSTq2A9jXENGpp3zG0+Lt3VQI60NAKl2mVHL58qfHeb62AYjJaISZRzDVvvdsGdQOKzwiV1L7j1CKgFTJqrM3NynYB/UNJVTW+yT1CQBvoSTTuYxHjB4Su8clUSAgIEgKChIAgISBICAgSAoKEgCAhIEgICIPiLyU2FS00DOsFAAAAAElFTkSuQmCC">
+</head>
+<body>
+<div class="app">
+  <header class="topbar">
+    <div class="brand">
+      <span class="mark" aria-hidden="true"></span>
+      <div>
+        <h1>错题小台阶</h1>
+        <p id="unitLine">外研三上 · Welcome + Unit 1-6 · 2024 版全册 7 个单元 · 214 个必掌握词</p>
+      </div>
+    </div>
+    <nav class="nav" aria-label="主导航">
+      <button class="nav-btn" data-action="nav" data-view="home">今日练习</button>
+      <button class="nav-btn" data-action="nav" data-view="capture">录入错题</button>
+      <button class="nav-btn" data-action="nav" data-view="ocr">拍照识别</button>
+      <button class="nav-btn" data-action="nav" data-view="report">家长周报</button>
+      <button class="nav-btn" data-action="nav" data-view="data">数据备份</button>
+    </nav>
+    <span class="badge" id="demoBadge">演示：今天</span>
+  </header>
+
+  <main id="main" tabindex="-1" data-prerender="1"><div class="card tint"><h2>外研三上 · Welcome + Unit 1-6</h2><p class="small">2024 版全册 7 个单元 · 214 个必掌握词</p></div><div class="card"><div class="range-head"><h3>出题单元范围</h3><button class="switch" data-action="toggle-range" aria-pressed="false"><span class="knob"></span><span>全部单元</span></button></div><p class="tiny muted">练习与练习纸按全册 7 个单元出题。</p></div><div class="card"><h2>今天只走一小步</h2><p class="muted">一次 4 题，约 8 分钟，做对就收。</p><div class="btn-row"><button class="btn btn-primary" data-action="start">开始今日练习</button><button class="btn" data-action="start-review" disabled>复习到期 · 暂无</button></div><p class="form-msg" id="msg"></p></div><div class="card"><h3>需要练的技能（按错题条数排序）</h3><div class="skill-row"><div class="skill-name"><b>文具名词拼写</b><span>pencil / ruler / pen / book / bag / school / pencil case / eraser · 错题 7 条</span><div class="track"><div class="fill blue" style="width:20%"></div></div></div><button class="btn" data-action="start" data-skill="S1">练一练</button></div><div class="skill-row"><div class="skill-name"><b>书写规范</b><span>首字母大写、词间空格、缩写撇号、句末标点 · 错题 3 条</span><div class="track"><div class="fill blue" style="width:20%"></div></div></div><button class="btn" data-action="start" data-skill="S5">练一练</button></div><div class="skill-row"><div class="skill-name"><b>Is it a ...? 疑问句</b><span>疑问语序 + 不定冠词 a · 错题 3 条</span><div class="track"><div class="fill blue" style="width:20%"></div></div></div><button class="btn" data-action="start" data-skill="S3">练一练</button></div></div><div class="card"><h3>已经站稳的技能</h3><p class="muted">还没有。连续两次无提示做对即可移到这里。</p></div></main>
+
+  <footer class="foot">
+    <span>MVP 试点 · 单单元闭环 · 数据只保存在本机浏览器</span>
+    <span>一题一屏，不计时，不打分</span>
+  </footer>
+</div>
+<div id="paperHost"></div>
+<script>
+/* 首屏秒开 v4.1：轻量入口 + 完整首页；业务脚本校验后注入，首帧点击可排队。 */
+(function () {
+  var VERSION = 'cbd8feef';
+  var FILES = ['data.js', 'data-io.js', 'sheet.js', 'ocr.js', 'sync.js', 'app.js'];
+  var BASES = [
+    'https://cdn.jsdelivr.net/gh/meedy2023/cuotiben@main/mistake-mvp/',
+    'https://meedy2023.github.io/cuotiben/mistake-mvp/'
+  ];
+  var CACHE_KEY = 'mistake_mvp_assets_' + VERSION;
+  var started = false;
+  var booting = true;
+  var pendingClicks = [];
+
+  function hashCodes(codes) {
+    var s = codes.join('\n');
+    var bytes = unescape(encodeURIComponent(s));
+    var h = 0x811c9dc5;
+    for (var i = 0; i < bytes.length; i++) {
+      h ^= bytes.charCodeAt(i);
+      h = Math.imul(h, 0x01000193) >>> 0;
+    }
+    return ('00000000' + h.toString(16)).slice(-8);
+  }
+  function validCodes(codes) { return hashCodes(codes) === VERSION; }
+
+  function captureClick(e) {
+    if (!booting) return;
+    var t = e.target;
+    while (t && t !== document && (!t.getAttribute || !t.getAttribute('data-action'))) t = t.parentNode;
+    if (!t || t === document) return;
+    e.preventDefault();
+    e.stopPropagation();
+    var attrs = {};
+    ['data-action', 'data-view', 'data-skill', 'data-tag', 'data-id'].forEach(function (k) {
+      var v = t.getAttribute(k);
+      if (v !== null && v !== undefined) attrs[k] = v;
+    });
+    pendingClicks.push(attrs);
+    var m = document.getElementById('msg');
+    if (m) { m.textContent = '正在加载，马上就好…'; }
+  }
+  document.addEventListener('click', captureClick, true);
+  function stopCapture() {
+    booting = false;
+    document.removeEventListener('click', captureClick, true);
+  }
+  function replayClicks() {
+    if (!pendingClicks.length) return;
+    setTimeout(function () {
+      pendingClicks.forEach(function (attrs) {
+        var all = document.querySelectorAll('[data-action]');
+        for (var i = 0; i < all.length; i++) {
+          var el = all[i], ok = true;
+          for (var k in attrs) {
+            if (el.getAttribute(k) !== attrs[k]) { ok = false; break; }
+          }
+          if (ok) { el.click(); break; }
+        }
+      });
+      pendingClicks = [];
+    }, 0);
+  }
+  function injectAll(codes) {
+    for (var i = 0; i < codes.length; i++) {
+      var s = document.createElement('script');
+      s.textContent = codes[i];
+      document.head.appendChild(s);
+    }
+    stopCapture();
+    replayClicks();
+  }
+  function readCache() {
+    try {
+      var c = JSON.parse(localStorage.getItem(CACHE_KEY) || 'null');
+      if (!c) return null;
+      var codes = FILES.map(function (f) { return c[f]; });
+      if (codes.every(function (x) { return typeof x === 'string' && x.length > 100; }) && validCodes(codes)) return c;
+    } catch (e) {}
+    return null;
+  }
+  function fetchText(url) {
+    return fetch(url, { cache: 'force-cache' }).then(function (r) {
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      return r.text();
+    });
+  }
+  function fetchSet(base) {
+    return Promise.all(FILES.map(function (f) {
+      return fetchText(base + f + '?v=' + VERSION);
+    })).then(function (codes) {
+      if (!validCodes(codes)) throw new Error('VERSION_MISMATCH');
+      return codes;
+    });
+  }
+  function load() {
+    if (started) return;
+    started = true;
+    var cached = readCache();
+    if (cached) {
+      injectAll(FILES.map(function (f) { return cached[f]; }));
+      return;
+    }
+    fetchSet(BASES[0]).catch(function () { return fetchSet(BASES[1]); }).then(function (codes) {
+      var obj = {};
+      FILES.forEach(function (f, i) { obj[f] = codes[i]; });
+      try { localStorage.setItem(CACHE_KEY, JSON.stringify(obj)); } catch (e) {}
+      injectAll(codes);
+    }).catch(function () {
+      stopCapture();
+      var m = document.getElementById('msg');
+      if (m) { m.textContent = '脚本加载失败，请检查网络后重试'; m.classList.add('warn'); }
+    });
+  }
+  if (window.requestAnimationFrame) {
+    requestAnimationFrame(function () { setTimeout(load, 0); });
+    setTimeout(load, 400);
+  } else {
+    setTimeout(load, 0);
+  }
+})();
+</script>
+</body>
+</html>

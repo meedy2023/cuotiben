@@ -1,6 +1,25 @@
 <!DOCTYPE html>
 <html lang="zh-CN">
 <head>
+<script>
+/* 冷启动自愈：注销历史遗留 SW，清空可能已损坏的缓存，根治 iOS 冻结 SW 导致的白屏。*/
+(function () {
+  try {
+    if (!('serviceWorker' in navigator)) return;
+    if (navigator.serviceWorker.controller) {
+      try { navigator.serviceWorker.controller.postMessage({ type: 'SW_SELF_DESTROY' }); } catch (e) {}
+    }
+    navigator.serviceWorker.getRegistrations().then(function (regs) {
+      regs.forEach(function (r) { try { r.unregister(); } catch (e) {} });
+    }).catch(function () {});
+    if (window.caches && caches.keys) {
+      caches.keys().then(function (keys) {
+        keys.forEach(function (k) { try { caches.delete(k); } catch (e) {} });
+      }).catch(function () {});
+    }
+  } catch (e) {}
+})();
+</script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <meta name="theme-color" content="#0F6E56">

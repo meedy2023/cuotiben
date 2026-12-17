@@ -922,6 +922,58 @@ setTimeout(function () {
         built.indexOf('<p id="unitLine">外研三上') >= 0 &&
         built.indexOf('id="demoBadge">演示：今天') >= 0);
     })();
+    /* 冷启动白屏致命缺陷：iOS 冻结 SW + Cache Storage 被清 → respondWith 永不兑现。
+       修复三件套：SW 导航硬超时竞速 + 内联兜底壳 + 页面自愈注销遗留 SW。 */
+    (function () {
+      const sw = fs.readFileSync(path.join(__dirname, 'sw.js'), 'utf8');
+      const buildSrc = fs.readFileSync(path.join(__dirname, 'build_single.py'), 'utf8');
+      const built = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8');
+
+      check('SW 导航请求走带硬超时的独立分支',
+        sw.indexOf("if (req.mode === 'navigate')") >= 0 &&
+        sw.indexOf('navigateWithDeadline(req, e.preloadResponse)') >= 0);
+      check('SW 有通用硬超时封装（Promise.race + 定时器兑现兜底值）',
+        sw.indexOf('function withTimeout(promise, ms, fallback)') >= 0 &&
+        sw.indexOf('resolve(fallback)') >= 0 &&
+        sw.indexOf('clearTimeout(timer)') >= 0);
+      check('SW 对缓存/网络/preloadResponse 三条链路分别限时',
+        sw.indexOf('fromNetwork = withTimeout(') >= 0 &&
+        sw.indexOf('fromCache = withTimeout(') >= 0 &&
+        sw.indexOf('fromPreload') >= 0 && sw.indexOf('preloadPromise') >= 0);
+      check('SW 等首个有效 HTML 而非被先落空的链路拖累',
+        sw.indexOf('var firstHTML = new Promise(function (resolve)') >= 0 &&
+        sw.indexOf('if (--pending === 0)') >= 0 &&
+        sw.indexOf('function offer(res)') >= 0);
+      check('SW 内置完整自包含兜底壳 HTML（非白屏）',
+        sw.indexOf('var FALLBACK_HTML') >= 0 &&
+        sw.indexOf('theme-color') >= 0 && sw.indexOf('错题小台阶') >= 0 &&
+        sw.indexOf('<style>') >= 0 && sw.indexOf('function htmlResponse') >= 0);
+      check('SW 兜底壳脚本会注销遗留 SW 并自动重载',
+        sw.indexOf('getRegistrations().then(function(rs)') >= 0 &&
+        sw.indexOf('location.reload()') >= 0);
+      check('SW 总硬闸门保证到点必定交出 HTML',
+        sw.indexOf('withTimeout(firstHTML, NAV_TIMEOUT, fallbackResponse())') >= 0 &&
+        /var NAV_TIMEOUT = \d+;/.test(sw));
+      check('SW 支持页面侧自愈消息并注销自身',
+        sw.indexOf("d.type !== 'SW_SELF_DESTROY'") >= 0 &&
+        sw.indexOf('self.registration.unregister()') >= 0);
+      check('SW 激活时清理旧版本缓存',
+        sw.indexOf('keys.filter(function (k) { return k !== CACHE; })') >= 0 &&
+        sw.indexOf('caches.delete(k)') >= 0);
+      check('SW 缓存版本已升级以淘汰有缺陷的旧 SW',
+        /var CACHE = 'cuotibeng-u1-v3'/.test(sw));
+      /* 单文件入口：页面加载即自愈，注销遗留 SW + 清缓存，让后续冷启动直达网络 */
+      check('构建脚本注入 SW 自愈脚本且位于 <head> 最前',
+        buildSrc.indexOf('def sw_self_heal()') >= 0 &&
+        buildSrc.indexOf("html.replace('<head>', '<head>\\n' + sw_self_heal(), 1)") >= 0);
+      check('单文件首屏含 SW 自愈注销逻辑且早于首页内容',
+        built.indexOf('冷启动自愈') >= 0 &&
+        built.indexOf('getRegistrations()') >= 0 &&
+        built.indexOf('caches.delete(k)') >= 0 &&
+        built.indexOf('冷启动自愈') < built.indexOf('data-action="start"'));
+      check('单文件首屏不注册新 SW（避免重新引入冻结风险）',
+        built.indexOf('navigator.serviceWorker.register') < 0);
+    })();
     /* 独立子进程：预置「已掌握、无错题」的旧存档，模拟退出后再次打开程序 */
     const { execFileSync } = require('child_process');
     const bootScript = [

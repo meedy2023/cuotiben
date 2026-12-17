@@ -60,6 +60,32 @@ def prerender_home():
         return None, None, None
 
 
+def sw_self_heal():
+    """冷启动白屏根治：单文件版不依赖 SW，却在老版本里注册过 sw.js。
+    iOS 上已装的 SW 即使新版本不再注册也会继续控制页面、冻结后卡住导航 HTML。
+    页面一加载成功就注销所有 SW 并清空 Cache Storage，让后续冷启动直达网络。
+    这段脚本极短且放在 <head> 最前，不阻塞首帧绘制。"""
+    return '''<script>
+/* 冷启动自愈：注销历史遗留 SW，清空可能已损坏的缓存，根治 iOS 冻结 SW 导致的白屏。*/
+(function () {
+  try {
+    if (!('serviceWorker' in navigator)) return;
+    if (navigator.serviceWorker.controller) {
+      try { navigator.serviceWorker.controller.postMessage({ type: 'SW_SELF_DESTROY' }); } catch (e) {}
+    }
+    navigator.serviceWorker.getRegistrations().then(function (regs) {
+      regs.forEach(function (r) { try { r.unregister(); } catch (e) {} });
+    }).catch(function () {});
+    if (window.caches && caches.keys) {
+      caches.keys().then(function (keys) {
+        keys.forEach(function (k) { try { caches.delete(k); } catch (e) {} });
+      }).catch(function () {});
+    }
+  } catch (e) {}
+})();
+</script>'''
+
+
 def asset_loader(version):
     """首帧后拉取业务脚本；校验资产指纹、回落备用 CDN、缓存损坏自动重取。"""
     return '''<script>
@@ -215,6 +241,9 @@ def main():
     icon_uri = data_uri("icon-192.png", "image/png")
 
     html = text("_template.html.txt")
+    # 冷启动自愈脚本放 <head> 最前：页面一加载就注销遗留 SW + 清缓存。
+    # 注意必须早于任何样式/首页，确保即便旧 SW 命中缓存交付了旧页面，也能立即自愈。
+    html = html.replace('<head>', '<head>\n' + sw_self_heal(), 1)
     # 构建期预渲染：把静态「正在打开」骨架替换成完整首页，首帧即可见内容。
     # 用 data-prerender 标记；JS 接管后 render() 生成完全相同的内容，无闪烁。
     if home_html:

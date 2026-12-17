@@ -3,13 +3,30 @@
 > 维护约定（用户明确要求，长期遵守）：**后续每次修改完成后，必须把本次修改过的所有问题统一补进本列表**，
 > 保证后续修改不会再出现相同问题。不要等用户提醒，作为收尾步骤主动执行。
 >
-> - 回归脚本：`node verify.js`（无浏览器闭环，当前 **201 条断言全 PASS**）；`node browser_regression.mjs`（浏览器动态场景，14/14 PASS）。
+> - 回归脚本：`node verify.js`（无浏览器闭环，当前 **214 条断言全 PASS**）；`node sw_test.mjs`（SW 硬超时沙箱单测，12/12 PASS）；`node browser_regression.mjs`（浏览器动态场景，21/21 PASS）。
 > - 每条「问题」都在 `verify.js` 里有对应的 `check('用例名', 条件)` 断言；本表用**用例名**作锚点（比行号稳定）。
 > - 发布流程：`verify.js` 全 PASS → `python build_single.py` → `cp app.html index.html` → 同步备份 git push → 发布正式域名 → 线上字节核对。
 
 ---
 
 ## 〇、Bug ↔ 用例对照索引（最新修改在最前）
+
+### 2026-12-17 · 致命缺陷：iOS 主屏冷启动白屏、杀进程后秒进 → SW 硬超时 + 内联兜底壳 + 自愈注销
+
+**现象**：从主屏冷启动、长时间不用后再打开，纯白屏进不去；杀进程后热启动秒进。
+**根因**：12-03 首版注册过 `sw.js`，12-04 虽从页面移除注册，但 iOS 已安装的 SW 不会被"不注册"删掉，仍控制页面并拦截导航。冷启动时 iOS 清空 Cache Storage 并冻结 SW：`caches.match()` 落空后只能等 `e.preloadResponse`，而它在 iOS 冷启动常永久挂起，旧 `sw.js` 无任何超时兜底 → `respondWith()` 永不兑现 → 浏览器卡在系统白色启动图。此前"前置启动画面/外置脚本/改底色"全部无效，因为 HTML 被 SW 卡在门外，页面代码根本没机会执行。
+
+| # | 问题 / 现象 | 根因 | 修复 | 对应回归用例 |
+|---|---|---|---|---|
+| 0 | 导航请求被挂起的 SW 卡住，`respondWith()` 永不返回 HTML | 旧 SW 仅 `caches.match`→`fetch` 链，无超时；preloadResponse 挂起即死锁 | `navigateWithDeadline()` 对缓存/网络/preload 三条链路分别限时，`withTimeout()` 统一 Promise.race + 定时器兜底，总硬闸门 `NAV_TIMEOUT=2200ms` 到点必交 HTML | SW 导航请求走带硬超时的独立分支 / SW 有通用硬超时封装 / SW 对缓存/网络/preloadResponse 三条链路分别限时 / SW 总硬闸门保证到点必定交出 HTML（verify.js）；致命场景：冻结 SW 仍在硬超时内交出 HTML / 致命场景：交付耗时受硬超时约束（sw_test.mjs） |
+| 1 | 超时后仍需给用户一个可见页面，不能二次白屏 | 没有降级内容 | SW 内置自包含 `FALLBACK_HTML`（主题色+标题+按钮+内联样式，无外链），超时即交付；壳脚本自动注销 SW 并重载 | SW 内置完整自包含兜底壳 HTML（非白屏） / SW 兜底壳脚本会注销遗留 SW 并自动重载（verify.js）；兜底壳非白屏（含内联样式与可见标题） / 兜底壳渲染出可点击按钮 / 兜底壳非白屏（有主题背景与内容）（sw_test + browser_regression） |
+| 2 | 某条链路先落空（如缓存被清）就 reject 整场竞速，拖累仍在等的网络 | `Promise.race` 遇到先到的 null 即失败 | `firstHTML` 用计数型 Promise：收齐所有链路落空才回退壳，任一有效 HTML 立即采用 | SW 等首个有效 HTML 而非被先落空的链路拖累（verify.js）；链路落空不拖累：稍慢网络响应仍被采用（sw_test.mjs） |
+| 3 | 页面加载成功后遗留 SW 仍在，下次冷启动还会重演白屏 | 老版本注册的 SW 常驻，页面不主动清理 | 单文件首屏 `<head>` 最前注入自愈脚本：`controller.postMessage(SW_SELF_DESTROY)` + `getRegistrations().unregister()` + `caches.delete()`；sw.js 收到 `SW_SELF_DESTROY` 后自注销并清旧缓存 | 构建脚本注入 SW 自愈脚本且位于 head 最前 / 单文件首屏含 SW 自愈注销逻辑且早于首页内容 / 单文件首屏不注册新 SW（verify.js）；SW 支持页面侧自愈消息并注销自身 / 自愈消息：注销 SW / 自愈消息：清空旧版本缓存（verify + sw_test）；首屏自愈脚本调用注销与清缓存 / 首屏自愈脚本主动通知 SW 自我销毁（browser_regression） |
+| 4 | 新 SW 装上后旧缓存/旧 SW 残留继续冻结 | 缓存版本未变，旧 SW 不退出 | `CACHE` 升到 `cuotibeng-u1-v3`，activate 时删除非当前版本缓存，`skipWaiting`+`clients.claim` 立即接管 | SW 激活时清理旧版本缓存 / SW 缓存版本已升级以淘汰有缺陷的旧 SW（verify.js） |
+| 5 | 非导航静态资源同样可能被挂起的 SW 卡死 | 旧逻辑静态资源也无超时 | 静态资源走同一 `withTimeout` 限时，超时返回 `Response.error()` 而非无限挂起 | 静态资源挂起也被限时（不无限挂起）（sw_test.mjs） |
+
+**SW 硬超时沙箱单测（`node sw_test.mjs`，12/12 PASS）**：在 `vm` 沙箱里加载真实 `sw.js`，注入可控的 `caches`/`fetch`/`preloadResponse`，精确复现"缓存清空 + preload 永久挂起 + 网络永久挂起"，实测 1899ms（< 2200ms 硬闸门）交出可见 HTML；并覆盖缓存命中、网络胜出、链路落空不拖累、自愈消息、静态资源限时。
+**浏览器动态回归（`node browser_regression.mjs`，21/21 PASS）**：在原 14 场景基础上新增「遗留 SW 被页面自愈注销」「SW 兜底壳渲染为可见页面」，验证首屏自愈脚本与兜底壳在真实浏览器中可见、可点击、非白屏。
 
 ### 2026-12-17 · 全场景排查白屏卡点 → 资产指纹、缓存自愈、首帧点击排队
 
@@ -103,11 +120,13 @@
 
 ## 一、发布前勾选清单（每次发布逐项确认）
 
-- [ ] `node verify.js` 全 PASS（当前 201 条，0 FAIL）
-- [ ] `node browser_regression.mjs` 动态场景 14/14 PASS（可用 `MVP_URL` 切换线上/本地）
+- [ ] `node verify.js` 全 PASS（当前 214 条，0 FAIL）
+- [ ] `node sw_test.mjs` SW 硬超时沙箱单测 12/12 PASS（致命冻结场景 + 兜底壳 + 自愈）
+- [ ] `node browser_regression.mjs` 动态场景 21/21 PASS（可用 `MVP_URL` 切换线上/本地）
 - [ ] 本次修改过的每个问题都已补进本表「〇、Bug ↔ 用例对照索引」
 - [ ] `python build_single.py` 重建，`app.html` 与 `index.html` 字节一致
 - [ ] 首屏秒开产物结构：完整首页预渲染在 `<main>` + 轻量入口 <60KB + 无内嵌业务源码/SDK + 首帧后 CDN 拉取并本地缓存 + 资产指纹校验
+- [ ] SW 白屏加固：`sw.js` 导航硬超时 + 自包含兜底壳 + 自愈注销；单文件首屏自愈脚本存在且不注册新 SW
 - [ ] 备份版同步并 `git push` 成功
 - [ ] 发布正式域名，线上 HTML 与本地 `index.html` 字节一致（带 `sharecode`）
 
