@@ -15,6 +15,7 @@
 | 弱网/首次/断网/主屏仍白屏（骨架 DOM 在 24KB 字节流深处 + 主 CSS render-blocking） | u→w | TC-39 / TC-40 / TC-41 | 已修复（App Shell 启动画面） |
 | 长空闲已登录首次启动白屏（内联大脚本同任务执行，启动画面未获绘制帧） | w→x | TC-42 / TC-43 / TC-44 | 已修复（大脚本外置 + 双帧保底） |
 | 5G 下杀进程后首次启动仍白屏（PWA 原生启动图白色 + SW 冷启动等待） | x→y | TC-45 / TC-46 | 已修复（启动图同色 + 导航预加载） |
+| 外置脚本加载失败时启动画面永久停留（app.js 失败/403/挂起/顶层异常，hideBoot 只在 app.js 内） | y→z | TC-47 / TC-48 / TC-49 / TC-50 / TC-51 / TC-52 | 已修复（onerror 即时 + 全局 error + 12s 看门狗） |
 | 登录成功仍提示未登录（回调缺 provider / 竞态 / 状态残留） | q（已回退） | TC-10 / TC-11 | 已回退·保留用例 |
 | tab 切换白屏（目标 tab 与科目不符时全隐藏） | r（已回退） | TC-12 | 已回退·保留用例 |
 | 语文数据"丢失"（删主屏图标清空 localStorage） | p（已回退） | TC-13 | 已回退·保留用例 |
@@ -118,7 +119,7 @@
 ### TC-43 外置资源顺序与 sharecode（x 版新增）
 - **场景**：拆壳后的资源加载与版本更新。
 - **步骤**：① 读取 `document.scripts` 中带 src 的资源顺序；② 检查每个 URL 是否带 `?sharecode=<码>`；③ 检查 `APP_VERSION` 只在 index.html 内联定义一次、app.js 无重复声明；④ `node --check` 检查 app.js / sdk.js / icons.js / sw.js。
-- **预期**：顺序固定为 `app.js → sdk.js → icons.js`；外置资源均带 sharecode（平台 403 限制）；版本号为 `20261203x` 且更新检测仍能匹配；四段 JS 语法检查全部通过。
+- **预期**：顺序固定为 `app.js → sdk.js → icons.js`；外置资源均带 sharecode（平台 403 限制）；`APP_VERSION` 为当前发布版（现为 `20261203z`）且更新检测仍能匹配；四段 JS 语法检查全部通过。
 
 ### TC-44 已登录长空闲冷启动白屏修复（x 版新增）
 - **场景**：登录态保持、模拟长时间未启动导致脚本编译缓存丢失。
@@ -134,6 +135,44 @@
 - **场景**：进程被杀后 Service Worker 冷启动。
 - **步骤**：① 注册 SW 并等待 activate；② 读 `navigator.serviceWorker.ready` → `registration.navigationPreload.getState()`；③ 冷启动导航并观察 `fetch` 事件中 `e.preloadResponse` 是否被使用。
 - **预期**：`navigationPreload.enabled===true`；导航请求在 SW 启动期间已并行发出，缓存命中时仍走缓存优先，同时用预加载响应刷新缓存；不再出现"等 SW 启动完才发导航请求"的白屏空档。
+
+### TC-47 外置 app.js 加载失败不再永久卡启动画面（z 版新增 · 本轮核心 Bug）
+- **场景**：app.js 请求失败（403 / 断网 / DNS 失败）。旧版 `hideBoot()` 只在 app.js 内，app.js 挂了就没人移除启动画面，永久停在"请稍候…"。
+- **步骤**：① CDP `Fetch.fulfillRequest` 让 `app.js` 返回 403；② 导航首页；③ 600ms / 2s / 5s 读 `#bootscreen`、`#boothint`、`window.__appFailed`、是否有重试链接。
+- **预期**：600ms 即显示"加载失败，请检查网络后 点此重试"，`__appFailed=true`、`#boothint a` 存在；点击重试调用 `location.reload()`。不再无限"请稍候"。
+- **实测**：z 版 600ms/2s/5s 均有重试链接；修复前 y 版 500ms~12s 始终 boot=true、无重试、ready=false。
+- **实现**：`__loadAsset` 生成的 `<script>` 带 `onerror="window.__assetFail(this.src)"`，`__assetFail` 仅对含 `app.js` 的 src 触发（sdk/icons 失败不影响首页，避免误报）。
+
+### TC-48 全部外置资源 403（无 sharecode）显示重试（z 版新增）
+- **场景**：用户分享的链接丢失 sharecode，平台对 `app.js`/`sdk.js`/`icons.js` 返回 403。
+- **步骤**：① CDP 拦截三个外置脚本全部返回 403；② 导航首页；③ 观察启动画面。
+- **预期**：由 app.js 的 onerror 触发兜底，显示重试入口，不永久"请稍候"。
+- **实测**：z 版 600ms/2s 显示重试链接。
+
+### TC-49 app.js 请求挂起（无 error 事件）由看门狗兜底（z 版新增）
+- **场景**：请求既不成功也不失败（网络挂起 / 代理黑洞），浏览器不触发 onerror。
+- **步骤**：① CDP `Fetch.enable` 拦截 `app.js` 后故意不 continue；② 导航；③ 1s/5s 仍"请稍候"，13s 读状态。
+- **预期**：12s 看门狗 `window.__bootWatchdog` 触发 `__showBootError()`，显示重试；且因 `__appReady` 仍 false，不会被误判为成功。
+- **实测**：z 版 1s/5s 正常"请稍候"，13s 显示重试链接。
+
+### TC-50 app.js 顶层运行时异常由全局 error 兜底（z 版新增）
+- **场景**：app.js 返回 200 但内容抛异常（语法错误 / 顶层 crash / 数据损坏导致 render 抛错）。
+- **步骤**：① CDP 拦截 app.js 返回 200 + `throw new Error(...)` 脚本体；② 导航；③ 600ms 读状态。
+- **预期**：`window.addEventListener('error')` 捕获到带 `e.message` 的 JS 异常（忽略无 message 的资源 error），立即显示重试。
+- **实测**：z 版 600ms 即显示重试链接，`__appFailed=true`。
+- **关键**：只认 `e.message||e.error` 的 JS 异常；图片/图标等资源 error 无 message，交给 `__assetFail` 精确判定，避免误报。
+
+### TC-51 sdk.js / icons.js 延迟不阻塞首屏（z 版回归确认）
+- **场景**：app.js 正常，sdk.js 或 icons.js 各延迟 2s。
+- **步骤**：CDP 分别延迟 sdk.js / icons.js，300ms/1s/2.8s 读 `boot`/`ready`/`#today` 长度。
+- **预期**：启动画面在 1s 内移除、`__appReady=true`、today 内容就绪（369 字）；sdk/icons 延迟不影响首屏（它们不参与首屏渲染）。
+- **实测**：sdk 延迟与 icons 延迟均在 1s 时 boot=false、ready=true、today=369。
+
+### TC-52 sheet 快照页与打印不受兜底影响（z 版回归确认）
+- **场景**：`?sheet=1` 快照页 + 打印。
+- **步骤**：① 加载 sheet 页，观察启动画面移除与 `body.sheetmode`；② 检查 `@media print` 下 `#bootscreen{display:none!important}`。
+- **预期**：sheet 分支由 app.js 调 `hideBoot()` 移除启动画面（此时 app.js 正常加载，兜底不介入）；`@media print` 强制隐藏启动画面，不污染打印。全局 error 监听不因 sheet 页正常逻辑误触发。
+- **实测**：sheet 页 1s 时 boot=false、sheetmode=true。
 
 ---
 
@@ -233,6 +272,7 @@
 - [ ] 外置脚本改动：`app.js` / `sdk.js` / `icons.js` 均 `node --check` 通过；sharecode 透传正确；hideBoot 双帧保底（TC-42 / TC-43 / TC-44）
 - [ ] 若改动 `sw.js`：递增 CACHE 版本号、预缓存外置资源、开启 navigationPreload（TC-46）、验证离线冷启动（TC-37）、验证更新穿透（TC-38）
 - [ ] 若改动 PWA 外观：manifest 两处 `background_color` 与启动画面同色（TC-45）
+- [ ] 启动兜底：外置 `<script>` 带 `onerror`、`window.__assetFail`/全局 `error`/`__bootWatchdog` 三道兜底齐全，失败时显示重试而非永久"请稍候"（TC-47~TC-50）
 - [ ] 同步 `错题本MVP.html` 副本及同级 `app.js` / `sdk.js` / `icons.js` / `sw.js`
 - [ ] `git commit` + `git push origin main`
 - [ ] `workbuddy_sites_deploy` 更新线上
@@ -245,6 +285,7 @@
 
 | 日期 | 版本 | 变更 | 对应用例 |
 |---|---|---|---|
+| 2026-12-17 | 20261203z | 全面白屏卡点审计：修复外置脚本加载失败时启动画面永久停留——HTML 壳内置三道兜底（script `onerror`→`__assetFail`、全局 `error` 监听 JS 顶层异常、12s `__bootWatchdog` 看门狗），失败时显示"加载失败·点此重试"而非无限"请稍候" | TC-47 / TC-48 / TC-49 / TC-50 / TC-51 / TC-52 |
 | 2026-12-17 | 20261203y | 5G 杀进程首启白屏：manifest `background_color` 由白改启动画面同色 `#f0f4ff`；SW v3 开启 navigationPreload 并用 `e.preloadResponse` 并行发导航请求 | TC-45 / TC-46 |
 | 2026-12-16 | 20261203x | 长空闲已登录首次启动白屏根治：业务脚本/云SDK/图标外置为 app.js/sdk.js/icons.js，让解析器先绘制启动画面；hideBoot 双 rAF + 最短 100ms 保底；SW v2 预缓存外置资源，更新时先清旧缓存 | TC-42 / TC-43 / TC-44 |
 | 2026-12-16 | 20261203w | 弱网/首次/断网白屏根治：App Shell 启动画面前置到字节流前 4KB（关键CSS内联+主CSS非阻塞+document.write启动画面），内容就绪后淡出移除；修复 sheet 快照页/打印遮挡 | TC-39 / TC-40 / TC-41 |

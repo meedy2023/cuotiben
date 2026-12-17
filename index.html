@@ -54,6 +54,40 @@ body{font-family:-apple-system,'PingFang SC','Microsoft YaHei',sans-serif;backgr
 </style>
 <script>window.__bootAt=Date.now();document.write('<div id="bootscreen"><div class="bt">错题本<span>📝 每日一练</span></div><div class="bc"><div class="bs">正在准备今日练习…</div><div class="tabs"><i></i><i></i><i></i><i></i></div><div class="card"><b>今天要练的字</b><div class="ln" style="width:92%"></div><div class="ln" style="width:76%"></div><div class="ln" style="width:84%"></div></div><div class="hint" id="boothint">首次打开需加载应用，请稍候…</div></div></div>');</script>
 
+<script>
+/* 启动兜底（不依赖任何外置脚本）：外置脚本加载失败/超时/运行时异常时，
+   不能让启动画面永久停留在"请稍候"——改为显示错误与重试入口。
+   app.js 成功执行后 renderAll()→hideBoot() 会移除整个启动画面，兜底自动失效。 */
+(function(){
+  window.__appFailed=false;
+  window.__showBootError=function(){
+    if(window.__appReady) return;
+    try{
+      var bs=document.getElementById('bootscreen'); if(!bs) return;
+      var hint=document.getElementById('boothint');
+      if(hint) hint.innerHTML='加载失败，请检查网络后 <a href="javascript:location.reload()" style="color:#6c63ff;font-weight:700;text-decoration:underline">点此重试</a>';
+    }catch(e){}
+  };
+  /* 外置脚本 onerror（含 403/断网/DNS 失败）即时触发；src 判定避免 sdk/icons 失败误报（它们不影响首页） */
+  window.__assetFail=function(src){
+    if(String(src).indexOf('app.js')<0) return;
+    window.__appFailed=true;
+    window.__showBootError();
+  };
+  /* 运行时异常兜底：app.js 顶层执行抛错时 __appReady 永远不会置位，只认 JS 异常（e.message），
+     不把图片/图标等资源错误误判为致命（资源 error 无 message，由上面的 __assetFail 精确判定 app.js） */
+  window.addEventListener('error', function(e){
+    if(window.__appReady) return;
+    if(e && (e.message || e.error)){ window.__appFailed=true; window.__showBootError(); }
+  });
+  /* 兜底看门狗：覆盖"请求挂起无 error 事件"或"app.js 运行时异常"等静默卡住场景 */
+  window.__bootWatchdog=setTimeout(function(){
+    if(window.__appReady) return;
+    window.__showBootError();
+  }, 12000);
+})();
+</script>
+
 <style id="fullcss" media="print" onload="this.media='all'">
   * { margin:0; padding:0; box-sizing:border-box; }
   :root {
@@ -428,12 +462,13 @@ body{font-family:-apple-system,'PingFang SC','Microsoft YaHei',sans-serif;backgr
 
 <script>
 /* 大脚本外置：解析器在 <script src> 处让出绘制机会，启动画面先画出来，彻底消除长空闲冷启动白屏 */
-const APP_VERSION = '20261203y';                       // 每次发布改这里，主屏幕 App 会自动检测并更新
+const APP_VERSION = '20261203z';                       // 每次发布改这里，主屏幕 App 会自动检测并更新
 (function(){
   try{
     var sc = new URLSearchParams(location.search).get('sharecode');
     window.__loadAsset = function(name){
-      document.write('<script src="./' + name + (sc ? '?sharecode=' + encodeURIComponent(sc) : '') + '"><\/script>');
+      /* onerror 兜底：脚本 404/403/断网时即时通知启动看门狗，避免永久"请稍候" */
+      document.write('<script src="./' + name + (sc ? '?sharecode=' + encodeURIComponent(sc) : '') + '" onerror="window.__assetFail&&window.__assetFail(this.src)"><\/script>');
     };
     __loadAsset('app.js');
     __loadAsset('sdk.js');
