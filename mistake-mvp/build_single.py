@@ -61,25 +61,45 @@ def prerender_home():
 
 
 def sw_self_heal():
-    """冷启动白屏根治：单文件版不依赖 SW，却在老版本里注册过 sw.js。
+    """冷启动白屏根治（v6）：单文件版不依赖 SW，却在老版本里注册过 sw.js。
     iOS 上已装的 SW 即使新版本不再注册也会继续控制页面、冻结后卡住导航 HTML。
-    页面一加载成功就注销所有 SW 并清空 Cache Storage，让后续冷启动直达网络。
+    页面一旦拿到 HTML（热启动能进）就注销所有 SW + 清空 Cache Storage，并重载一次，
+    之后冷启动不再经过任何 SW 门控，直达网络。sessionStorage 标记防止重载循环。
     这段脚本极短且放在 <head> 最前，不阻塞首帧绘制。"""
     return '''<script>
-/* 冷启动自愈：注销历史遗留 SW，清空可能已损坏的缓存，根治 iOS 冻结 SW 导致的白屏。*/
+/* 冷启动白屏根治 · 一次性迁移：设备若被旧的冻结 SW 控制，页面一旦拿到 HTML
+ * （热启动能进），立刻注销全部遗留 SW + 清空损坏缓存，并重载一次。
+ * 之后冷启动不再经过任何 SW 门控，直达网络。sessionStorage 标记防重载循环。 */
 (function () {
   try {
-    if (!('serviceWorker' in navigator)) return;
-    if (navigator.serviceWorker.controller) {
-      try { navigator.serviceWorker.controller.postMessage({ type: 'SW_SELF_DESTROY' }); } catch (e) {}
-    }
-    navigator.serviceWorker.getRegistrations().then(function (regs) {
-      regs.forEach(function (r) { try { r.unregister(); } catch (e) {} });
-    }).catch(function () {});
-    if (window.caches && caches.keys) {
-      caches.keys().then(function (keys) {
-        keys.forEach(function (k) { try { caches.delete(k); } catch (e) {} });
-      }).catch(function () {});
+    if (sessionStorage.getItem('mvp_sw_migrated_v6') === '1') return;
+    sessionStorage.setItem('mvp_sw_migrated_v6', '1');
+    var hadSW = false;
+    var needsReload = false;
+    var tasks = [];
+    try { hadSW = !!(navigator.serviceWorker && navigator.serviceWorker.controller); } catch (e) {}
+    try {
+      if (navigator.serviceWorker && navigator.serviceWorker.controller) {
+        try { navigator.serviceWorker.controller.postMessage({ type: 'SW_SELF_DESTROY' }); } catch (e) {}
+      }
+      if (navigator.serviceWorker && navigator.serviceWorker.getRegistrations) {
+        tasks.push(navigator.serviceWorker.getRegistrations().then(function (regs) {
+          if (regs.length) needsReload = true;
+          regs.forEach(function (r) { try { r.unregister(); } catch (e) {} });
+        }).catch(function () {}));
+      }
+    } catch (e) {}
+    try {
+      if (window.caches && caches.keys) {
+        tasks.push(caches.keys().then(function (keys) {
+          if (keys.length) needsReload = true;
+          keys.forEach(function (k) { try { caches.delete(k); } catch (e) {} });
+        }).catch(function () {}));
+      }
+    } catch (e) {}
+    if (hadSW || needsReload) {
+      Promise.all(tasks).then(function () { location.reload(); })
+        .catch(function () { location.reload(); });
     }
   } catch (e) {}
 })();

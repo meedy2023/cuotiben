@@ -249,48 +249,66 @@ async function main() {
     check('手机视口首帧完整首页', !!visible && ready !== null, JSON.stringify(visible));
   });
 
-  await scenario('遗留SW被页面自愈注销', async s => {
-    /* 先加载页面，用真实 sw.js 注册一个 SW（本地文件协议下跳过，改用注入模拟 controller）。
-       核心断言：页面 head 里的自愈脚本一定会调用 getRegistrations/unregister 与 caches.delete。 */
+  await scenario('遗留SW被页面一次性迁移注销', async s => {
+    /* v6：页面 head 里的迁移脚本会注销所有 SW + 清缓存 + 重载一次，sessionStorage 防循环。 */
     await navigate(s, URL);
     await sleep(600);
     const selfHeal = await evaluate(s, `(() => ({
       hasRegCall: typeof navigator.serviceWorker !== 'undefined',
       caches: typeof caches !== 'undefined'
     }))()`);
-    check('自愈脚本运行环境具备 SW/Cache API 守卫', selfHeal.hasRegCall, JSON.stringify(selfHeal));
+    check('迁移脚本运行环境具备 SW/Cache API 守卫', selfHeal.hasRegCall, JSON.stringify(selfHeal));
     const src = readFileSync(join(process.cwd(), 'index.html'), 'utf8');
-    check('首屏自愈脚本调用注销与清缓存',
-      src.indexOf('冷启动自愈') >= 0 &&
+    check('首屏迁移脚本调用注销与清缓存',
+      src.indexOf('冷启动白屏根治') >= 0 &&
       src.indexOf('r.unregister()') >= 0 &&
       src.indexOf('caches.delete(k)') >= 0);
-    check('首屏自愈脚本主动通知 SW 自我销毁',
+    check('首屏迁移脚本带 sessionStorage 守卫且清理后重载',
+      src.indexOf("sessionStorage.getItem('mvp_sw_migrated_v6') === '1'") >= 0 &&
+      src.indexOf('location.reload()') >= 0);
+    check('首屏迁移脚本主动通知 SW 自我销毁',
       src.indexOf("postMessage({ type: 'SW_SELF_DESTROY' })") >= 0);
+    /* 迁移重载后页面仍正常渲染（不会因重载白屏） */
+    const view = await evaluate(s, `(() => {
+      var b = document.querySelector('[data-action="start"]');
+      return {len: (document.getElementById('main')||{}).innerHTML?.length||0, btn: b?b.textContent:''};
+    })()`);
+    check('迁移重载后首页仍可见可点击', view.len > 1000 && (view.btn||'').indexOf('开始') >= 0, JSON.stringify(view));
   });
 
-  await scenario('SW兜底壳渲染为可见页面', async s => {
-    /* 直接把 sw.js 里的 FALLBACK_HTML 交给浏览器渲染，验证它不是白屏、按钮可见。 */
+  await scenario('SW v6 导航完全不接管', async s => {
+    /* v6 核心正确性：sw.js 里导航请求直接 return，没有 FALLBACK_HTML，
+       也没有 e.preloadResponse / networkSource，SW 物理上无法卡住 HTML。 */
     const swSrc = readFileSync(join(process.cwd(), 'sw.js'), 'utf8');
-    const sandbox = { self: { addEventListener() {}, location: { origin: 'x' } }, caches: {}, Promise, setTimeout, clearTimeout, URL, Response: function () {}, console };
+    const codeOnly = swSrc.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/[^\n]*/g, '');
+    check('sw.js 导航分支显式 return 不接管',
+      /req\.mode === 'navigate'\)\s*return;/.test(codeOnly));
+    check('sw.js 无 FALLBACK_HTML / preloadResponse / networkSource',
+      swSrc.indexOf('FALLBACK_HTML') < 0 &&
+      codeOnly.indexOf('preloadResponse') < 0 &&
+      codeOnly.indexOf('networkSource') < 0);
+    /* 用沙箱跑真实 sw.js，模拟冻结 SW：导航事件不应触发 respondWith */
+    const handlers = {};
+    const sandbox = {
+      self: {
+        addEventListener(t, fn) { (handlers[t] = handlers[t] || []).push(fn); },
+        location: { origin: 'https://app.test', href: 'https://app.test/sw.js?v=6', search: '?v=6' },
+        skipWaiting() {}, clients: { claim() {} },
+        registration: { unregister() { return Promise.resolve(true); }, navigationPreload: { disable() { return Promise.resolve(); } } }
+      },
+      caches: { open() { return Promise.resolve({ add() {}, put() {} }); }, match() { return Promise.resolve(null); }, keys() { return Promise.resolve([]); }, delete() { return Promise.resolve(true); } },
+      Promise, setTimeout, clearTimeout, URL, URLSearchParams,
+      Response: function () {}, console
+    };
     vm.createContext(sandbox);
     vm.runInContext(swSrc, sandbox);
-    const html = sandbox.FALLBACK_HTML;
-    check('能从 sw.js 提取内联兜底壳', typeof html === 'string' && html.indexOf('<!doctype html>') >= 0);
-    if (typeof html !== 'string') return;
-    /* 用临时文件渲染兜底壳（data URL 下 reload 会被浏览器拒绝，故落地为文件） */
-    const tmp = join(process.cwd(), '__fallback_probe.html');
-    writeFileSync(tmp, html, 'utf8');
-    await navigate(s, 'file:///' + tmp.replace(/\\/g, '/'));
-    await sleep(120);
-    const view = await evaluate(s, `(() => {
-      var h1=document.querySelector('h1');var btn=document.getElementById('retry');
-      var bg=getComputedStyle(document.body).backgroundColor;
-      return {title:h1?h1.textContent:'',btn:btn?btn.textContent:'',bg:bg,len:document.body.innerHTML.length};
-    })()`);
-    check('兜底壳渲染出可见标题', view.title === '错题小台阶' || view.title.indexOf('错题') >= 0, JSON.stringify(view));
-    check('兜底壳渲染出可点击按钮', view.btn && view.btn.indexOf('立即进入') >= 0, view.btn);
-    check('兜底壳非白屏（有主题背景与内容）', view.bg !== 'rgba(0, 0, 0, 0)' && view.len > 300, JSON.stringify(view));
-    try { rmSync(tmp, { force: true }); } catch (e) {}
+    let navResponded = 0;
+    handlers.fetch.forEach(fn => fn({
+      request: { method: 'GET', mode: 'navigate', url: 'https://app.test/?sharecode=X' },
+      preloadResponse: new Promise(() => {}),
+      respondWith() { navResponded++; }
+    }));
+    check('冻结 SW 场景：导航 respondWith 调用 0 次', navResponded === 0, 'called=' + navResponded);
   });
 
   const failed = results.filter(r => !r.ok);

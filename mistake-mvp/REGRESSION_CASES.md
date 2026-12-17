@@ -3,7 +3,7 @@
 > 维护约定（用户明确要求，长期遵守）：**后续每次修改完成后，必须把本次修改过的所有问题统一补进本列表**，
 > 保证后续修改不会再出现相同问题。不要等用户提醒，作为收尾步骤主动执行。
 >
-> - 回归脚本：`node verify.js`（无浏览器闭环，当前 **214 条断言全 PASS**）；`node sw_test.mjs`（SW 硬超时沙箱单测，12/12 PASS）；`node browser_regression.mjs`（浏览器动态场景，21/21 PASS）。
+> - 回归脚本：`node verify.js`（无浏览器闭环，当前 **212 条断言全 PASS**）；`node sw_test.mjs`（SW v6 导航隔离沙箱单测，12/12 PASS）；`node browser_regression.mjs`（浏览器动态场景，22/22 PASS）。
 > - 每条「问题」都在 `verify.js` 里有对应的 `check('用例名', 条件)` 断言；本表用**用例名**作锚点（比行号稳定）。
 > - 发布流程：`verify.js` 全 PASS → `python build_single.py` → `cp app.html index.html` → 同步备份 git push → 发布正式域名 → 线上字节核对。
 
@@ -11,7 +11,27 @@
 
 ## 〇、Bug ↔ 用例对照索引（最新修改在最前）
 
-### 2026-12-17 · 致命缺陷：iOS 主屏冷启动白屏、杀进程后秒进 → SW 硬超时 + 内联兜底壳 + 自愈注销
+### 2026-12-17（v6 根治）· 致命缺陷：iOS 主屏冷启动白屏依旧 → 导航完全不经过 SW
+
+**现象**：上一版 v3「SW 内部硬超时竞速 + 兜底壳」上线后，苹果桌面应用从主屏首次点击仍纯白屏、杀进程热启动秒进。
+**根因（v3 为何无效）**：用户指出真正根因——iOS 长时间不用会清空 Cache Storage 并冻结 SW；被冻结的 SW 连它自己的 `setTimeout` 都可能不触发，所以「在 SW 内部赛跑超时」救不了被关在门外的 HTML。`e.preloadResponse` 在 iOS 冷启动常永久挂起，`respondWith()` 永不兑现 → 浏览器一直显示系统白色启动图，页面代码（含 v3 自愈脚本）根本没机会执行。这与语文错题本前期踩的是同一个坑。
+**v6 根治（与语文错题本 v6 同构）**：不再与冻结 SW 赛跑，而是让它根本没有机会卡 HTML。
+
+| # | 问题 / 现象 | 根因 | 修复 | 对应回归用例 |
+|---|---|---|---|---|
+| 0 | 冻结的 SW 里 `respondWith()` 永不兑现，HTML 卡在门外 | 导航请求交给 SW 处理，SW 内超时依赖自身 `setTimeout`（冻结时不触发） | 核心：`fetch` 里 `req.mode === 'navigate'` 直接 `return`，**完全不调用 `respondWith`**，浏览器直连联网取 HTML；Swift 物理上无法卡门 | SW v6：导航请求显式 return，完全不调用 respondWith（verify.js）；sw.js 导航分支显式 return 不接管 / 冻结 SW 场景：导航 respondWith 调用 0 次（browser_regression） |
+| 1 | `e.preloadResponse` 永久挂起是白屏直接触发器 | iOS 冷启动该 Promise 常永不 resolve | 源码彻底移除 `e/preloadResponse` 与旧 `networkSource`；activate 主动关闭 `navigationPreload` | 可执行代码不使用 e.preloadResponse / 可执行代码不再有旧 networkSource 无超时逻辑（sw_test）；sw.js 无 FALLBACK_HTML / preloadResponse / networkSource（browser_regression）；SW v6：activate 关闭 navigationPreload（verify.js） |
+| 2 | 热启动进了应用后遗留 SW 仍在，下次冷启动重演 | 旧 SW 常驻，页面未彻底清理并重载 | 单文件 `<head>` 一次性迁移：sessionStorage 守卫防循环 → 注销全部 SW + 清缓存 + **重载一次**；之后冷启动直达网络 | 单文件首屏迁移脚本含 sessionStorage 守卫防重载循环 / 单文件首屏迁移脚本清理后重载一次（verify.js）；首屏迁移脚本带 sessionStorage 守卫且清理后重载 / 迁移重载后首页仍可见可点击（browser_regression） |
+| 3 | 冻结旧 SW 不会被"不再注册"删掉，也无法自动更新 | `/sw.js`（无 sharecode）线上 403，更新检查取不到新脚本 | 多文件模板注册 URL 带 `?v=6` + `updateViaCache:'none'` + `reg.update()` 强制换掉旧 SW；activate 清理 `cuotibeng-u1-` 旧缓存 | 多文件模板 SW 注册带版本参数与 updateViaCache none（verify.js）；SW v6：activate 清理旧版本缓存 / SW v6：缓存版本升级到 v6（verify.js） |
+| 4 | 静态资源仍可能被挂起链路卡死 | 缓存优先链路无超时 | `raceLimit` 硬超时：缓存 1200ms / 网络 3500ms / 版本检测 6000ms，失败给空响应而非挂起 | SW v6：静态资源仍缓存优先但带硬超时封装（verify.js）；静态资源挂起也被硬超时兑现（sw_test） |
+| 5 | 页面侧通知 SW 自注销通道缺失 | 无 message 通道 | 保留 `SW_SELF_DESTROY` 消息：清缓存 + 自注销 | SW v6：支持页面自愈消息并注销自身（verify.js）；自愈消息：注销 SW / 自愈消息：清空所有版本缓存（sw_test） |
+
+**SW v6 沙箱单测（`node sw_test.mjs`，12/12 PASS）**：核心断言「致命场景：导航请求绝不调用 respondWith」——模拟冻结 SW（`preloadResponse` 永久挂起、fetch 永久挂起），验证导航事件不触发 `respondWith`，HTML 由浏览器直连获取，物理上不可能白屏。
+**浏览器动态回归（`node browser_regression.mjs`，22/22 PASS）**：新增「遗留 SW 被页面一次性迁移注销」「SW v6 导航完全不接管」，验证迁移重载后首页仍可见可点击、导航 respondWith 调用 0 次。
+
+> 说明：上一版 v3「SW 内部超时竞速 + 内联兜底壳」的方案已被证明无效（冻结 SW 的 setTimeout 不可靠），v6 用"导航绕开 SW"从架构上根治。旧 v3 用例保留在下方作为历史记录，但当前代码已不含 `FALLBACK_HTML`/`navigateWithDeadline`/`NAV_TIMEOUT`。
+
+### 2026-12-17 · 致命缺陷：iOS 主屏冷启动白屏、杀进程后秒进 → SW 硬超时 + 内联兜底壳 + 自愈注销（v3，已被 v6 取代）
 
 **现象**：从主屏冷启动、长时间不用后再打开，纯白屏进不去；杀进程后热启动秒进。
 **根因**：12-03 首版注册过 `sw.js`，12-04 虽从页面移除注册，但 iOS 已安装的 SW 不会被"不注册"删掉，仍控制页面并拦截导航。冷启动时 iOS 清空 Cache Storage 并冻结 SW：`caches.match()` 落空后只能等 `e.preloadResponse`，而它在 iOS 冷启动常永久挂起，旧 `sw.js` 无任何超时兜底 → `respondWith()` 永不兑现 → 浏览器卡在系统白色启动图。此前"前置启动画面/外置脚本/改底色"全部无效，因为 HTML 被 SW 卡在门外，页面代码根本没机会执行。
@@ -120,13 +140,13 @@
 
 ## 一、发布前勾选清单（每次发布逐项确认）
 
-- [ ] `node verify.js` 全 PASS（当前 214 条，0 FAIL）
-- [ ] `node sw_test.mjs` SW 硬超时沙箱单测 12/12 PASS（致命冻结场景 + 兜底壳 + 自愈）
-- [ ] `node browser_regression.mjs` 动态场景 21/21 PASS（可用 `MVP_URL` 切换线上/本地）
+- [ ] `node verify.js` 全 PASS（当前 212 条，0 FAIL）
+- [ ] `node sw_test.mjs` SW v6 导航隔离沙箱单测 12/12 PASS（导航 respondWith=0 + 关闭 preload + 自愈）
+- [ ] `node browser_regression.mjs` 动态场景 22/22 PASS（可用 `MVP_URL` 切换线上/本地）
 - [ ] 本次修改过的每个问题都已补进本表「〇、Bug ↔ 用例对照索引」
 - [ ] `python build_single.py` 重建，`app.html` 与 `index.html` 字节一致
 - [ ] 首屏秒开产物结构：完整首页预渲染在 `<main>` + 轻量入口 <60KB + 无内嵌业务源码/SDK + 首帧后 CDN 拉取并本地缓存 + 资产指纹校验
-- [ ] SW 白屏加固：`sw.js` 导航硬超时 + 自包含兜底壳 + 自愈注销；单文件首屏自愈脚本存在且不注册新 SW
+- [ ] SW v6 白屏根治：`sw.js` 导航完全不接管（`req.mode==='navigate'` 直接 return、无 `preloadResponse`/`networkSource`/兜底壳）、activate 关闭 navigationPreload、缓存升 v6；单文件首屏一次性迁移脚本（sessionStorage 守卫 + 注销 + 清缓存 + 重载一次）；多文件模板注册 `?v=6` + `updateViaCache:'none'`
 - [ ] 备份版同步并 `git push` 成功
 - [ ] 发布正式域名，线上 HTML 与本地 `index.html` 字节一致（带 `sharecode`）
 

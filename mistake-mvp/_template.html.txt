@@ -54,9 +54,18 @@
 <script src="sync.js"></script>
 <script src="app.js"></script>
 <script>
-/* 仅在 http(s) 下注册 Service Worker；file:// 直接打开时自动跳过 */
+/* 仅在 http(s) 下注册 Service Worker；file:// 直接打开时自动跳过。
+ * v6：注册 URL 带版本参数 + updateViaCache:'none'，强制设备丢弃冻结的旧 SW。 */
 if ('serviceWorker' in navigator && location.protocol !== 'file:') {
-  navigator.serviceWorker.register('./sw.js').catch(function () {});
+  try {
+    var sc = new URLSearchParams(location.search).get('sharecode');
+    var q = [];
+    if (sc) q.push('sharecode=' + encodeURIComponent(sc));
+    q.push('v=6');
+    navigator.serviceWorker.register('./sw.js?' + q.join('&'), { updateViaCache: 'none' })
+      .then(function (reg) { try { reg.update && reg.update(); } catch (e) {} })
+      .catch(function () {});
+  } catch (e) {}
 }
 </script>
 </body>

@@ -1,6 +1,8 @@
-/* SW 导航硬超时单元测试：在沙箱里跑真实 sw.js，模拟 iOS 冷启动致命缺陷。
- * 覆盖：缓存被清 + e.preloadResponse 永久挂起 + 网络永久挂起时，
- * respondWith 仍必须在有限时间内交出可见 HTML（内联兜底壳），绝不白屏。
+/* SW v6 导航隔离单元测试：在沙箱里跑真实 sw.js。
+ * v6 核心正确性：导航请求【完全不调用 respondWith】，浏览器直连取 HTML，
+ * 因此无论 SW 是否冻结、缓存是否被清、preloadResponse 是否永久挂起，
+ * 都不可能把 HTML 关在门外——这是 iOS 冷启动白屏的唯一根治方案。
+ * 静态资源虽仍 respondWith，但全部带硬超时，任何单条链路都不无限挂起。
  * 运行：node sw_test.mjs
  */
 import { readFileSync } from 'node:fs';
@@ -14,127 +16,137 @@ function check(name, ok, detail) {
 }
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
-/* 构造一个隔离的 ServiceWorkerGlobalScope 沙箱，返回捕获到的事件处理器与可控依赖 */
+/* 构造一个隔离的 ServiceWorkerGlobalScope 沙箱，返回事件处理器与可控依赖 */
 function makeSandbox(opts = {}) {
   const handlers = {};
-  const state = { unregistered: false, deleted: [], puts: 0 };
+  const state = { unregistered: false, deleted: [], puts: 0, navPreloadDisabled: false };
   class Resp {
     constructor(body, init = {}) {
       this.status = init.status === undefined ? 200 : init.status;
+      this.ok = this.status >= 200 && this.status < 300;
       this.headers = { get: k => (init.headers || {})[k] || null };
       this._body = String(body || '');
-      this.authorized = true;
     }
     clone() { return new Resp(this._body, { status: this.status, headers: {} }); }
     static error() { return new Resp('', { status: 0 }); }
   }
   const self = {
-    location: { origin: 'https://app.test' },
+    location: { origin: 'https://app.test', href: 'https://app.test/sw.js?sharecode=X&v=6', search: '?sharecode=X&v=6' },
     skipWaiting() {},
     clients: { claim() {} },
-    registration: { unregister() { state.unregistered = true; return Promise.resolve(true); } },
+    registration: {
+      unregister() { state.unregistered = true; return Promise.resolve(true); },
+      navigationPreload: opts.noNavPreload ? undefined : {
+        disable() { state.navPreloadDisabled = true; return Promise.resolve(); }
+      }
+    },
     addEventListener(type, fn) { (handlers[type] = handlers[type] || []).push(fn); }
   };
   const caches = {
     open() { return Promise.resolve({ add() {}, addAll() {}, put() { state.puts++; return Promise.resolve(); } }); },
     match(req) { return Promise.resolve(opts.cacheFn ? opts.cacheFn(req) : null); },
-    keys() { return Promise.resolve(['cuotibeng-u1-v1', 'cuotibeng-u1-v2']); },
+    keys() { return Promise.resolve(['cuotibeng-u1-v1', 'cuotibeng-u1-v3', 'cuotibeng-u1-v6', 'other-cache']); },
     delete(k) { state.deleted.push(k); return Promise.resolve(true); }
   };
   const fetchImpl = opts.fetchFn || (() => new Promise(() => {}));
   const ctx = {
-    self, caches, Response: Resp, URL, Promise,
-    setTimeout, clearTimeout, console,
-    fetch: fetchImpl,
-    __never: () => new Promise(() => {})
+    self, caches, Response: Resp, URL, URLSearchParams, Promise,
+    setTimeout, clearTimeout, console, fetch: fetchImpl
   };
   vm.createContext(ctx);
   vm.runInContext(SRC, ctx, { filename: 'sw.js' });
   return { ctx, handlers, state, Resp };
 }
 
-/* 触发一个导航 fetch 事件，返回 respondWith 交出的 Promise 与耗时 */
-async function navigate(sandbox, preloadPromise) {
-  let responded;
+/* 触发一个 fetch 事件，统计 respondWith 调用次数，返回交出的 Promise */
+function fire(sandbox, request, preloadPromise) {
+  let responded = null;
   const evt = {
-    request: { method: 'GET', mode: 'navigate', url: 'https://app.test/?sharecode=X' },
+    request,
     preloadResponse: preloadPromise,
     respondWith(p) { responded = p; }
   };
   sandbox.handlers.fetch.forEach(fn => fn(evt));
-  const t0 = Date.now();
-  const res = await Promise.race([responded, sleep(5000).then(() => '__TIMEOUT__')]);
-  return { res, ms: Date.now() - t0 };
+  return responded;
 }
 
-const navTimeout = Number((SRC.match(/var NAV_TIMEOUT = (\d+);/) || [])[1] || 2200);
-console.log('SW 导航硬超时配置 ' + navTimeout + 'ms');
-
-/* 场景 1：致命缺陷现场——缓存清空 + preload 永久挂起 + 网络永久挂起 */
+/* ---- 场景 1（核心）：导航请求必须完全不接管 ---- */
 {
-  const s = makeSandbox({ cacheFn: () => null, fetchFn: () => new Promise(() => {}) });
-  const { res, ms } = await navigate(s, new Promise(() => {}));
-  const html = res && res._body || '';
-  check('致命场景：冻结 SW 仍在硬超时内交出 HTML',
-    res !== '__TIMEOUT__' && res && res.status === 200 && html.indexOf('错题小台阶') >= 0,
-    'elapsed=' + ms + 'ms');
-  check('致命场景：交付耗时受硬超时约束（< NAV_TIMEOUT+800ms）',
-    ms < navTimeout + 800, 'elapsed=' + ms + 'ms');
-  check('兜底壳非白屏（含内联样式与可见标题）',
-    html.indexOf('<style>') >= 0 && html.indexOf('<h1>错题小台阶</h1>') >= 0);
-  check('兜底壳带重载与注销逻辑', html.indexOf('location.reload()') >= 0 && html.indexOf('getRegistrations()') >= 0);
+  const s = makeSandbox();
+  const navReq = { method: 'GET', mode: 'navigate', url: 'https://app.test/?sharecode=X' };
+  const responded = fire(s, navReq, new Promise(() => {}));
+  check('致命场景：导航请求绝不调用 respondWith（HTML 不被 SW 关在门外）',
+    responded === null, 'respondWithCalled=' + (responded !== null));
 }
 
-/* 场景 2：缓存命中——直接用缓存 HTML，不等超时 */
+/* ---- 场景 2：多种导航形态都不接管 ---- */
 {
-  const cached = '<html><body>缓存首页</body></html>';
-  const s = makeSandbox({ cacheFn: () => new s_Resp(cached), fetchFn: () => new Promise(() => {}) });
-  function s_Resp(body) { return new s.Resp(body, { status: 200, headers: {} }); }
-  const { res, ms } = await navigate(s, new Promise(() => {}));
-  const html = res && res._body || '';
-  check('缓存命中：返回真实缓存 HTML 而非兜底壳', html.indexOf('缓存首页') >= 0 && html.indexOf('错题小台阶') < 0, 'elapsed=' + ms + 'ms');
-  check('缓存命中：快速返回（< 500ms）', ms < 500, 'elapsed=' + ms + 'ms');
-}
-
-/* 场景 3：preload 挂起但网络快速返回有效 HTML——网络胜出 */
-{
-  const net = '<html><body>网络首页</body></html>';
-  const s = makeSandbox({ cacheFn: () => null, fetchFn: () => Promise.resolve(new s.Resp(net, { status: 200, headers: {} })) });
-  const { res, ms } = await navigate(s, new Promise(() => {}));
-  const html = res && res._body || '';
-  check('网络胜出：preload 挂起不拖累有效网络响应', html.indexOf('网络首页') >= 0, 'elapsed=' + ms + 'ms');
-  check('网络胜出：快速交付（< 500ms）', ms < 500, 'elapsed=' + ms + 'ms');
-}
-
-/* 场景 4：缓存先落空，网络稍慢也生效（验证不是先落空就 reject 整场竞速） */
-{
-  const net = '<html><body>稍慢网络首页</body></html>';
-  const s = makeSandbox({
-    cacheFn: () => null,
-    fetchFn: () => sleep(250).then(() => new s.Resp(net, { status: 200, headers: {} }))
+  const s = makeSandbox();
+  const navs = [
+    { method: 'GET', mode: 'navigate', url: 'https://app.test/index.html?sharecode=X' },
+    { method: 'GET', mode: 'navigate', url: 'https://app.test/' }
+  ];
+  let called = 0;
+  navs.forEach(req => {
+    const before = s.handlers.fetch.length;
+    const evt = { request: req, preloadResponse: new Promise(() => {}), respondWith() { called++; } };
+    s.handlers.fetch.forEach(fn => fn(evt));
   });
-  const { res } = await navigate(s, Promise.resolve(null));
-  check('链路落空不拖累：稍慢网络响应仍被采用', (res && res._body || '').indexOf('稍慢网络首页') >= 0);
+  check('所有导航形态均不接管 respondWith', called === 0, 'called=' + called);
 }
 
-/* 场景 5：自愈消息——注销 SW + 删旧缓存 */
+/* ---- 场景 3：源码彻底移除致命的 preloadResponse / networkSource 逻辑 ---- */
+{
+  /* 只看可执行代码，忽略注释里的说明文字 */
+  const codeOnly = SRC.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/[^\n]*/g, '');
+  check('可执行代码不使用 e.preloadResponse',
+    codeOnly.indexOf('preloadResponse') < 0);
+  check('可执行代码不再有旧 networkSource 无超时逻辑',
+    codeOnly.indexOf('networkSource') < 0);
+  check('导航分支显式 return（不落入 respondWith）',
+    /req\.mode === 'navigate'\)\s*return;/.test(codeOnly));
+}
+
+/* ---- 场景 4：activate 关闭 navigationPreload + 清理旧缓存 ---- */
+{
+  const s = makeSandbox();
+  s.handlers.activate.forEach(fn => {
+    const evt = { waitUntil(p) { s._activate = Promise.resolve(p); } };
+    fn(evt);
+  });
+  await (s._activate || Promise.resolve());
+  await sleep(20);
+  check('activate 关闭 navigationPreload（斩断挂起根源）', s.state.navPreloadDisabled === true);
+  check('activate 清理旧版本缓存、保留 v6',
+    s.state.deleted.indexOf('cuotibeng-u1-v1') >= 0 &&
+    s.state.deleted.indexOf('cuotibeng-u1-v3') >= 0 &&
+    s.state.deleted.indexOf('cuotibeng-u1-v6') < 0,
+    'deleted=' + JSON.stringify(s.state.deleted));
+}
+
+/* ---- 场景 5：自愈消息——注销 SW + 删旧缓存 ---- */
 {
   const s = makeSandbox();
   s.handlers.message.forEach(fn => fn({ data: { type: 'SW_SELF_DESTROY' } }));
   await sleep(50);
   check('自愈消息：注销 SW', s.state.unregistered === true);
-  check('自愈消息：清空旧版本缓存', s.state.deleted.length >= 2, 'deleted=' + s.state.deleted.length);
+  check('自愈消息：清空所有版本缓存', s.state.deleted.length >= 2, 'deleted=' + s.state.deleted.length);
 }
 
-/* 场景 6：非导航资源挂起也被限时，不无限挂起 */
+/* ---- 场景 6：静态资源挂起也被限时，绝不无限挂起 ---- */
 {
   const s = makeSandbox({ cacheFn: () => null, fetchFn: () => new Promise(() => {}) });
-  let responded;
-  const evt = { request: { method: 'GET', mode: 'no-cors', url: 'https://app.test/data.js' }, respondWith(p) { responded = p; } };
-  s.handlers.fetch.forEach(fn => fn(evt));
-  const t0 = Date.now();
+  const responded = fire(s, { method: 'GET', mode: 'no-cors', url: 'https://app.test/data.js' });
+  check('静态资源请求仍走 respondWith', responded !== null);
   const res = await Promise.race([responded, sleep(5000).then(() => '__TIMEOUT__')]);
-  check('静态资源挂起也被限时（不无限挂起）', res !== '__TIMEOUT__', 'elapsed=' + (Date.now() - t0) + 'ms');
+  check('静态资源挂起也被硬超时兑现（不无限挂起）',
+    res !== '__TIMEOUT__', 'elapsed budget 5s');
+}
+
+/* ---- 场景 7：缓存版本升级到 v6 ---- */
+{
+  check('缓存版本已升级到 v6（淘汰有缺陷的旧 SW）',
+    SRC.indexOf("var CACHE = 'cuotibeng-u1-v6'") >= 0);
 }
 
 console.log(failures === 0 ? '\nSW ALL CHECKS PASSED' : '\n' + failures + ' SW CHECK(S) FAILED');
