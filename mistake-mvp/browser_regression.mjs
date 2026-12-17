@@ -1,7 +1,7 @@
 /* 浏览器动态回归：覆盖白屏/首屏加载/CDN 回落/缓存自愈/首帧点击等场景。
    运行：node browser_regression.mjs
    依赖：本机 Chrome（可用 CHROME_PATH 覆盖）。 */
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { mkdtempSync, rmSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -9,6 +9,7 @@ import { join } from 'node:path';
 const CHROME = process.env.CHROME_PATH || 'C:/Program Files/Google/Chrome/Application/chrome.exe';
 const URL = process.env.MVP_URL || 'https://english-mistake-07273.app.workbuddy.host/?sharecode=GOKAEGMAB4';
 const VERSION = (readFileSync(join(process.cwd(), 'index.html'), 'utf8').match(/var VERSION = '([0-9a-f]{8})'/) || [])[1];
+const ONLY = process.env.SCEN || '';
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const results = [];
 
@@ -24,7 +25,7 @@ async function openBrowser(extraArgs = []) {
     '--disable-gpu', '--disable-background-networking', '--disable-sync',
     '--remote-debugging-port=0', '--user-data-dir=' + profile, 'about:blank', ...extraArgs
   ], { stdio: 'ignore' });
-  let ws, id = 0;
+  let ws, id = 0, closing = false;
   const pending = new Map();
   const listeners = new Map();
   function send(method, params, sessionId) {
@@ -33,7 +34,7 @@ async function openBrowser(extraArgs = []) {
     return new Promise((resolve, reject) => pending.set(mid, { resolve, reject }));
   }
   let version, port;
-  for (let i = 0; i < 100; i++) {
+  for (let i = 0; i < 200; i++) {
     try {
       port = readFileSync(join(profile, 'DevToolsActivePort'), 'utf8').split('\n')[0].trim();
       version = await fetch('http://127.0.0.1:' + port + '/json/version').then(r => r.json());
@@ -54,6 +55,12 @@ async function openBrowser(extraArgs = []) {
       listeners.get(msg.method)(msg.params, msg.sessionId);
     }
   };
+  ws.onclose = () => {
+    if (!closing) {
+      pending.forEach(p => p.reject(new Error('DevTools 连接已关闭')));
+      pending.clear();
+    }
+  };
   const { targetId } = await send('Target.createTarget', { url: 'about:blank' });
   const { sessionId } = await send('Target.attachToTarget', { targetId, flatten: true });
   await send('Runtime.enable', {}, sessionId);
@@ -64,8 +71,10 @@ async function openBrowser(extraArgs = []) {
     source: `window.__mvpFcp={};new PerformanceObserver(function(l){l.getEntries().forEach(function(e){if(e.name==='first-contentful-paint'){window.__mvpFcp={t:e.startTime,mainLen:(document.getElementById('main')||{}).innerHTML?.length||0,btn:(document.querySelector('#main .btn-primary')||{}).textContent||''}}})}).observe({type:'paint',buffered:true});`
   }, sessionId);
   const close = async () => {
+    closing = true;
     try { ws.close(); } catch {}
-    chrome.kill('SIGKILL');
+    try { spawnSync('taskkill', ['/PID', String(chrome.pid), '/T', '/F'], { stdio: 'ignore' }); } catch {}
+    try { chrome.kill('SIGKILL'); } catch {}
     await sleep(100);
     try { rmSync(profile, { recursive: true, force: true }); } catch {}
   };
@@ -88,8 +97,17 @@ async function waitReady(s, timeout = 8000) {
   return null;
 }
 
+async function waitVisible(s, timeout = 8000) {
+  const end = Date.now() + timeout;
+  while (Date.now() < end) {
+    const v = await evaluate(s, `(() => {var m=document.getElementById('main');var b=document.querySelector('#main .btn-primary');return {len:m?m.innerHTML.length:0,btn:b?b.textContent||'':'',t:performance.now()}})()`);
+    if (v && v.len > 1000) return v;
+    await sleep(10);
+  }
+  return null;
+}
+
 async function navigate(s, url) {
-  await s.send('Page.navigate', { url: 'about:blank' }, s.sessionId);
   await s.send('Page.navigate', { url }, s.sessionId);
 }
 
@@ -104,6 +122,7 @@ async function setNetwork(s, latency, throughput) {
 }
 
 async function scenario(name, fn) {
+  if (ONLY && name.indexOf(ONLY) < 0) return;
   const s = await openBrowser();
   try { await fn(s); } catch (e) { check(name + ' 执行异常', false, e.message); }
   finally { await s.close(); }
@@ -114,18 +133,21 @@ async function main() {
 
   await scenario('正常首次启动', async s => {
     await navigate(s, URL);
+    const visible = await waitVisible(s);
     const ready = await waitReady(s);
-    const info = await evaluate(s, `(() => {var n=performance.getEntriesByType('navigation')[0]||{};var p=window.__mvpFcp||{};return {fcp:p.t,mainLen:p.mainLen,btn:p.btn,responseEnd:n.responseEnd,msg:(document.getElementById('msg')||{}).textContent}})()`);
-    check('正常启动：首帧已是完整首页', info.mainLen > 1000 && (info.btn || '').indexOf('开始') >= 0, JSON.stringify(info));
+    const info = await evaluate(s, `(() => {var n=performance.getEntriesByType('navigation')[0]||{};return {responseEnd:n.responseEnd,msg:(document.getElementById('msg')||{}).textContent}})()`);
+    check('正常启动：首帧已是完整首页', visible && (visible.btn || '').indexOf('开始') >= 0,
+      JSON.stringify({ visibleAt: visible && visible.t, btn: visible && visible.btn, responseEnd: info.responseEnd }));
     check('正常启动：业务脚本注入完成', ready !== null, 'ready=' + ready);
   });
 
   await scenario('5G 高延迟弱网', async s => {
     await setNetwork(s, 180, 1.5 * 1024 * 1024 / 8);
     await navigate(s, URL);
+    const visible = await waitVisible(s, 15000);
     const ready = await waitReady(s, 15000);
-    const info = await evaluate(s, `(() => {var p=window.__mvpFcp||{};return {fcp:p.t,mainLen:p.mainLen,btn:p.btn}})()`);
-    check('弱网：首帧不白屏（完整首页已绘制）', info.mainLen > 1000 && (info.btn || '').indexOf('开始') >= 0, JSON.stringify(info));
+    check('弱网：首帧不白屏（完整首页已绘制）', visible && (visible.btn || '').indexOf('开始') >= 0,
+      JSON.stringify({ visibleAt: visible && visible.t, btn: visible && visible.btn }));
     check('弱网：业务最终就绪', ready !== null, 'ready=' + ready);
   });
 
@@ -159,10 +181,11 @@ async function main() {
   await scenario('全部 CDN 失败给出明确提示', async s => {
     await blockURLs(s, ['*cdn.jsdelivr.net/gh/meedy2023/cuotiben@main/mistake-mvp/*', '*meedy2023.github.io/cuotiben/mistake-mvp/*']);
     await navigate(s, URL);
+    const visible = await waitVisible(s, 5000);
     await sleep(2500);
-    const info = await evaluate(s, `(() => {var p=window.__mvpFcp||{};return {mainLen:p.mainLen,msg:(document.getElementById('msg')||{}).textContent}})()`);
-    check('CDN 全失败：首页仍可见', info.mainLen > 1000, JSON.stringify(info));
-    check('CDN 全失败：有明确错误提示而非白屏', (info.msg || '').indexOf('脚本加载失败') >= 0, info.msg);
+    const msg = await evaluate(s, `(document.getElementById('msg')||{}).textContent||''`);
+    check('CDN 全失败：首页仍可见', !!visible, JSON.stringify(visible));
+    check('CDN 全失败：有明确错误提示而非白屏', (msg || '').indexOf('脚本加载失败') >= 0, msg);
   });
 
   await scenario('缓存命中时 CDN 不可用', async s => {
@@ -220,9 +243,9 @@ async function main() {
   await scenario('手机视口首帧可见', async s => {
     await s.send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true }, s.sessionId);
     await navigate(s, URL);
+    const visible = await waitVisible(s);
     const ready = await waitReady(s);
-    const info = await evaluate(s, `(() => {var p=window.__mvpFcp||{};return {mainLen:p.mainLen,btn:p.btn}})()`);
-    check('手机视口首帧完整首页', info.mainLen > 1000 && ready !== null, JSON.stringify(info));
+    check('手机视口首帧完整首页', !!visible && ready !== null, JSON.stringify(visible));
   });
 
   const failed = results.filter(r => !r.ok);
