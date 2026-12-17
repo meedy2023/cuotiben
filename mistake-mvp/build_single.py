@@ -16,7 +16,6 @@ WorkBuddy 托管应用会拦截同站独立静态资源（js/css/图片外链 40
 """
 from pathlib import Path
 import base64
-import hashlib
 import json
 import re
 import subprocess
@@ -34,6 +33,14 @@ def text(name):
 def data_uri(name, mime):
     raw = (ROOT / name).read_bytes()
     return "data:%s;base64,%s" % (mime, base64.b64encode(raw).decode("ascii"))
+
+
+def fnv1a(codes):
+    """与前端加载器一致的 FNV-1a 32 位资产指纹，防止 CDN 旧版本混入。"""
+    h = 0x811c9dc5
+    for byte in "\n".join(codes).encode("utf-8"):
+        h = ((h ^ byte) * 0x01000193) & 0xffffffff
+    return "%08x" % h
 
 
 def prerender_home():
@@ -54,9 +61,9 @@ def prerender_home():
 
 
 def asset_loader(version):
-    """首帧后拉取业务脚本；优先 jsDelivr，失败回落 GitHub Pages，成功后本地缓存。"""
+    """首帧后拉取业务脚本；校验资产指纹、回落备用 CDN、缓存损坏自动重取。"""
     return '''<script>
-/* 首屏秒开 v4：入口 HTML 只带首页；业务脚本首帧后再取，缓存复用。 */
+/* 首屏秒开 v4.1：轻量入口 + 完整首页；业务脚本校验后注入，首帧点击可排队。 */
 (function () {
   var VERSION = '__VERSION__';
   var FILES = ['data.js', 'data-io.js', 'sheet.js', 'ocr.js', 'sync.js', 'app.js'];
@@ -66,17 +73,73 @@ def asset_loader(version):
   ];
   var CACHE_KEY = 'mistake_mvp_assets_' + VERSION;
   var started = false;
+  var booting = true;
+  var pendingClicks = [];
+
+  function hashCodes(codes) {
+    var s = codes.join('\\n');
+    var bytes = unescape(encodeURIComponent(s));
+    var h = 0x811c9dc5;
+    for (var i = 0; i < bytes.length; i++) {
+      h ^= bytes.charCodeAt(i);
+      h = Math.imul(h, 0x01000193) >>> 0;
+    }
+    return ('00000000' + h.toString(16)).slice(-8);
+  }
+  function validCodes(codes) { return hashCodes(codes) === VERSION; }
+
+  function captureClick(e) {
+    if (!booting) return;
+    var t = e.target;
+    while (t && t !== document && (!t.getAttribute || !t.getAttribute('data-action'))) t = t.parentNode;
+    if (!t || t === document) return;
+    e.preventDefault();
+    e.stopPropagation();
+    var attrs = {};
+    ['data-action', 'data-view', 'data-skill', 'data-tag', 'data-id'].forEach(function (k) {
+      var v = t.getAttribute(k);
+      if (v !== null && v !== undefined) attrs[k] = v;
+    });
+    pendingClicks.push(attrs);
+    var m = document.getElementById('msg');
+    if (m) { m.textContent = '正在加载，马上就好…'; }
+  }
+  document.addEventListener('click', captureClick, true);
+  function stopCapture() {
+    booting = false;
+    document.removeEventListener('click', captureClick, true);
+  }
+  function replayClicks() {
+    if (!pendingClicks.length) return;
+    setTimeout(function () {
+      pendingClicks.forEach(function (attrs) {
+        var all = document.querySelectorAll('[data-action]');
+        for (var i = 0; i < all.length; i++) {
+          var el = all[i], ok = true;
+          for (var k in attrs) {
+            if (el.getAttribute(k) !== attrs[k]) { ok = false; break; }
+          }
+          if (ok) { el.click(); break; }
+        }
+      });
+      pendingClicks = [];
+    }, 0);
+  }
   function injectAll(codes) {
     for (var i = 0; i < codes.length; i++) {
       var s = document.createElement('script');
       s.textContent = codes[i];
       document.head.appendChild(s);
     }
+    stopCapture();
+    replayClicks();
   }
   function readCache() {
     try {
       var c = JSON.parse(localStorage.getItem(CACHE_KEY) || 'null');
-      if (c && FILES.every(function (f) { return typeof c[f] === 'string' && c[f].length > 100; })) return c;
+      if (!c) return null;
+      var codes = FILES.map(function (f) { return c[f]; });
+      if (codes.every(function (x) { return typeof x === 'string' && x.length > 100; }) && validCodes(codes)) return c;
     } catch (e) {}
     return null;
   }
@@ -86,9 +149,13 @@ def asset_loader(version):
       return r.text();
     });
   }
-  function fetchOne(name) {
-    return fetchText(BASES[0] + name + '?v=' + VERSION)
-      .catch(function () { return fetchText(BASES[1] + name + '?v=' + VERSION); });
+  function fetchSet(base) {
+    return Promise.all(FILES.map(function (f) {
+      return fetchText(base + f + '?v=' + VERSION);
+    })).then(function (codes) {
+      if (!validCodes(codes)) throw new Error('VERSION_MISMATCH');
+      return codes;
+    });
   }
   function load() {
     if (started) return;
@@ -98,12 +165,13 @@ def asset_loader(version):
       injectAll(FILES.map(function (f) { return cached[f]; }));
       return;
     }
-    Promise.all(FILES.map(function (f) { return fetchOne(f); })).then(function (codes) {
+    fetchSet(BASES[0]).catch(function () { return fetchSet(BASES[1]); }).then(function (codes) {
       var obj = {};
       FILES.forEach(function (f, i) { obj[f] = codes[i]; });
       try { localStorage.setItem(CACHE_KEY, JSON.stringify(obj)); } catch (e) {}
       injectAll(codes);
     }).catch(function () {
+      stopCapture();
       var m = document.getElementById('msg');
       if (m) { m.textContent = '脚本加载失败，请检查网络后重试'; m.classList.add('warn'); }
     });
@@ -121,7 +189,7 @@ def asset_loader(version):
 def main():
     css = text("styles.css")
     scripts = [text(n) for n in SCRIPT_NAMES]
-    asset_version = hashlib.sha1("\n".join(scripts).encode("utf-8")).hexdigest()[:10]
+    asset_version = fnv1a(scripts)
 
     home_html, unit_line, demo_badge = prerender_home()
 

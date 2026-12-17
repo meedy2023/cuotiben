@@ -848,7 +848,7 @@ setTimeout(function () {
         sheetHTML.indexOf('sheet=') >= 0);
       check('分享链接未残留旧 sheet 参数', (sheetHTML.match(/sheet=/g) || []).length === 1);
     })();
-    /* 首屏秒开 v4：入口只含预渲染首页；业务脚本首帧后 CDN 拉取并缓存到 localStorage */
+    /* 首屏秒开 v4.1：轻量入口 + 资产指纹校验 + 缓存自愈 + 首帧点击排队 */
     (function () {
       const buildSrc = fs.readFileSync(path.join(__dirname, 'build_single.py'), 'utf8');
       const tpl = fs.readFileSync(path.join(__dirname, '_template.html.txt'), 'utf8');
@@ -858,11 +858,21 @@ setTimeout(function () {
       check('业务脚本优先 jsDelivr 并回落 GitHub Pages',
         buildSrc.indexOf('cdn.jsdelivr.net/gh/meedy2023/cuotiben@main/mistake-mvp/') >= 0 &&
         buildSrc.indexOf('meedy2023.github.io/cuotiben/mistake-mvp/') >= 0 &&
-        buildSrc.indexOf("BASES[1] + name + '?v=' + VERSION") >= 0);
+        buildSrc.indexOf('fetchSet(BASES[0]).catch(function () { return fetchSet(BASES[1]); })') >= 0);
       check('业务脚本按版本缓存并固定注入顺序',
         buildSrc.indexOf("var CACHE_KEY = 'mistake_mvp_assets_' + VERSION") >= 0 &&
         buildSrc.indexOf("FILES.forEach(function (f, i) { obj[f] = codes[i]; })") >= 0 &&
         buildSrc.indexOf("s.textContent = codes[i]") >= 0);
+      check('CDN 返回旧版本脚本时校验失败并回落',
+        buildSrc.indexOf('function validCodes(codes) { return hashCodes(codes) === VERSION; }') >= 0 &&
+        buildSrc.indexOf("throw new Error('VERSION_MISMATCH')") >= 0);
+      check('localStorage 缓存损坏或版本不符时自动重取',
+        buildSrc.indexOf('if (codes.every(function (x) { return typeof x === \'string\' && x.length > 100; }) && validCodes(codes)) return c;') >= 0);
+      check('首帧未就绪时点击排队且加载后回放',
+        buildSrc.indexOf("m.textContent = '正在加载，马上就好…'") >= 0 &&
+        buildSrc.indexOf('pendingClicks.push(attrs)') >= 0 &&
+        buildSrc.indexOf('function replayClicks()') >= 0 &&
+        buildSrc.indexOf('stopCapture();') >= 0);
       check('首帧后加载且幂等守卫防重复执行',
         buildSrc.indexOf('requestAnimationFrame(function () { setTimeout(load, 0); })') >= 0 &&
         buildSrc.indexOf('if (started) return;') >= 0 &&
@@ -882,7 +892,7 @@ setTimeout(function () {
         built.indexOf('window.MVP_DATA') < 0 &&
         built.indexOf('data-mvp-sdk>') < 0 &&
         built.indexOf('sdk.bundle.js') < 0);
-      const versionMatch = built.match(/var VERSION = '([0-9a-f]{10})'/);
+      const versionMatch = built.match(/var VERSION = '([0-9a-f]{8})'/);
       check('业务资产版本随源码变化', !!versionMatch, 'version=' + (versionMatch && versionMatch[1]));
       check('关键样式先于 manifest/图标数据 URI',
         built.indexOf('<style>') > 0 &&
@@ -903,7 +913,7 @@ setTimeout(function () {
         ocrSrc.indexOf('if (window.__loadWorkBuddyCloudSDK)') >= 0 &&
         ocrSrc.indexOf('return window.__loadWorkBuddyCloudSDK()') >= 0);
       const homePos = built.indexOf('data-action="start"');
-      const loaderPos = built.indexOf('首屏秒开 v4');
+      const loaderPos = built.indexOf('首屏秒开 v4.1');
       check('预渲染完整首页（含开始按钮与技能行）先于业务加载器',
         homePos > 0 && homePos < loaderPos &&
         built.indexOf('skill-row') > 0 && built.indexOf('skill-row') < loaderPos,
